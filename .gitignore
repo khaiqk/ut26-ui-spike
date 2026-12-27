@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+.pytest_cache/
+# Screen readings may hold client names or numbers: kept local, never committed.
+dumps/*
+!dumps/.gitkeep
+sessions/
+explore.json
+.env

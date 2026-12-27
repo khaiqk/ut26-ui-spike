@@ -1,0 +1,6 @@
+{
+  "process": "utw26.exe",
+  "allowed_clients": ["TESTCLIENT01"],
+  "extra_blocked_words": [],
+  "dialog_buttons": ["cancel", "close"]
+}
