@@ -7,3 +7,5 @@ dumps/*
 sessions/
 explore.json
 .env
+# What was entered into UltraTax (keyed hashes): kept local, never committed. Back it up.
+ledger/
