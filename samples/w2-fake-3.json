@@ -1,0 +1,17 @@
+{
+ "note": "Made up. The prefix 07 is not one the IRS assigns. 6000 of 401(k) is in boxes 3 and 5 but not in box 1. Two states add up to box 1.",
+ "form": "W-2",
+ "year": 2026,
+ "recipient": "T",
+ "ein": "07-5556667",
+ "employer": {"name": "DEMO TRADING THREE", "address": "300 DEMO ROAD", "city": "CHARLOTTE", "state": "NC", "zip": "28202"},
+ "control_number": "TEST003",
+ "boxes": {"1": "80000", "2": "9100", "3": "86000", "4": "5332", "5": "86000", "6": "1247"},
+ "box12": [{"code": "C", "amount": "120"}, {"code": "D", "amount": "6000"}],
+ "box13": ["retirement"],
+ "box14": [{"description": "TEST DUES", "amount": "300"}],
+ "states": [
+  {"state": "NC", "id": "600000007", "wages": "50000", "tax": "2100"},
+  {"state": "VA", "id": "300000008", "wages": "30000", "tax": "1400"}
+ ]
+}

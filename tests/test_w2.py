@@ -222,6 +222,31 @@ def test_the_second_sample_goes_in_whole_and_only_boxes_3_and_5_are_typed_over(g
     assert out.count("typed over") == 2 and [len(r) for r in screen.lines.values()] == [2]
 
 
+def test_the_third_sample_goes_in_whole_although_box_16_is_filled_from_box_1(go):
+    data = json.loads(Path("samples/w2-fake-3.json").read_text(encoding="utf-8"))
+    assert w2.check_sums(data) == []
+    assert sum(int(line["wages"]) for line in data["states"]) == int(data["boxes"]["1"])
+    screen = FakeScreen()
+    base = screen.type_text
+
+    def type_text(field, text, over=""):
+        shown = base(field, text, over)
+        if field in (20052, 20060):
+            screen.values[field + 2] = "80000"
+            screen.calculated.add(field + 2)
+        if field == 20028:
+            screen.values.update({20029: "5332", 20032: "1247"})
+        if field == 20030:
+            screen.values[20032] = "1247"
+        if field == 20023:
+            screen.values[20025] = "28202"
+        return shown
+    screen.type_text = type_text
+    out = go(screen, "type", "XY", data)
+    assert "is finished" in out and "REVIEW: fields filled" not in out
+    assert (screen.values[20054], screen.values[20062]) == ("50000", "30000")
+
+
 def test_a_wrong_value_stops_at_once_and_blocks_until_settled(go):
     screen = FakeScreen(shows=lambda field, text: "5500" if field == 20026 else text)
     with pytest.raises(Stop, match="Box 1: typed '55000'"):
