@@ -70,7 +70,7 @@ class Screen:
         from pywinauto.controls.uiawrapper import UIAWrapper
 
         pids, _ = self.check()
-        info = windows.focused_info()
+        info = windows.focus_within(pids)
         if info.process_id not in pids:
             raise Stop("the keyboard focus left UltraTax")
         if info.automation_id == "1001":  # the text box inside a combo box; the id is on the combo box
@@ -262,7 +262,7 @@ class Screen:
         texts = [" ".join((e.element_info.name or "").split()) for e in inside]
         buttons = [e for e in inside if e.element_info.automation_id == "button_OK"]
         if len(shown) != 1 or len(buttons) != 1 or not any(w2.overrule_allowed(t, entries) for t in texts):
-            raise Stop("an Overrule notice about something else than the form's boxes 3 to 6: a person has to read it")
+            raise Stop("an Overrule notice about something else than the form's boxes 3 to 6 and 16: a person has to read it")
         buttons[0].invoke()
         time.sleep(0.8)
         self.check()
@@ -290,6 +290,19 @@ class Screen:
             raise Stop("the statement has no line for adding an item")
         return lines[0]
 
+    def statement_is_open(self) -> bool:
+        try:
+            self.check(statement=True)
+        except Stop:
+            return False
+        return True
+
+    def leave_statement(self) -> None:
+        """Press Done on a statement that a stop left open. What it holds is checked when it is opened again."""
+        self._click("Button", "Done", statement=True)
+        if self.focus().field not in w2.STATEMENTS:
+            raise Stop("the keyboard did not come back to a field with a statement")
+
     def close_statement(self, field: int) -> None:
         self._click("Button", "Done", statement=True)
         if self.focus().field != field:
@@ -300,12 +313,16 @@ def run(args, data, screen, ledger, report=print) -> int:
     form, entries, statements = w2.load(data, args.client)
     if args.command == "verify":
         entry = ledger.open_entry(form)
+        screen.go_to_top()
         _finish(screen, ledger, entry, entries, statements, report)
         return 0
     if args.command == "resume":
         entry = ledger.open_entry(form)
         if not args.approved_by.strip():
             raise Stop("a person has to look at the open unit first: --approved-by")
+        if screen.statement_is_open():
+            screen.leave_statement()
+            report("  A half-filled statement was open: Done pressed, to go on with it later")
         if screen.accept_overrule(entries):
             report("  Overrule notice about a box of this form: OK pressed")
         screen.go_to_top()

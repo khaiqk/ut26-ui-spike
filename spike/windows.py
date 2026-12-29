@@ -3,6 +3,7 @@
 The spike never launches or signs in to UltraTax: a person does that, and these helpers attach to
 what is already on screen.
 """
+import time
 import ctypes
 from ctypes import wintypes
 
@@ -35,6 +36,21 @@ def focused_info():
     from pywinauto.uia_element_info import UIAElementInfo
 
     return UIAElementInfo(IUIA().get_focused_element())
+
+
+def focus_within(pids: set, seconds: float = 20):
+    """The focused element, after waiting while none of `pids` has the keyboard: Windows shows no focus for a
+    moment when the Remote Desktop picture stops. Only waits, never brings it back. Returns the last one seen."""
+    until = time.time() + seconds
+    while True:
+        try:
+            info = focused_info()
+            if info.process_id in pids or time.time() > until:
+                return info
+        except Exception:  # comtypes raises its own errors while nothing can be read
+            if time.time() > until:
+                raise
+        time.sleep(0.5)
 
 
 def parent_infos(info, limit: int = 40) -> list:

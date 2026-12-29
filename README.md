@@ -113,15 +113,15 @@ After a stop in the middle the entry stays open and blocks that form. A person c
 
 ## Typing a whole test W-2
 
-`enter_w2.py` entered one made-up W-2 on the test client on 2026-12-30 and read all of it back, but **not in one go**:
-it took several stops, each followed by a change and `resume` (see `atlas/screens/w2.md`). A run of `type` from start to
-end has only been tested on a fake screen. Boxes 3 to 6 are the one place where it types over something: figures that
-UltraTax worked out itself and that differ from the form. It then presses OK on the Overrule notice about them.
+`enter_w2.py` entered two made-up W-2s on the test client on 2026-12-30 and read all of them back, but **neither in one
+go**: both took stops and `resume` (see `atlas/screens/w2.md`). A run of `type` from start to end has only been tested
+on a fake screen. Boxes 3 to 6 and 16 are the only places where it types over something: figures that UltraTax worked out
+itself and that differ from the form. It then presses OK on the Overrule notice about them.
 
 It opens Income > W2, presses Add Unit, types every box of `samples/w2-fake.json` into the blank unit, fills the
 statements of boxes 12 and 14 and presses their Done. Then it goes back to the top of the same unit and reads everything
 again. It does not leave the screen for that, since W2 then opens on the first unit: whether the values are still there
-later has to be checked by a person, on the new unit. `verify` reads the unit that is open and opens none itself.
+later has to be checked by a person, on the new unit. `verify` reads the unit that is open, from its top, and opens none itself.
 Back the test client up first.
 
 ```

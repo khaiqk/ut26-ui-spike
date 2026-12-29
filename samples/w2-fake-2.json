@@ -1,0 +1,15 @@
+{
+ "note": "Made up. The prefix 07 is not one the IRS assigns. 3000 of 401(k) is in boxes 3 and 5 but not in box 1. Boxes 4 and 6 are 6.2% of 3 and 1.45% of 5.",
+ "form": "W-2",
+ "year": 2026,
+ "recipient": "T",
+ "ein": "07-3334445",
+ "employer": {"name": "SAMPLE WORKS TWO", "address": "200 SAMPLE AVENUE", "city": "RICHMOND", "state": "VA", "zip": "23219"},
+ "control_number": "TEST002",
+ "boxes": {"1": "47000", "2": "5200", "3": "50000", "4": "3100", "5": "50000", "6": "725"},
+ "box12": [{"code": "D", "amount": "3000"}, {"code": "DD", "amount": "6500"}],
+ "box13": ["retirement"],
+ "states": [
+  {"state": "VA", "id": "300000005", "wages": "47000", "tax": "2300"}
+ ]
+}

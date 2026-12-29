@@ -27,6 +27,9 @@ KNOWN = {"form", "year", "recipient", "ein", "employer", "control_number", "boxe
 MAX_TABS = 110
 # UltraTax works these out from boxes 1, 3, 5 and 7, and Tab then passes them by.
 FROM_BOX_1 = (20028, 20029, 20030, 20032)
+STATE_WAGES = (20054, 20062, 20070, 20078)
+# The only fields where a figure of UltraTax's own may be typed over with the one on the form.
+TYPE_OVER = FROM_BOX_1 + STATE_WAGES
 # Fields that Tab passes by once UltraTax filled them, by a field that Tab does reach: where their middle lies
 # from the middle of that one, in pixels at 125% scaling (atlas/screens/w2.md). The id is checked after the click.
 BESIDE = {
@@ -34,6 +37,8 @@ BESIDE = {
     20023: {20024: (472, 0), 20025: (-104, 41)},
     20045: {20044: (525, -122)},  # one statement for each, since opening one may move the screen
     20047: {20048: (-423, 80)},
+    # State wages, from the state tax of the same line.
+    20055: {20054: (-261, 0)}, 20063: {20062: (-261, 0)}, 20071: {20070: (-261, 0)}, 20079: {20078: (-261, 0)},
 }
 IDENTITY = (TSJ, EIN, EMPLOYER["name"])
 TEXT = re.compile(r"[A-Za-z0-9 .,'&/#-]+")
@@ -189,9 +194,9 @@ def _type(screen, entry, focus, report) -> None:
 
 
 def overrule_allowed(message: str, entries: dict) -> bool:
-    """Whether UltraTax's Overrule notice is about a calculated box 3 to 6 that got the amount on the form."""
+    """Whether UltraTax's Overrule notice is about a calculated box 3 to 6 or 16 that got the amount on the form."""
     told = re.match(r"You have overruled a Calculated field from '([^']+)' to '([^']+)'", message)
-    return bool(told) and any(matches(entries[f], told[2]) for f in FROM_BOX_1 if f in entries)
+    return bool(told) and any(matches(entries[f], told[2]) for f in TYPE_OVER if f in entries)
 
 
 def _passed_by_statements(screen, statements: dict, report) -> None:
@@ -260,7 +265,7 @@ def enter(screen, entries: dict, statements: dict, report=print) -> None:
             break
 
     def settle(entry, focus):
-        if entry.field in FROM_BOX_1 and not focus.read_only and focus.value.strip() and not matches(entry, focus.value):
+        if entry.field in TYPE_OVER and not focus.read_only and focus.value.strip() and not matches(entry, focus.value):
             shown = screen.type_text(entry.field, entry.text, over=focus.value)
             if not matches(entry, shown):
                 raise Stop(f"{entry.label}: typed {entry.text!r}, the field shows {shown!r}")
@@ -270,7 +275,7 @@ def enter(screen, entries: dict, statements: dict, report=print) -> None:
             _type(screen, entry, focus, report)
 
     _passed_by(screen, pending, settle)
-    _passed_by_statements(screen, open_statements, report)
+    _passed_by(screen, open_statements, lambda lines, focus: _fill_open(screen, focus.field, lines, report))
     if not pending and not open_statements:
         return
     missing = [e.label for e in pending.values()] + [STATEMENTS[f] for f in open_statements]
@@ -280,19 +285,26 @@ def enter(screen, entries: dict, statements: dict, report=print) -> None:
 def fill_statement(screen, field: int, lines: list, report=print) -> None:
     """Open the statement of `field`, type `lines` into it, read them back and press Done."""
     screen.open_statement(field)
+    _fill_open(screen, field, lines, report)
+
+
+def _fill_open(screen, field: int, lines: list, report) -> None:
+    """The same for a statement that is open. Lines typed before a stop are kept, and gone on with."""
     before = [r for r in screen.rows() if _filled(r)]
-    if len(before) == len(lines):  # filled before a stop
-        check_statement(field, lines, before)
-        report(f"  {STATEMENTS[field]}: already there")
-        screen.close_statement(field)
-        return
-    if before:
+    if len(before) > len(lines):
         raise Stop(f"{STATEMENTS[field]} already has {len(before)} line(s)")
+    for number, row in enumerate(before):
+        for column in STATEMENT_COLUMNS:
+            if row[column].value and column in lines[number] and not _cell_matches(column, lines[number][column], row):
+                raise Stop(f"{STATEMENTS[field]}, line {number + 1}: {column} already holds something else")
     for number, line in enumerate(lines):
+        typed = False
         for column, text in line.items():
             rows = screen.rows()
             if len(rows) > number:
                 cell = rows[number][column]
+                if cell.value and _cell_matches(column, text, rows[number]):
+                    continue
             elif len(rows) == number and column == next(iter(line)):
                 cell = screen.add_line()[column]
             else:
@@ -300,24 +312,28 @@ def fill_statement(screen, field: int, lines: list, report=print) -> None:
             if cell.value or cell.read_only:
                 raise Stop(f"{STATEMENTS[field]}, line {number + 1}: {column} cannot be filled")
             screen.type_into(cell, text)
-        check_statement(field, lines[:number + 1], screen.rows())
-        report(f"  {STATEMENTS[field]}, line {number + 1}: typed and read back")
+            typed = True
+        check_statement(field, lines[:max(number + 1, len(before))], screen.rows(), number + 1)
+        report(f"  {STATEMENTS[field]}, line {number + 1}: {'typed and read back' if typed else 'already there'}")
     screen.close_statement(field)
+
+
+def _cell_matches(column: str, text: str, row: dict) -> bool:
+    return matches(Entry(0, column, "amount" if column == "Amount" else "text", text), row[column].value)
 
 
 def _filled(row: dict) -> bool:
     return any(row[c].value for c in STATEMENT_COLUMNS)
 
 
-def check_statement(field: int, lines: list, rows: list) -> None:
-    """Raises Stop unless the filled rows are exactly `lines`."""
+def check_statement(field: int, lines: list, rows: list, upto: int = 99) -> None:
+    """Raises Stop unless there are as many filled rows as `lines` and the first `upto` of them are equal."""
     rows = [r for r in rows if _filled(r)]
     if len(rows) != len(lines):
         raise Stop(f"{STATEMENTS[field]} shows {len(rows)} line(s), expected {len(lines)}")
-    for number, (line, row) in enumerate(zip(lines, rows), 1):
+    for number, (line, row) in enumerate(zip(lines[:upto], rows), 1):
         for column, text in line.items():
-            kind = "amount" if column == "Amount" else "text"
-            if not matches(Entry(0, column, kind, text), row[column].value):
+            if not _cell_matches(column, text, row):
                 raise Stop(f"{STATEMENTS[field]}, line {number}, {column}: expected {text!r}, "
                            f"shows {row[column].value!r}")
 

@@ -102,7 +102,7 @@ class Screen:
         from pywinauto.controls.uiawrapper import UIAWrapper
 
         pids, _, _ = self._statement()
-        info = windows.focused_info()
+        info = windows.focus_within(pids)
         record = records.element_record(UIAWrapper(info), include_values=True)
         if info.process_id not in pids or record["automation_id"] != EDITOR_ID or not record["rect"]:
             raise Stop(f"{cell.column}: the keyboard is not in a cell of the statement")

@@ -117,6 +117,12 @@ class FakeScreen:
             if r[cell.column] is cell:
                 r[cell.column] = replace(cell, value=text)
 
+    def statement_is_open(self):
+        return self.open is not None
+
+    def leave_statement(self):
+        self.close_statement(self.open)
+
     def close_statement(self, field):
         self.values[field] = "total"
         self.open = None
@@ -197,6 +203,25 @@ def test_the_whole_form_is_typed_read_back_and_finished_once(go):
         go(screen, "type", "XY")
 
 
+def test_the_second_sample_goes_in_whole_and_only_boxes_3_and_5_are_typed_over(go):
+    data = json.loads(Path("samples/w2-fake-2.json").read_text(encoding="utf-8"))
+    assert w2.check_sums(data) == []
+    screen = FakeScreen()
+    base = screen.type_text
+    figures = {20026: {20028: "47000", 20029: "2914", 20030: "47000", 20032: "682"}, 20028: {20029: "3100"},
+               20030: {20032: "725"}, 20023: {20024: "VA", 20025: "23219"}, 20052: {20054: "47000"}}
+
+    def type_text(field, text, over=""):
+        shown = base(field, text, over)
+        screen.values.update(figures.get(field, {}))
+        screen.calculated.update({20054} if field == 20052 else ())
+        return shown
+    screen.type_text = type_text
+    out = go(screen, "type", "XY", data)
+    assert "is finished" in out and "REVIEW: fields filled" not in out
+    assert out.count("typed over") == 2 and [len(r) for r in screen.lines.values()] == [2]
+
+
 def test_a_wrong_value_stops_at_once_and_blocks_until_settled(go):
     screen = FakeScreen(shows=lambda field, text: "5500" if field == 20026 else text)
     with pytest.raises(Stop, match="Box 1: typed '55000'"):
@@ -245,9 +270,28 @@ def test_resume_finishes_a_unit_that_lacks_only_box_1_and_two_calculated_boxes(g
     screen.values.update({20026: "", 20028: "59,000", 20029: "3,720", 20030: "59,000", 20032: "856"})
     screen.calculated = {20024, 20025, 20029, 20030, 20032}
     done = len(screen.log)
-    assert "Box 12: read, as on the form" in go(screen, "resume", "XY")
+    assert "Box 12, line 4: already there" in go(screen, "resume", "XY")
     assert screen.log[done:] == [20026, 20030]
     assert [len(rows) for rows in screen.lines.values()] == [4, 1]
+
+
+def test_resume_goes_on_in_a_half_typed_statement(go):
+    """The state in which the third run left the second W-2: Code typed, no amount, statement open."""
+    screen = FakeScreen()
+    real = screen.type_into
+
+    def type_into(cell, text):
+        real(cell, text)
+        if text == "D":
+            raise Stop("the keyboard is not in a cell")
+    screen.type_into = type_into
+    with pytest.raises(Stop, match="not in a cell"):
+        go(screen, "type", "XY")
+    screen.type_into = real
+    out = go(screen, "resume", "XY")
+    assert "Done pressed" in out and "is finished" in out and "Box 12, line 1: already there" in out
+    assert [r["Code"].value for r in screen.lines[20044]] == ["C", "D", "DD", "W"]
+    assert screen.log.count("add unit") == 1
 
 
 def test_nothing_is_overwritten():
@@ -259,7 +303,7 @@ def test_nothing_is_overwritten():
             w2.enter(screen, entries, statements, lambda text: None)
     screen = FakeScreen()
     screen.lines[20044] = [{**blank_line(), "Code": Cell("Code", "1", "S", (0, 0, 9, 9), False)}]
-    with pytest.raises(Stop, match="Box 12 shows 1 line"):
+    with pytest.raises(Stop, match="Box 12, line 1: Code already holds"):
         w2.enter(screen, entries, statements, lambda text: None)
     # a box the form does not mention must be blank too: otherwise this is not a new unit
     screen = FakeScreen()
@@ -282,10 +326,35 @@ def test_what_ultratax_works_out_is_compared_and_only_boxes_3_to_6_are_typed_ove
         w2.enter(screen, {**entries, **zip_code}, statements, lambda text: None)
 
 
+def test_state_wages_that_ultratax_filled_differently_are_typed_over_but_nothing_else_is():
+    _, entries, statements = w2.load(SAMPLE, "TEST01")
+
+    def run(state_field, filled_field):
+        screen, lines = FakeScreen(), []
+        base = screen.type_text
+
+        def type_text(field, text, over=""):
+            shown = base(field, text, over)
+            if field == state_field:
+                screen.values[filled_field] = "55000"
+                screen.calculated.add(filled_field)
+            return shown
+        screen.type_text = type_text
+        w2.enter(screen, entries, statements, lines.append)
+        return screen, lines
+    for state_field, wages, text in ((20052, 20054, "40000"), (20060, 20062, "15000")):
+        screen, lines = run(state_field, wages)
+        assert screen.values[wages] == text
+        assert any("wages, line" in line and "typed over the 55000" in line for line in lines)
+    with pytest.raises(Stop, match="did not reach: tax, line 1"):
+        run(20052, 20055)
+
+
 def test_only_the_notice_about_a_box_of_the_form_is_accepted():
     _, entries, _ = w2.load(SAMPLE, "TEST01")
     told = "You have overruled a {} field from '55,000' to '{}', and your new value will be used in the calculation."
     assert w2.overrule_allowed(told.format("Calculated", "60,000"), entries)
+    assert w2.overrule_allowed(told.format("Calculated", "15,000"), entries)  # box 16, line 2
     for kind, new in (("Calculated", "61,000"), ("Calculated", ""), ("Proforma", "60,000")):
         assert not w2.overrule_allowed(told.format(kind, new), entries)
     assert not w2.overrule_allowed("Delete this unit?", entries)
