@@ -99,3 +99,28 @@ def handle_at(x: int, y: int) -> int:
     user32.GetAncestor.argtypes = [wintypes.HWND, wintypes.UINT]
     user32.GetAncestor.restype = wintypes.HWND
     return user32.GetAncestor(user32.WindowFromPoint(wintypes.POINT(x, y)), 2)  # GA_ROOT
+
+
+def visible_windows(pids: set) -> list:
+    """(handle, class, title) of every window of `pids` that is on screen, dialogs included. Fast enough
+    to ask before every key. Tooltips, drop-down lists and windows without a size are left out."""
+    user32 = ctypes.WinDLL("user32")
+    found = []
+
+    def visit(handle, _):
+        owner = wintypes.DWORD()
+        user32.GetWindowThreadProcessId(wintypes.HWND(handle), ctypes.byref(owner))
+        if owner.value not in pids or not user32.IsWindowVisible(wintypes.HWND(handle)):
+            return True
+        kind, title, rect = ctypes.create_unicode_buffer(256), ctypes.create_unicode_buffer(256), wintypes.RECT()
+        user32.GetClassNameW(wintypes.HWND(handle), kind, 256)
+        user32.GetWindowTextW(wintypes.HWND(handle), title, 256)
+        user32.GetWindowRect(wintypes.HWND(handle), ctypes.byref(rect))
+        quiet = "tooltip" in kind.value.lower() or kind.value == "ComboLBox"
+        if not quiet and rect.right > rect.left and rect.bottom > rect.top:
+            found.append((handle, kind.value, title.value))
+        return True
+
+    callback = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)(visit)
+    user32.EnumWindows(callback, 0)
+    return found

@@ -111,6 +111,31 @@ python enter_1099_int.py confirm --client "<as in the title>" --payer-from-row 1
 After a stop in the middle the entry stays open and blocks that form. A person clears the row by hand, then runs
 `abandon`. Boxes 1, 2, 4 and 5 are supported; a form with any other amount is refused as a whole.
 
+## Typing a whole test W-2
+
+`enter_w2.py` entered one made-up W-2 on the test client on 2026-12-30 and read all of it back, but **not in one go**:
+it took several stops, each followed by a change and `resume` (see `atlas/screens/w2.md`). A run of `type` from start to
+end has only been tested on a fake screen. Boxes 3 to 6 are the one place where it types over something: figures that
+UltraTax worked out itself and that differ from the form. It then presses OK on the Overrule notice about them.
+
+It opens Income > W2, presses Add Unit, types every box of `samples/w2-fake.json` into the blank unit, fills the
+statements of boxes 12 and 14 and presses their Done. Then it goes back to the top of the same unit and reads everything
+again. It does not leave the screen for that, since W2 then opens on the first unit: whether the values are still there
+later has to be checked by a person, on the new unit. `verify` reads the unit that is open and opens none itself.
+Back the test client up first.
+
+```
+python enter_w2.py plan    --client "<as in the title>"                             # read only
+python enter_w2.py type    --client "<as in the title>" --approved-by <initials>
+python enter_w2.py resume  --client "<as in the title>" --approved-by <initials>  # go on in the open, half-typed unit
+python enter_w2.py verify  --client "<as in the title>"                             # after a stop, if the form is complete
+python enter_w2.py abandon --client "<as in the title>"                             # after a person deleted the unit
+```
+
+Not typed: box 9 (no field), the occupation codes for tips, qualified tips and overtime (screen OtherAdj), the Ohio
+fields, and the employee's name, SSN and address, which UltraTax wants only when they differ from screen 1040. W-2 units
+already there cannot be listed, so a person has to make sure that the W-2 was not entered by hand.
+
 ## Checks for data entry
 
 Used by the script above. Both modules are plain functions with tests.
@@ -132,11 +157,13 @@ be approved. The EIN findings are not part of `begin`: the caller has to run `ch
 dump_screen.py     read the control tree of the UltraTax windows -> dumps/*.json
 tab_order.py       record the Tab order of the open screen -> dumps/*-tab-order.json
 compare_dumps.py   compare the field ids of two readings
+enter_w2.py         add a W-2 unit and enter one whole made-up W-2, reading everything back
 enter_1099_int.py  type one made-up 1099-INT into the open statement, reading every cell back
 explore.py         look, screenshot, guarded click and key for the exploring agent -> sessions/
 EXPLORING.md       what the exploring agent has to find out and the rules it works under
 spike/guard.py     what may be clicked or sent, and masking (pure, tested)
 spike/interest.py  what to type into the interest statement and whether it arrived (pure, tested)
+spike/w2.py        which field gets which box of a W-2, and whether it arrived (pure, tested)
 spike/records.py   element -> dict, summary, comparison (pure, tested)
 spike/windows.py   process, window and focus lookups (pywinauto, psutil)
 dumps/             readings (local only)

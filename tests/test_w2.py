@@ -1,0 +1,332 @@
+"""w2.py and enter_w2.py on a fake W2 screen. No UltraTax, made-up data only."""
+import copy
+import json
+from argparse import Namespace
+from dataclasses import replace
+from pathlib import Path
+
+import pytest
+
+import enter_w2 as script
+from spike import interest, w2
+from spike.entries import Ledger, LedgerError
+from spike.interest import Cell, Stop
+from tests.test_interest import records_of
+
+SAMPLE = json.loads(Path("samples/w2-fake.json").read_text(encoding="utf-8"))
+# Tab order as recorded in atlas/screens/w2.md; 0 is an S button.
+# As on UltraTax: T, S leads back to the employer and on to 20004, but Tab never comes to it.
+ORDER = [20001, 20002, 20000, 20004, 0, 0, 20010, 20011, 20012, 20013, 20016, *range(20026, 20031), 20032,
+         20033, 20034, 20035, *range(20043, 20051), *range(20017, 20026), *range(20036, 20043), 20052, 20053,
+         *range(20054, 20061), *range(20062, 20069), *range(20070, 20077), *range(20078, 20094), 20031]
+
+
+def blank_line():
+    return {c: Cell(c, str(i), "", (0, 0, 9, 9), c == "Unit")
+            for i, c in enumerate(("Code", "Description", "Amount", "State", "Form", "Unit"), 1)}
+
+
+class FakeScreen:
+    def __init__(self, shows=lambda field, text: text):
+        self.values, self.lines, self.at, self.open, self.shows, self.log = {}, {}, 0, None, shows, []
+        self.calculated = set()
+
+    def check(self):
+        pass
+
+    def open_w2(self):
+        self.at = 0
+
+    def go_to_top(self):
+        self.at = ORDER.index(20000)
+
+    def add_unit(self):
+        self.log.append("add unit")
+        self.values, self.lines, self.at = {}, {}, 0
+
+    def focus(self):
+        assert self.open is None, "a statement is open"
+        return w2.Focus(ORDER[self.at], self.values.get(ORDER[self.at], ""))
+
+    def forward(self):
+        return self._step(1)
+
+    def back(self):
+        return self._step(-1)
+
+    def _step(self, by):  # Tab passes by what UltraTax worked out itself
+        at = self.at + by
+        while 0 <= at < len(ORDER) and (ORDER[at] in {20000, *self.calculated} or any(
+                r["Code"].value or r["Amount"].value for r in self.lines.get(ORDER[at], []))):
+            at += by
+        self.at = at if 0 <= at < len(ORDER) else self.at
+        return self.focus()
+
+    def go_to_tsj(self):
+        self.at = ORDER.index(20000)
+        return self.focus()
+
+    def places(self, offsets):
+        assert ORDER[self.at] in w2.BESIDE
+        return {f: f for f in offsets}
+
+    def click_field(self, point, field):
+        self.at = ORDER.index(point)
+        return self.focus()
+
+    def accept_overrule(self, entries, leave=False):
+        self.overruled = [*getattr(self, "overruled", []), *entries] if leave else []
+        return False
+
+    def click_statement(self, point, field):
+        self.at = ORDER.index(point)
+        self.open_statement(field)
+        return w2.Focus(field, "")
+
+    def type_text(self, field, text, over=""):
+        assert field == ORDER[self.at] and self.values.get(field, "") == over
+        self.log.append(field)
+        self.values[field] = self.shows(field, text)
+        self.calculated.discard(field)
+        # what UltraTax fills in itself, as seen on 2026-12-30
+        fills = {20026: {20028: text, 20029: "3410", 20030: text, 20032: "798"},
+                 20028: {20029: "3720", 20030: text, 20032: "856"}, 20030: {20032: "870"},
+                 20023: {20024: "NC", 20025: "27601"}}.get(field, {})
+        if field == 20026 and self.values.get(20028) and 20028 not in self.calculated:
+            fills = {}  # assumed: boxes 4 to 6 follow a box 3 that was typed, not box 1
+        for f, v in fills.items():
+            if f in self.calculated or f not in self.values:
+                self.values[f] = v
+                self.calculated.add(f)
+        return self.values[field]
+
+    def open_statement(self, field):
+        assert field == ORDER[self.at]
+        self.open = field
+        self.lines.setdefault(field, [blank_line()])
+
+    def rows(self):
+        return [dict(r) for r in self.lines[self.open]]
+
+    def add_line(self):
+        self.lines[self.open].append(blank_line())
+        return self.lines[self.open][-1]
+
+    def type_into(self, cell, text):
+        for r in self.lines[self.open]:
+            if r[cell.column] is cell:
+                r[cell.column] = replace(cell, value=text)
+
+    def close_statement(self, field):
+        self.values[field] = "total"
+        self.open = None
+
+
+def sample(**changes):
+    return {**copy.deepcopy(SAMPLE), **changes}
+
+
+def test_every_box_of_the_sample_gets_a_field():
+    form, entries, statements = w2.load(SAMPLE, "TEST01")
+    assert {b for b in entries} >= set(w2.BOXES.values()) | set(w2.TICKS.values()) | set(w2.EMPLOYER.values())
+    assert entries[20062].text == "15000" and entries[20067].text == "TESTTOWN" and entries[20019].text == "300000002"
+    assert [r["Code"] for r in statements[20044]] == ["C", "D", "DD", "W"]
+    assert statements[20048] == [{"Description": "TEST OTHER", "Amount": "250"}]
+    assert set(entries) | set(statements) <= set(ORDER)
+    assert form.ein == "07-1112223" and w2.check_sums(SAMPLE) == []
+
+
+@pytest.mark.parametrize("changes, reason", [
+    ({"corrected": True}, "corrected"), ({"form": "1099-R"}, "not a W-2"), ({"extra": 1}, "extra"),
+    ({"recipient": "J"}, "T or S"), ({"ein": "07-111"}, "EIN"), ({"boxes": {"1": 1, "9": 5}}, "box 9"),
+    ({"boxes": {"1": -5}}, "negative"), ({"box13": ["other"]}, "box 13"), ({"control_number": "A+{TAB}"}, "not typed"),
+    ({"box12": [{"code": "D", "amount": 1}, {"code": "D", "amount": 2}]}, "twice"),
+    ({"box12": [{"code": "D", "amount": 0}]}, "box 12"), ({"box12": [{"code": "12", "amount": 1}]}, "not a code"),
+    ({"box14": [{"amount": 5}]}, "box 14"), ({"states": [{}] * 5}, "four state"),
+    ({"states": [{"county": "X"}]}, "unknown entry"), ({"employer": {"name": "X"}}, "address is missing"),
+])
+def test_a_form_that_cannot_be_placed_is_refused_whole(changes, reason):
+    with pytest.raises(Stop, match=reason):
+        w2.load(sample(**changes), "TEST01")
+
+
+def test_sums_point_to_a_misread_box():
+    wrong = sample(boxes={**SAMPLE["boxes"], "4": "3270"})
+    assert [f.message for f in w2.check_sums(wrong)] == ["box 4 is not 6.2% of boxes 3 and 7"]
+    assert w2.check_sums({"boxes": {"5": 300000, "6": 5250}}) == []  # Additional Medicare Tax
+
+
+@pytest.mark.parametrize("kind, text, shown, same", [
+    ("amount", "55000", "55,000", True), ("amount", "797.50", "798", False), ("ein", "071112223", "07-1112223", True),
+    ("ein", "071112223", "07-1112232", False), ("digits", "27601", "27601-", True), ("tick", "X", "X", True),
+    ("text", "TEST EMPLOYER", "Test  Employer", True), ("text", "TEST", "TEST EMPLOYER", False), ("tick", "X", "", False),
+])
+def test_matches(kind, text, shown, same):
+    assert w2.matches(w2.Entry(1, "x", kind, text), shown) is same
+
+
+@pytest.fixture
+def go(tmp_path):
+    ledger = Ledger(tmp_path / "entries.jsonl", "a made-up key for the tests")
+
+    def run(screen, command, approved_by="", data=SAMPLE):
+        lines = []
+        script.run(Namespace(command=command, client="TEST01", approved_by=approved_by), data, screen, ledger, lines.append)
+        return "\n".join(lines)
+    return run
+
+
+def test_plan_touches_nothing_and_type_needs_approval(go):
+    screen = FakeScreen()
+    assert "Nothing was clicked" in go(screen, "plan")
+    with pytest.raises(Stop, match="approve"):
+        go(screen, "type")
+    assert screen.log == []
+
+
+def test_the_whole_form_is_typed_read_back_and_finished_once(go):
+    screen = FakeScreen(shows=lambda field, text: f"{int(text):,}" if field in w2.BOXES.values() else text)
+    out = go(screen, "type", "XY")
+    assert "is finished" in out and "REVIEW: fields filled" not in out
+    assert screen.log[0] == "add unit" and screen.log[1] == 20000
+    by_ultratax = {20029, 20032, 20024, 20025}  # boxes 4 and 6, state and zip came out right by themselves
+    assert set(w2.load(SAMPLE, "TEST01")[1]) - set(screen.log) == by_ultratax
+    assert len(screen.log) == len(set(screen.log))
+    assert [r["Amount"].value for r in screen.lines[20044]] == ["150", "5000", "7000", "1200"]
+    with pytest.raises(Stop, match="STOP above"):
+        go(screen, "type", "XY")
+
+
+def test_a_wrong_value_stops_at_once_and_blocks_until_settled(go):
+    screen = FakeScreen(shows=lambda field, text: "5500" if field == 20026 else text)
+    with pytest.raises(Stop, match="Box 1: typed '55000'"):
+        go(screen, "type", "XY")
+    assert screen.log[-1] == 20026
+    with pytest.raises(Stop, match="Box 1: expected"):
+        screen.at = 0
+        go(screen, "verify")
+    with pytest.raises(Stop, match="STOP above"):
+        go(screen, "type", "XY")
+    assert "Abandoned" in go(screen, "abandon")
+    with pytest.raises(LedgerError):
+        go(screen, "abandon")
+
+
+def test_resume_goes_on_in_the_unit_that_was_begun_and_in_no_other(go):
+    screen = FakeScreen()
+    real, screen.back = screen.back, lambda: screen.focus()  # the first run gets no further than T, S
+    with pytest.raises(Stop, match="EIN cannot be reached"):
+        go(screen, "type", "XY")
+    assert screen.log == ["add unit", 20000]
+    screen.back = real
+    with pytest.raises(Stop, match="look at the open unit"):
+        go(screen, "resume")
+
+    for values, reason in (({}, "not the one"), ({20000: "T", 20001: "99-9999999"}, "EIN already holds")):
+        other = FakeScreen()
+        other.values.update(values)
+        with pytest.raises(Stop, match=reason):
+            go(other, "resume", "XY")
+        assert other.log == []
+
+    assert "is finished" in go(screen, "resume", "XY")
+    assert screen.log.count("add unit") == 1 and screen.log.count(20000) == 1
+    with pytest.raises(LedgerError):
+        go(screen, "resume", "XY")
+
+
+def test_resume_finishes_a_unit_that_lacks_only_box_1_and_two_calculated_boxes(go):
+    """The state in which the second run left the W-2 on 2026-12-30."""
+    screen = FakeScreen()
+    real, screen.click_field = screen.click_field, lambda point, field: w2.Focus(0, "")
+    with pytest.raises(Stop, match="a click for field"):
+        go(screen, "type", "XY")
+    screen.click_field = real
+    screen.values.update({20026: "", 20028: "59,000", 20029: "3,720", 20030: "59,000", 20032: "856"})
+    screen.calculated = {20024, 20025, 20029, 20030, 20032}
+    done = len(screen.log)
+    assert "Box 12: read, as on the form" in go(screen, "resume", "XY")
+    assert screen.log[done:] == [20026, 20030]
+    assert [len(rows) for rows in screen.lines.values()] == [4, 1]
+
+
+def test_nothing_is_overwritten():
+    _, entries, statements = w2.load(SAMPLE, "TEST01")
+    for field, reason in ((20001, "EIN already holds"), (20030, "Box 5 already holds")):
+        screen = FakeScreen()
+        screen.values[field] = "9"
+        with pytest.raises(Stop, match=reason):
+            w2.enter(screen, entries, statements, lambda text: None)
+    screen = FakeScreen()
+    screen.lines[20044] = [{**blank_line(), "Code": Cell("Code", "1", "S", (0, 0, 9, 9), False)}]
+    with pytest.raises(Stop, match="Box 12 shows 1 line"):
+        w2.enter(screen, entries, statements, lambda text: None)
+    # a box the form does not mention must be blank too: otherwise this is not a new unit
+    screen = FakeScreen()
+    screen.values[20033] = "9"
+    with pytest.raises(Stop, match="not blank"):
+        w2.enter(screen, {k: v for k, v in entries.items() if k != 20033}, statements, lambda text: None)
+
+
+def test_what_ultratax_works_out_is_compared_and_only_boxes_3_to_6_are_typed_over():
+    _, entries, statements = w2.load(SAMPLE, "TEST01")
+    screen, lines = FakeScreen(), []
+    w2.enter(screen, entries, statements, lines.append)
+    assert [screen.values[f] for f in w2.FROM_BOX_1] == ["59000", "3720", "60000", "870"]
+    assert "  Box 4: already there" in lines and "  Employer's zip: already there" in lines
+    assert sum("typed over" in line for line in lines) == 2  # box 3 and box 5; 4 and 6 follow from them
+
+    screen = FakeScreen()
+    zip_code = {20025: replace(entries[20025], text="99999")}
+    with pytest.raises(Stop, match="zip already holds something else"):
+        w2.enter(screen, {**entries, **zip_code}, statements, lambda text: None)
+
+
+def test_only_the_notice_about_a_box_of_the_form_is_accepted():
+    _, entries, _ = w2.load(SAMPLE, "TEST01")
+    told = "You have overruled a {} field from '55,000' to '{}', and your new value will be used in the calculation."
+    assert w2.overrule_allowed(told.format("Calculated", "60,000"), entries)
+    for kind, new in (("Calculated", "61,000"), ("Calculated", ""), ("Proforma", "60,000")):
+        assert not w2.overrule_allowed(told.format(kind, new), entries)
+    assert not w2.overrule_allowed("Delete this unit?", entries)
+
+
+def test_a_click_that_reaches_another_field_stops():
+    _, entries, statements = w2.load(SAMPLE, "TEST01")
+    screen = FakeScreen()
+    screen.click_field = lambda point, field: w2.Focus(20033, "1,000")
+    with pytest.raises(Stop, match="reached 20033"):
+        w2.enter(screen, entries, statements, lambda text: None)
+
+
+def test_no_amount_is_typed_when_tab_passes_by_the_employer(monkeypatch):
+    _, entries, statements = w2.load(SAMPLE, "TEST01")
+    monkeypatch.setitem(globals(), "ORDER", [f for f in ORDER if f != 20002])
+    screen = FakeScreen()
+    with pytest.raises(Stop, match="passed by the employer"):
+        w2.enter(screen, entries, statements, lambda text: None)
+    assert not set(screen.log) & set(w2.BOXES.values())
+
+
+def test_a_field_that_tab_does_not_reach_stops(monkeypatch):
+    _, entries, statements = w2.load(SAMPLE, "TEST01")
+    monkeypatch.setitem(globals(), "ORDER", [f for f in ORDER if f != 20059])
+    with pytest.raises(Stop, match="did not reach: locality, line 1"):
+        w2.enter(FakeScreen(), entries, statements, lambda text: None)
+
+
+def test_fields_ultratax_filled_itself_are_reported():
+    _, entries, statements = w2.load(SAMPLE, "TEST01")
+    screen = FakeScreen()
+    w2.enter(screen, entries, statements, lambda text: None)
+    screen.values[20053] = "XX"
+    screen.at = 0
+    assert w2.verify(screen, entries, statements, lambda text: None) == [20053]
+
+
+def test_the_add_line_of_a_statement_is_told_apart_from_the_totals():
+    columns = ["Code", "Description", "Amount"]
+    elements = records_of([], columns)
+    assert interest.parse_grid(elements, w2.STATEMENT_COLUMNS, "W-2") == []
+    lines = interest.parse_grid(elements, w2.STATEMENT_COLUMNS, "W-2", add_line=True)
+    assert [set(line) for line in lines] == [set(columns)]

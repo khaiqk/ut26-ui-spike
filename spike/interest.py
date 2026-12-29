@@ -39,9 +39,10 @@ class Plan:
     entries: list  # (column, text to type), in typing order
 
 
-def parse_grid(records: list) -> list:
-    """The rows of the statement, each a dict column -> Cell. `records` come from records.walk with
-    values. Leaves out the "add new item" line and the totals. Raises Stop on another statement."""
+def parse_grid(records: list, needed=frozenset(NEEDED), title="Interest Income", add_line=False) -> list:
+    """The rows of a statement, each a dict column -> Cell. `records` come from records.walk with
+    values. Leaves out the "add new item" line and the totals; with `add_line` returns only that line.
+    Raises Stop when the statement does not have the `needed` columns."""
     grids = [r["id"] for r in records if r["automation_id"] == GRID_ID]
     if len(grids) != 1:
         raise Stop(f"found {len(grids)} statement grids instead of one")
@@ -60,7 +61,7 @@ def parse_grid(records: list) -> list:
         if record["control_type"] == "HeaderItem" and record["name"]:
             columns.add(record["name"])
         is_row = record["control_type"] == "DataItem" and chain[0]["control_type"] == "Tree"
-        if is_row and record["automation_id"].isdigit():
+        if is_row and (record["automation_id"] == "-1" if add_line else record["automation_id"].isdigit()):
             rows[record["id"]] = {}
         if record["control_type"] == "Edit" and record["name"] and record["automation_id"].isdigit():
             row = next((rows[a["id"]] for a in chain if a["id"] in rows), None)
@@ -72,10 +73,12 @@ def parse_grid(records: list) -> list:
                 raise Stop(f"the cell {record['name']} cannot be read")
             row[record["name"]] = Cell(record["name"], record["automation_id"], (record["value"] or "").strip(),
                                        tuple(record["rect"]), bool(record["read_only"]))
-    missing = NEEDED - columns
+    if add_line:  # the totals are a -1 line too, but without cells to type into
+        rows = {key: row for key, row in rows.items() if row}
+    missing = needed - columns
     if missing:
-        raise Stop(f"this is not the Interest Income statement: no column {', '.join(sorted(missing))}")
-    if any(NEEDED - set(row) for row in rows.values()):
+        raise Stop(f"this is not the {title} statement: no column {', '.join(sorted(missing))}")
+    if any(needed - set(row) for row in rows.values()):
         raise Stop("a row does not show all its cells")
     return list(rows.values())
 

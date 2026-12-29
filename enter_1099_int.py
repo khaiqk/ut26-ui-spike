@@ -31,6 +31,9 @@ EDITOR_ID = "ultraGrid1_EmbeddableTextBox"
 class Screen:
     """The open statement of a running UltraTax."""
 
+    needed, title = interest.NEEDED, "Interest Income"
+    typeable = re.compile(r"\d+(\.\d{1,2})?")
+
     def __init__(self, process: str, client: str, year: int):
         self._process, self._client, self._year = process, client, year
 
@@ -52,38 +55,47 @@ class Screen:
             raise Stop(f"{len(inner)} windows are open inside UltraTax, expected only the statement")
         return pids, main, inner[0]
 
-    def rows(self) -> list:
+    def rows(self, add_line=False) -> list:
         _, _, statement = self._statement()
         elements, truncated = records.walk(statement, 20, 4000, include_values=True)
         if truncated:
             raise Stop("the statement is too long to be read whole")
         if any(e["control_type"] == "Window" for e in elements[1:]):
             raise Stop("a message is open on top of the statement")
-        return interest.parse_grid(elements)
+        return interest.parse_grid(elements, self.needed, self.title, add_line)
 
     def type_into(self, cell: Cell, text: str) -> None:
         from pywinauto import mouse
         from pywinauto.keyboard import send_keys
 
-        if not re.fullmatch(r"\d+(\.\d{1,2})?", text):
-            raise Stop("only plain amounts are typed")
+        if not self.typeable.fullmatch(text):
+            raise Stop("this text is not one that may be typed here")
         _, _, statement = self._statement()
         statement.set_focus()  # the main window is disabled while the statement is open
         time.sleep(0.3)
         left, top, right, bottom = cell.rect
         point = (left + right) // 2, (top + bottom) // 2
-        there = [records.info_record(i) for i in windows.infos_at(*point)]
-        if not any((r["control_type"], r["automation_id"], r["name"]) == ("Edit", cell.automation_id, cell.column)
-                   for r in there[:3]):
-            raise Stop(f"{cell.column}: something else lies at the place of the cell")
-        mouse.click(coords=point)
-        time.sleep(0.5)
+        if not self._in_editor(cell):  # a new statement opens with its first cell already being edited
+            there = [records.info_record(i) for i in windows.infos_at(*point)]
+            if not any((r["control_type"], r["automation_id"], r["name"]) == ("Edit", cell.automation_id, cell.column)
+                       for r in there[:3]):
+                raise Stop(f"{cell.column}: something else lies at the place of the cell")
+            mouse.click(coords=point)
+            time.sleep(0.5)
         self._editor(cell, "")
-        send_keys(text)
+        send_keys(text, with_spaces=True)
         time.sleep(0.3)
         self._editor(cell, text)
         send_keys("{TAB}")
         time.sleep(0.7)
+
+    def _in_editor(self, cell: Cell) -> bool:
+        """Whether the text box that has the keyboard lies in `cell`."""
+        record = records.info_record(windows.focused_info())
+        if record["automation_id"] != EDITOR_ID or not record["rect"]:
+            return False
+        x, y = (record["rect"][0] + record["rect"][2]) // 2, (record["rect"][1] + record["rect"][3]) // 2
+        return cell.rect[0] <= x <= cell.rect[2] and cell.rect[1] <= y <= cell.rect[3]
 
     def _editor(self, cell: Cell, expected: str) -> None:
         """The keyboard must be in the text box that lies in `cell`, and it must hold `expected`."""
@@ -94,11 +106,10 @@ class Screen:
         record = records.element_record(UIAWrapper(info), include_values=True)
         if info.process_id not in pids or record["automation_id"] != EDITOR_ID or not record["rect"]:
             raise Stop(f"{cell.column}: the keyboard is not in a cell of the statement")
-        x, y = (record["rect"][0] + record["rect"][2]) // 2, (record["rect"][1] + record["rect"][3]) // 2
-        if not (cell.rect[0] <= x <= cell.rect[2] and cell.rect[1] <= y <= cell.rect[3]):
+        if not self._in_editor(cell):
             raise Stop(f"{cell.column}: the keyboard is in another cell")
         held = (record["value"] or "").strip()
-        if held.replace(",", "") != expected:
+        if held.replace(",", "").casefold() != expected.replace(",", "").casefold():
             raise Stop(f"{cell.column}: the text box holds {held!r}, expected {expected!r}")
 
 

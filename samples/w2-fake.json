@@ -1,0 +1,18 @@
+{
+ "note": "Made up. The prefix 07 is not one the IRS assigns. Boxes 4 and 6 are 6.2% of 3 + 7 and 1.45% of 5.",
+ "form": "W-2",
+ "year": 2026,
+ "recipient": "T",
+ "ein": "07-1112223",
+ "employer": {"name": "TEST EMPLOYER ONE", "address": "100 TEST STREET", "city": "RALEIGH", "state": "NC", "zip": "27601"},
+ "control_number": "TEST001",
+ "boxes": {"1": "55000", "2": "6000", "3": "59000", "4": "3720", "5": "60000", "6": "870",
+           "7": "1000", "8": "100", "10": "2000", "11": "500"},
+ "box12": [{"code": "C", "amount": "150"}, {"code": "D", "amount": "5000"}, {"code": "DD", "amount": "7000"}, {"code": "W", "amount": "1200"}],
+ "box13": ["statutory", "retirement", "sick_pay"],
+ "box14": [{"description": "TEST OTHER", "amount": "250"}],
+ "states": [
+  {"state": "NC", "id": "600000001", "wages": "40000", "tax": "1700", "local_wages": "40000", "local_tax": "40", "locality": "TESTCITY"},
+  {"state": "VA", "id": "300000002", "wages": "15000", "tax": "700", "local_wages": "15000", "local_tax": "15", "locality": "TESTTOWN"}
+ ]
+}

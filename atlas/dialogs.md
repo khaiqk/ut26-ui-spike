@@ -45,3 +45,12 @@ is not known. Guess: the notice appeared when the field lost the focus.
 - Closed with `key esc`; the input screen was usable again. It was there again on 2026-12-30 and was closed the same way: closing does not settle the update.
 - For code: check for it after opening a client. Whether to accept shared data is for a person to decide.
 - Source: look `20261229-*-restart-start`.
+
+## Overrule for a calculated field (2026-12-30, while typing a made-up W-2)
+
+- Comes when the field is left after typing over a figure in blue: "You have overruled a Calculated field from '55,000'
+  to '60,000', and your new value will be used in the calculation." Same window and controls as above.
+- For a carried-over value the text says "Proforma field" instead.
+- `enter_w2.py` presses OK only when the notice names an amount of the form for boxes 3 to 6, and leaves
+  "Do not present this informational notice again" alone.
+- With box 3 typed, box 5 still followed box 1: it went from 59,000 to 55,000 when box 1 was typed.
