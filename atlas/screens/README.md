@@ -1,0 +1,33 @@
+# Input screens
+
+| Screen | File | State when read |
+|---|---|---|
+| W2 | [w2.md](w2.md) | unit with data |
+| W2, statement Box 12 | [w2-box12.md](w2-box12.md) | one row without amount |
+| W2, statement Other (box 14) | [w2-box14.md](w2-box14.md) | one row without amount |
+| B&D (1099-INT, 1099-DIV, 1099-B) | [bd.md](bd.md) | with data |
+| B&D, statement Interest Income (1099-INT) | [bd-interest.md](bd-interest.md) | one row without amounts |
+| B&D, statement Dividend Income (1099-DIV) | [bd-dividend.md](bd-dividend.md) | empty |
+| B&D, statement Capital Gains and Losses (1099-B) | [bd-sales.md](bd-sales.md) | empty |
+| Broker (consolidated 1099) | [broker.md](broker.md) | empty |
+| 1099R | [1099r.md](1099r.md) | empty |
+| SSA-1099 | [ssa1099.md](ssa1099.md) | empty |
+| MortgInt (1098) | [mortgint.md](mortgint.md) | empty |
+| A (itemized deductions) | [a.md](a.md) | with data |
+| K1, K1-2, K1-3 (1065, 1120S) | [k1.md](k1.md), [k1-2.md](k1-2.md), [k1-3.md](k1-3.md) | unit 1, with data |
+
+Not read: the other K1 tabs (credits, other information, state), K1 1041, 1099M, 1099NEC, 1099K, 1099C, W2G, OtherAdj,
+the statements not listed above, and the state screens.
+
+**Statements are grids** (`#ultraGrid1`) and work the other way round from screens: every cell is readable at any time, and a
+cell is found by its column name, since ids differ between statements.
+
+## What holds on every screen read
+
+- A field is `#20000 + position`; it exists in UI Automation only while it is active. A ComboBox has the focus on
+  its inner Edit `#1001`: the id is on the parent.
+- The label UI Automation reports can be missing, cut, or belong to another field. Identify a field by screen name plus id.
+- Tab does not visit every field and stops at the last one. Reaching a skipped field needs a click or another way,
+  not tried here.
+- Tick boxes are Edits. S buttons all have the id `#65535`.
+- Ids are positions, so an update of UltraTax may shift them. Check them again after each update.
