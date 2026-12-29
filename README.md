@@ -70,7 +70,10 @@ What keeps this safe is in `spike/guard.py`, not in the agent's instructions:
   are refused, and so is any control whose name contains a blocked word (delete, save, print,
   e-file, transmit, roll forward, add, OK, yes, ...). `explore.json` can add words, not remove them.
 - Inside a dialog the only buttons that can be pressed are Cancel and Close.
-- Only tab, shift+tab, esc and the arrow and paging keys can be sent. Nothing types text.
+- A click is made only if the control that was judged is what UI Automation (for the menu bar: Windows)
+  finds at that point. A minimized window is never clicked.
+- Only tab, shift+tab, esc and the arrow and paging keys can be sent. Nothing types text. Arrow and
+  paging keys are refused on a combo box and on the text box or list inside one.
 - Names and values are masked to the last four digits of anything shaped like an SSN or EIN.
   Screenshots are **not** masked: the test client must hold made-up data only.
 - Every step, including refusals, is appended to `sessions/steps.jsonl` with the screen state
@@ -90,15 +93,50 @@ it), and that clicking a form in the tree does not by itself create a unit.
 - No credentials in this repo: signing in is done by hand.
 - If this machine also runs the scheduled UltraTax jobs, run the spike outside their hours.
 
+## Typing a test 1099-INT
+
+`enter_1099_int.py` is the only script here that types values, first run on the test client on 2026-12-30
+(three amounts, all read back, and still there after Done). It fills one
+row of the statement Interest Income that already names the payer and has no amounts. It adds no rows, overwrites
+nothing, corrects nothing, and leaves Done to a person. Back the test client up first.
+
+```
+# a person opens the statement: Income > B&D, S button of Interest income
+python enter_1099_int.py plan    --client "<as in the title>" --payer-from-row 1
+python enter_1099_int.py type    --client "<as in the title>" --payer-from-row 1 --approved-by <initials>
+# the person checks the row, presses Done and opens the statement again
+python enter_1099_int.py confirm --client "<as in the title>" --payer-from-row 1
+```
+
+After a stop in the middle the entry stays open and blocks that form. A person clears the row by hand, then runs
+`abandon`. Boxes 1, 2, 4 and 5 are supported; a form with any other amount is refused as a whole.
+
+## Checks for data entry
+
+Used by the script above. Both modules are plain functions with tests.
+
+- `spike/ein.py`: `check_source` before typing (missing, malformed, SSN format, made-up number, prefix not on the
+  IRS list, name and number that disagree with confirmed pairs) and `check_entered` after typing (what the field
+  holds against the document). It cannot tell whether the IRS has the number under that name.
+- `spike/entries.py`: `Ledger.begin` before the first key, `finish` after reading the form back. It stops on a form
+  that was entered before, on one that was started and not finished, on a payer entered both as a consolidated and
+  as a single 1099, and on a unit UltraTax already holds. It never skips or removes anything: a person decides.
+
+`Ledger.begin` refuses on any finding until a person approves it; an unfinished entry must be settled first and cannot
+be approved. The EIN findings are not part of `begin`: the caller has to run `check_source` and act on them. The ledger is kept in
+`ledger/` as keyed hashes; the key belongs in `.env` as `UT26_LEDGER_KEY`.
+
 ## Layout
 
 ```
 dump_screen.py     read the control tree of the UltraTax windows -> dumps/*.json
 tab_order.py       record the Tab order of the open screen -> dumps/*-tab-order.json
 compare_dumps.py   compare the field ids of two readings
+enter_1099_int.py  type one made-up 1099-INT into the open statement, reading every cell back
 explore.py         look, screenshot, guarded click and key for the exploring agent -> sessions/
 EXPLORING.md       what the exploring agent has to find out and the rules it works under
 spike/guard.py     what may be clicked or sent, and masking (pure, tested)
+spike/interest.py  what to type into the interest statement and whether it arrived (pure, tested)
 spike/records.py   element -> dict, summary, comparison (pure, tested)
 spike/windows.py   process, window and focus lookups (pywinauto, psutil)
 dumps/             readings (local only)
