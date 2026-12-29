@@ -60,6 +60,19 @@ def test_dangerous_names_are_refused():
     assert "title bar" in guard.click_refusal(_control("Button", "Close"), [_control("TitleBar")], False, POLICY)
 
 
+def test_menu_items_that_change_data_are_refused():
+    for name in ("Undo all Changes", "Paste\tCtrl+V", "Cut\tCtrl+X", "Reassign Clients...", "Repair...",
+                 "Sync Clients to ultratax.com...", "Close Client", "Email re: Missing Data"):
+        assert "blocked word" in guard.click_refusal(_control("MenuItem", name), [], False, POLICY)
+    undo = [_control("Window"), _control("Menu", "Undo Ctrl+Z")]
+    assert "'undo'" in guard.click_refusal(_control("MenuItem", "TS marker T"), undo, False, POLICY)
+    # The W2 unit menu: its items, Add Unit among them, have no name in UI Automation.
+    for name in ("", " ", "&"):
+        assert "no name" in guard.click_refusal(_control("MenuItem", name), [_control("Menu", "Context")], True, POLICY)
+    edit = [_control("Window"), _control("Menu", "Edit")]
+    assert guard.click_refusal(_control("MenuItem", "Client Note..."), edit, False, POLICY) is None
+
+
 def test_inside_a_dialog_only_the_way_out_may_be_pressed():
     assert guard.click_refusal(_control("Button", "Cancel"), [], True, POLICY) is None
     assert guard.click_refusal(_control("TabItem", "Options"), [], True, POLICY) is None
@@ -68,11 +81,35 @@ def test_inside_a_dialog_only_the_way_out_may_be_pressed():
 
 
 def test_keys_are_limited_and_arrows_never_change_a_value():
-    assert guard.key_refusal("tab", _control("ComboBox")) is None
-    assert guard.key_refusal("down", _control("TreeItem")) is None
-    assert "sets a value" in guard.key_refusal("down", _control("ComboBox"))
-    assert "not an allowed key" in guard.key_refusal("enter", _control("Edit"))
-    assert "not an allowed key" in guard.key_refusal("^s", _control("Edit"))
+    window = [_control("Window")]
+    assert guard.key_refusal("tab", _control("ComboBox"), window) is None
+    assert guard.key_refusal("down", _control("TreeItem"), [_control("Tree")] + window) is None
+    assert "sets a value" in guard.key_refusal("down", _control("ComboBox"), window)
+    assert "not an allowed key" in guard.key_refusal("enter", _control("Edit"), window)
+    assert "not an allowed key" in guard.key_refusal("^s", _control("Edit"), window)
+
+
+def test_arrows_are_refused_in_the_text_box_or_list_of_a_combo_box():
+    inside = [_control("ComboBox", "T, S"), _control("Pane"), _control("Window")]
+    for key in ("up", "down", "left", "right", "pgup", "pgdn", "home", "end"):
+        assert "inside a ComboBox" in guard.key_refusal(key, _control("Edit"), inside)
+    for key in ("tab", "shift+tab", "esc"):
+        assert guard.key_refusal(key, _control("Edit"), inside) is None
+    dropped = [dict(_control("List"), class_name="ComboLBox")]
+    assert "inside a List" in guard.key_refusal("down", _control("ListItem", "S"), dropped)
+    assert guard.key_refusal("right", _control("Edit"), [_control("Pane"), _control("Window")]) is None
+    assert "cannot be read" in guard.key_refusal("down", _control("Edit"), [])
+    assert "cannot be read" in guard.key_refusal("down", _control("Pane"), [])
+
+
+def test_a_click_must_land_on_the_control_that_was_judged():
+    target, tree = _control("TreeItem", "Income"), _control("Tree")
+    assert guard.hit_refusal(target, [target, tree]) is None
+    assert guard.hit_refusal(target, [_control("Text", "Income"), target, tree]) is None
+    assert 'MenuItem "Window"' in guard.hit_refusal(_control("MenuItem", "Help"), [_control("MenuItem", "Window")])
+    assert "CheckBox" in guard.hit_refusal(target, [_control("CheckBox"), target, tree])
+    assert "instead" in guard.hit_refusal(target, [tree])
+    assert "nothing readable" in guard.hit_refusal(target, [])
 
 
 def test_policy_file_can_add_blocked_words_but_not_remove_any():

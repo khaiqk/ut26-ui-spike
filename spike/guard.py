@@ -13,6 +13,7 @@ BLOCKED_WORDS = (
     "save", "accept", "apply", "ok", "yes", "print", "e-file", "efile", "transmit", "send", "submit",
     "roll forward", "proforma", "import", "export", "restore", "backup", "back up", "install",
     "exit", "sign out", "log out", "finalize", "lock", "unlock", "pay",
+    "undo", "redo", "cut", "paste", "reassign", "sync", "close client", "email", "repair",
 )
 # The only buttons that may be pressed inside a dialog: they leave it without deciding anything.
 DIALOG_BUTTONS = ("cancel", "close")
@@ -22,6 +23,9 @@ CLICK_TYPES = frozenset({"MenuItem", "TreeItem", "TabItem", "Button", "SplitButt
                          "ListItem", "DataItem", "Edit", "Document"})
 # Clicking these, or pressing an arrow key on them, sets a value.
 VALUE_TYPES = frozenset({"CheckBox", "RadioButton", "ComboBox", "Slider", "Spinner"})
+
+# What may lie inside a control at the point of a click without being a control of its own.
+INERT_TYPES = frozenset({"Text", "Image", "Pane", "Group", "Custom", ""})
 
 KEYS = {
     "tab": "{TAB}", "shift+tab": "+{TAB}", "esc": "{ESC}",
@@ -116,6 +120,13 @@ def click_refusal(record: dict, ancestors: list, in_dialog: bool, policy: Policy
     word = blocked_word(name, policy.blocked_words)
     if word:
         return f"the name contains the blocked word '{word}'"
+    if kind == "MenuItem" and not _plain(name):
+        return "the menu item has no name, so what it does is unknown"
+    # Undo lists the changes it would revert by their field name, so the menu's own name counts too.
+    for parent in ancestors:
+        word = blocked_word(parent.get("name", ""), policy.blocked_words)
+        if parent["control_type"] in ("Menu", "MenuItem") and word:
+            return f"it is in a menu whose name contains the blocked word '{word}'"
     if kind in ("Button", "SplitButton"):
         if not _plain(name):
             return "the button has no name, so what it does is unknown"
@@ -125,10 +136,35 @@ def click_refusal(record: dict, ancestors: list, in_dialog: bool, policy: Policy
     return None
 
 
-def key_refusal(key: str, focused: dict):
-    """Why `key` must not be sent while `focused` has the keyboard, or None."""
+def hit_refusal(record: dict, hit: list):
+    """Why a click must not be made at a point, or None when it reaches `record`.
+
+    `hit` is what is really on screen there: the innermost control, then its parents outwards.
+    The rules judge the control that was asked for, so another one must never receive the click."""
+    same = ("control_type", "automation_id", "name")
+    for found in hit:
+        if all(found[key] == record[key] for key in same):
+            return None
+        if found["control_type"] not in INERT_TYPES:
+            break
+    there = f'{hit[0]["control_type"] or "?"} "{hit[0]["name"]}"' if hit else "nothing readable"
+    return f"the click would land on {there} instead"
+
+
+def key_refusal(key: str, focused: dict, ancestors: list):
+    """Why `key` must not be sent while `focused` has the keyboard, or None.
+
+    `ancestors` are the parents of `focused`: the text box of a combo box is an Edit, and only its
+    parent tells that an arrow key there picks another value."""
     if key not in KEYS:
         return f"'{key}' is not an allowed key (allowed: {', '.join(KEYS)})"
-    if key not in FOCUS_KEYS and focused.get("control_type") in VALUE_TYPES:
+    if key in FOCUS_KEYS:
+        return None
+    if focused.get("control_type") in VALUE_TYPES:
         return f"'{key}' on a {focused['control_type']} sets a value"
+    for above in ancestors:
+        if above["control_type"] in VALUE_TYPES or above.get("class_name") == "ComboLBox":
+            return f"'{key}' inside a {above['control_type']} sets a value"
+    if not ancestors:
+        return f"what the focused control belongs to cannot be read, so '{key}' might set a value"
     return None

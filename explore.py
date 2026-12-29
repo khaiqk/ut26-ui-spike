@@ -166,6 +166,25 @@ def cmd_shot(args, policy) -> int:
     return 0
 
 
+def aim(window, element, record: dict, above: list) -> tuple:
+    """The screen point to click for `record`. Refuses when something else is there."""
+    parent = above[-1] if above else {}
+    if parent.get("control_type") == "MenuBar" and parent.get("name") == "Application":
+        point = windows.menu_bar_point(window.handle, record["index"], record["name"])
+        if point is None:
+            raise Refused(f"{describe(record)}: its place in the menu bar cannot be determined")
+        if windows.handle_at(*point) != window.handle:
+            raise Refused(f"{describe(record)}: another window covers it")
+        return point
+    rect = element.rectangle()
+    point = (rect.left + rect.right) // 2, (rect.top + rect.bottom) // 2
+    hit = [guard.mask_record(records.info_record(info)) for info in windows.infos_at(*point)]
+    reason = guard.hit_refusal(record, hit)
+    if reason:
+        raise Refused(f"{describe(record)}: {reason}")
+    return point
+
+
 def cmd_click(args, policy) -> int:
     pids, found = open_windows(policy)
     main = require_allowed_client(found, policy)
@@ -180,6 +199,8 @@ def cmd_click(args, policy) -> int:
         raise Refused("the windows changed since the last look; look again")
     if index == main and len(found) > 1:
         raise Refused("another window is open on top of the main window; look at it first")
+    if windows.is_minimized(found[index].handle):
+        raise Refused("the window is minimized; a person has to restore it, then look again")
 
     above = records.ancestors(elements, record)
     in_dialog = index != main or any(a["control_type"] == "Window" for a in above[1:])
@@ -196,18 +217,22 @@ def cmd_click(args, policy) -> int:
     if live["enabled"] is False:
         raise Refused(f"{describe(record)} is disabled")
 
+    from pywinauto import mouse
+
     before = state(pids, found)
-    if args.dry_run:
-        print(f"Would click {describe(record)} (dry run, nothing pressed)")
-        return 0
     found[index].set_focus()
-    element.click_input()
+    time.sleep(0.2)
+    point = aim(found[index], element, record, above)
+    if args.dry_run:
+        print(f"Would click {describe(record)} at {point} (dry run, nothing pressed)")
+        return 0
+    mouse.click(coords=point)
     time.sleep(args.wait)
     pids, found = open_windows(policy)
     after = state(pids, found)
     print(f"Clicked {describe(record)}")
     print_state(after)
-    log_step("click", target=record, before=before, after=after)
+    log_step("click", target=record, point=point, before=before, after=after)
     return 0
 
 
@@ -225,7 +250,8 @@ def cmd_key(args, policy) -> int:
         if info.process_id not in pids:
             raise Refused("the keyboard focus is not in the application; click a control first")
         focused = records.info_record(info)
-        reason = guard.key_refusal(args.name, focused)
+        above = [records.info_record(i) for i in windows.parent_infos(info)]
+        reason = guard.key_refusal(args.name, focused, above)
         if reason:
             raise Refused(reason)
         send_keys(guard.KEYS[args.name])
@@ -268,7 +294,7 @@ def main() -> int:
 
     click = commands.add_parser("click", help="click a control of the last look")
     click.add_argument("id", type=int, help="the control's number in the last look")
-    click.add_argument("--dry-run", action="store_true", help="run every check but do not click")
+    click.add_argument("--dry-run", action="store_true", help="bring the window forward and run every check, but do not click")
     click.add_argument("--wait", type=float, default=0.8, help="seconds to wait after the click")
     click.set_defaults(run=cmd_click)
 
