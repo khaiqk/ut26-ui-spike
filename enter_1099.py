@@ -30,6 +30,8 @@ INTEREST, SELLER_FINANCED, DIVIDENDS = 20000, 20001, 20002
 # From the middle of one field to the middle of another, at 125% scaling (shot 20261228-073035-scr-bd).
 PLACES = {INTEREST: {DIVIDENDS: (-981, 160)}, SELLER_FINANCED: {INTEREST: (0, -41), DIVIDENDS: (-981, 119)},
           DIVIDENDS: {INTEREST: (981, -160)}}
+# The same for the 1099-G: screen -> the field it opens on -> the field of the statement, once that shows a total.
+FILLED = {"Income": {20000: {20003: (-307, 121)}}, "Refunds": {20016: {20000: (344, -243)}}}
 
 
 class Statement(enter_1099_int.Screen):
@@ -118,10 +120,18 @@ class Screen(enter_w2.Screen):
             self.open_statement(self._field)
             return
         if self.name != "B&D":
-            for _ in range(5):  # these fields lie at the top, and Tab stops at them even when they hold lines
-                if self.forward().field == self._field:
+            ways, now = FILLED.get(self.name, {}).get(at, {}), at
+            points = self.places(ways)
+            while now < self._field:  # Tab passes the field by once it shows a total
+                last, now = now, self.forward().field
+                if now == self._field:
                     self.open_statement(self._field)
                     return
+                if now <= last:
+                    break
+            if self._field in points:
+                self.click_statement(points[self._field], self._field)
+                return
         if self.name != "B&D" or self._field not in PLACES.get(at, {}):
             raise Stop(f"the screen opened on field {at}, from which the statement cannot be found")
         self.click_statement(self.places(PLACES[at])[self._field], self._field)

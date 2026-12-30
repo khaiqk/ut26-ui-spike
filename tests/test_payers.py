@@ -182,3 +182,29 @@ def test_a_wrong_cell_or_a_change_elsewhere_stops_and_blocks_until_settled(go):
     screen.type_into = type_into
     with pytest.raises(Stop, match="row 1 changed"):
         go(screen, "type")
+
+
+@pytest.mark.parametrize("name, field, order, clicked", [
+    ("Income", 20003, [20000, 20001, 20002, 20003], False),  # empty: Tab stops at it
+    ("Income", 20003, [20000, 20001, 20002, 20008], True),   # filled: Tab passes it by
+    ("Refunds", 20000, [20016], True),                       # filled: the screen opens below it
+])
+def test_the_statement_of_a_1099_g_is_found_empty_or_filled(name, field, order, clicked):
+    screen = script.Screen.__new__(script.Screen)
+    way, opened = iter(order[1:]), []
+    screen.name, screen._field = name, field
+    screen.focus = lambda: Namespace(field=order[0])
+    screen.forward = lambda: Namespace(field=next(way))
+    screen.places = lambda ways: ways
+    screen.open_statement = lambda f: opened.append(("open", f))
+    screen.click_statement = lambda point, f: opened.append(("click", f))
+    screen.reopen()
+    assert opened == [("click" if clicked else "open", field)]
+
+
+def test_an_unknown_first_field_of_a_1099_g_stops():
+    screen = script.Screen.__new__(script.Screen)
+    screen.name, screen._field, screen.places = "Refunds", 20000, lambda ways: ways
+    screen.focus = lambda: Namespace(field=20005)
+    with pytest.raises(Stop):
+        screen.reopen()
