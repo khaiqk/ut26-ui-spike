@@ -1,6 +1,6 @@
 # Bảng đối chiếu trên Form View
 
-Soạn 2026-12-30. Cộng từ các form giả đã nhập vào client thử (40 form, trừ SSA-1099 của S đã xóa). Đây là số **do các form giả đóng góp**, tính từ dữ liệu
+Soạn 2026-12-30. Cộng từ các form giả đã nhập vào client thử (43 form, trừ SSA-1099 của S đã xóa). Đây là số **do các form giả đóng góp**, tính từ dữ liệu
 nhập, chưa ai so với tờ khai. Client còn dữ liệu năm trước (Business, Rent & Royalty, IRA...), nên tổng của một dòng có
 thể lớn hơn. Khi lệch, so theo từng payer ở phần "Gồm".
 
@@ -20,10 +20,10 @@ Tên dòng theo mẫu 2025; mẫu 2026 có thể đổi số dòng, nên tìm th
 | [ ] | Schedule C, statutory employee | **55,000** | TEST EMPLOYER ONE: form giả đánh dấu Statutory employee, nên thường không vào dòng wages. Nếu wages là 387,500 (đã xóa unit 3) thì UltraTax đã đưa cả số này vào đó |
 | [ ] | 1040, thuế khấu trừ từ W-2 (25a) | **40,900** | 2,900 + 7,100 + 6,000 + 5,200 + 9,100 + 2,900 + 4,100 + 3,600 |
 | [ ] | 1040, thuế khấu trừ từ 1099 (25b) | **4,121** | INT 207 + 60; DIV 348; 1099-G 520 + 315 + 90; consolidated 181; SSA của T 2,400. Nếu tính cả SSA của S: 5,421 |
-| [ ] | Schedule B, interest (2b) | **7,677** | TRIAL PREMIUM TRUST 1,075 - 60 bond premium (**nếu tổng là 7,797 thì UltraTax đã cộng 60 thay vì trừ: báo lại**); TRIAL BOND BANK 855 (gồm 215 trái phiếu chính phủ); TRIAL BROKERAGE TWO 255 (gồm 160); Ngân hàng có sẵn 1,234; SAMPLE SAVINGS BANK 842; DEMO CREDIT UNION 1,508; SAMPLE BROKERAGE ONE 310 + 75 + 128; K-1 1065 210 + 35 + 90 + 110; K-1 1120S 95 + 60 + 35; K-1 1041 420 + 90 + 310 |
+| [ ] | Schedule B, interest (2b) | **8,157** | TRIAL PREMIUM TRUST 1,075 - 60 bond premium (**nếu tổng là 8,277 thì UltraTax đã cộng 60 thay vì trừ: báo lại**); TRIAL BOND BANK 855 (gồm 215 trái phiếu chính phủ); TRIAL BROKERAGE TWO 255 (gồm 160); Ngân hàng có sẵn 1,234; SAMPLE SAVINGS BANK 842; DEMO CREDIT UNION 1,508; SAMPLE BROKERAGE ONE 310 + 75 + 128; K-1 1065 210 + 35 + 90 + 110 + 210; K-1 1120S 95 + 60 + 35 + 130; K-1 1041 420 + 90 + 310 + 140 |
 | [ ] | Schedule B, ordinary dividends (3b) | **12,240** | TRIAL WORLD FUND 1,450; TRIAL BROKERAGE TWO 780; TRIAL BROKERAGE FIVE 460; SAMPLE INDEX FUND 2,500; DEMO EQUITY FUND 980; SAMPLE BROKERAGE ONE 1,500 + 640 + 910; K-1 1065 400 + 260; K-1 1120S 160 + 220; K-1 1041 1,300 + 260 + 420 |
 | [ ] | 1040, qualified dividends (3a) | **9,270** | 1,100; 640; 300; 1,800 + 980; 900 + 500 + 700; 300 + 180; 120 + 150; 1,100 + 200 + 300 |
-| [ ] | 1040, tax-exempt interest (2a) | **1,115** | TRIAL BOND BANK 500 (530 - 30 premium); TRIAL WORLD FUND 260; TRIAL BROKERAGE TWO 210 + 145 |
+| [ ] | 1040, tax-exempt interest (2a) | **1,360** | TRIAL BOND BANK 500 (530 - 30 premium); TRIAL WORLD FUND 260; TRIAL BROKERAGE TWO 210 + 145; K-1 TRIAL CREDIT PARTNERS 95, CORP 70, TRUST 80 |
 | [ ] | 1040, social security (6a) | **23,400** | Của T. Nếu tính cả S: 41,700 |
 | [ ] | Schedule 1, unemployment | **8,350** | SAMPLE UNEMPLOYMENT OFFICE 5,200; PRACTICE JOBLESS BENEFITS 3,150 |
 | [ ] | Schedule 1, other income: RTAA | **640** | TRIAL GRANTS AGENCY |
@@ -37,12 +37,13 @@ Tên dòng theo mẫu 2025; mẫu 2026 có thể đổi số dòng, nên tìm th
 |---|---|---|---|
 | [ ] | 8949, ngắn hạn | **800** | CORP A 450; FUND C 0 (lỗ 300, wash sale cộng lại 300); CORP E 350 |
 | [ ] | 8949, dài hạn | **4,600** | CORP B 3,100; CORP D -600; CORP F 2,100 |
-| [ ] | Sch D, ngắn hạn từ K-1 | **-1,125** | -250 + 75 + 250, trừ 1,200 lỗ chuyển tiếp (1041 box 11 mã C) |
-| [ ] | Sch D, dài hạn từ K-1 | **3,450** | 900 + 1,400 + 1,100 + 750 + 1,900 + 800, trừ 3,400 lỗ chuyển tiếp (1041 box 11 mã D) |
+| [ ] | Sch D, ngắn hạn từ K-1 | **-1,050** | -250 + 75 + 250 + 75, trừ 1,200 lỗ chuyển tiếp (1041 box 11 mã C) |
+| [ ] | Sch D, dài hạn từ K-1 | **3,660** | 900 + 1,400 + 1,100 + 750 + 1,900 + 800 + 145 + 65 (28%), trừ 3,400 lỗ chuyển tiếp (1041 box 11 mã D) |
+| [ ] | Form 6781, section 1256 (1065 box 11C) | **-340** | Chia 40% ngắn hạn (-136), 60% dài hạn (-204) |
 | [ ] | Form 4797 / Sch D, section 1231 | **9,100** | 700 + 8,800 - 400 |
 | [ ] | Sch D, capital gain distributions | **1,270** | TRIAL WORLD FUND 320; SAMPLE INDEX FUND 600; SAMPLE BROKERAGE ONE 200 + 150 |
-| [ ] | Sch D, tổng ngắn hạn / dài hạn | **-325 / 18,420** | |
-| [ ] | 1040, capital gain | **18,095** | |
+| [ ] | Sch D, tổng ngắn hạn / dài hạn | **-386 / 18,426** | |
+| [ ] | 1040, capital gain | **18,040** | Chưa gồm 120 và -90 từ Form 4684 (box 11B / 10B), xem phần D |
 
 FUND C phải nằm ở nhóm noncovered; năm giao dịch còn lại ở nhóm covered.
 
@@ -59,10 +60,13 @@ Thu nhập đã trừ section 179. Chưa nhập basis và at-risk, nên UltraTax
 | [ ] | PRACTICE HOLDINGS SEVEN | **17,300** | 18,200 - 900 (179) |
 | [ ] | TRIAL ENERGY PARTNERS | **4,200** | Passive. Còn 60 ở box 13I, chưa rõ UltraTax đưa vào đâu |
 | [ ] | TRIAL FARMS INC | **8,800** | |
-| [ ] | Tổng partnership và S corp | **95,700** | |
+| [ ] | TRIAL CREDIT PARTNERS | **6,685** | 7,000 + 260 (11F) - 130 (11ZZ) - 90 (13N) - 310 (13V) - 45 (13ZZ) |
+| [ ] | TRIAL CREDIT CORP | **6,330** | 6,200 + 240 (10ZZ) - 110 (12ZZ). Chưa tính 150 trồng rừng (12M) |
+| [ ] | Tổng partnership và S corp | **108,715** | |
 | [ ] | SAMPLE TRUST SIX | **7,830** | 5,200 + 2,600 + 340 - 310 (depreciation) |
 | [ ] | DEMO ESTATE TWO | **0** | Chỉ có interest, dividend và các mã box 11 |
 | [ ] | TRIAL FAMILY TRUST | **0** | Chỉ có interest, dividend, lãi dài hạn và AMT |
+| [ ] | TRIAL CREDIT TRUST | **300** | Box 5 |
 
 ## D. Các dòng UltraTax phải tính thêm: xem có xuất hiện và có hợp lý không
 
@@ -83,6 +87,14 @@ Thu nhập đã trừ section 179. Chưa nhập basis và at-risk, nên UltraTax
 | [ ] | Schedule 1, excess deductions (1041 box 11 mã A) | 1,230 | 480 + 750 |
 | [ ] | Backup withholding từ K-1 | 230 | 1041 box 13 mã B: 75; 1065 box 15 mã O: 95; 1120S box 13 mã O: 60 |
 | [ ] | Form 6251, các khoản AMT từ K-1 mới | xem từng khoản | 1065 box 17: -320, 75, 40; 1120S box 15: -140, 25; 1041 box 12: -20, 35, 60 |
+| [ ] | Credit từ K-1, từng form (Form 3800) | 1,200 | 5884: 210; 6765: 380; 8882: 125; 8941: 275; 7207: 115; 7218: 95. Số được dùng tùy giới hạn |
+| [ ] | Low-income housing credit (Form 8586) | 164 | 64 + 48 + 52 |
+| [ ] | Clean renewable energy bond credit (Form 8912) | 36 | TRIAL CREDIT TRUST |
+| [ ] | Recapture các credit | 214 | New markets 85; child care 60; refueling 41; housing (Form 8611) 28. Box 20M / 17L (33 và 44) cũng là số để tính recapture: xem UltraTax dùng ra sao |
+| [ ] | Cancellation of debt (1065 box 11E) | 180 | TRIAL CREDIT PARTNERS |
+| [ ] | Schedule 1, other income từ K-1 | 55 | 1065 box 11ZZ |
+| [ ] | Form 4684, từ K-1 | 120 và -90 | 1065 box 11B; 1120S box 10B |
+| [ ] | Real estate taxes / trồng rừng từ K-1 | 85 / 150 | 1120S box 12Z và 12M: xem UltraTax đưa vào đâu |
 | [ ] | Dependent care benefits / tip | 2,000 / 100 | Box 10 và box 8 của TEST EMPLOYER ONE |
 | [ ] | Schedule 1-A, tip / overtime đủ điều kiện | 2,600 / 850 (số nhập) | TIPPED DINER SEVEN. Khoản được trừ có thể là **0**: cả hai giảm dần khi thu nhập trên 150,000 (Single) |
 | [ ] | State refund chịu thuế | tối đa 680 | SAMPLE REVENUE DEPT 412 + PRACTICE TAX DEPARTMENT 268. Tùy tờ khai năm trước. Thêm 350 của TRIAL GRANTS AGENCY, đánh dấu trade or business: xem UltraTax đưa vào đâu |
