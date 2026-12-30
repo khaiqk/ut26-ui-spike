@@ -67,12 +67,19 @@ class FakeScreen:
         self.at = at if 0 <= at < len(ORDER) else self.at
         return self.focus()
 
+    def click_ein(self):
+        self.at = ORDER.index(20001)
+        return self.focus()
+
+    def open_unit(self, place, count=None, ticked=None):
+        self.log.append(f"open unit {place + 1}")
+
     def go_to_tsj(self):
         self.at = ORDER.index(20000)
         return self.focus()
 
     def places(self, offsets):
-        assert ORDER[self.at] in w2.BESIDE
+        assert ORDER[self.at] in {**w2.BESIDE, **w2.CARRIED_BESIDE}
         return {f: f for f in offsets}
 
     def click_field(self, point, field):
@@ -180,9 +187,9 @@ def test_matches(kind, text, shown, same):
 def go(tmp_path):
     ledger = Ledger(tmp_path / "entries.jsonl", "a made-up key for the tests")
 
-    def run(screen, command, approved_by="", data=SAMPLE, units_checked=False):
+    def run(screen, command, approved_by="", data=SAMPLE, units_checked=False, carried=False):
         lines = []
-        script.run(Namespace(command=command, client="TEST01", approved_by=approved_by, units_checked=units_checked), data, screen, ledger, lines.append)
+        script.run(Namespace(command=command, client="TEST01", approved_by=approved_by, units_checked=units_checked, carried=carried), data, screen, ledger, lines.append)
         return "\n".join(lines)
     return run
 
@@ -270,6 +277,7 @@ def test_a_wrong_value_stops_at_once_and_blocks_until_settled(go):
 def test_resume_goes_on_in_the_unit_that_was_begun_and_in_no_other(go):
     screen = FakeScreen()
     real, screen.back = screen.back, lambda: screen.focus()  # the first run gets no further than T, S
+    screen.click_ein = screen.focus
     with pytest.raises(Stop, match="EIN cannot be reached"):
         go(screen, "type", "XY")
     assert screen.log == ["add unit", 20000]
@@ -357,6 +365,96 @@ def test_w2s_of_other_employers_do_not_stop_a_new_one(go):
     screen.units = [{"ein": "07-9998887", "name": "ANOTHER COMPANY", "amounts": {"Box 1": "55,000"}}]
     out = go(screen, "type", "XY")
     assert "ANOTHER COMPANY, EIN *****8887, box 1 55,000" in out and "is finished" in out
+
+
+THIS_YEAR = json.loads(Path("samples/w2-fake-2.json").read_text(encoding="utf-8"))
+LAST_YEAR = {20000: "T", 20001: "07-3334445", 20002: "Sample Works Two, Inc.", 20022: "200 SAMPLE AVENUE",
+             20023: "Richmond", 20024: "VA", 20025: "23219", 20046: "X", 20052: "VA"}
+UNITS = [{"ein": "07-9998887", "name": "ANOTHER COMPANY", "amounts": {"Box 1": "55,000"}},
+         {"ein": "07-3334445", "name": "Sample Works Two, Inc.", "recipient": "T", "amounts": {"Box 1": "", "Box 2": ""}}]
+
+
+def carried_over(passed_by=True, **changes):
+    """A unit as UltraTax carries it over: no amounts, a box 12 line without one, and Tab may pass by what is filled."""
+    screen = FakeScreen()
+    screen.units = UNITS
+    screen.values.update({**LAST_YEAR, **{int(f[1:]): v for f, v in changes.items()}})
+    screen.values = {f: v for f, v in screen.values.items() if v}
+    screen.calculated = set(screen.values) - {20000} if passed_by else set()
+    screen.lines[20044] = [{**blank_line(), "Code": Cell("Code", "1", "S", (0, 0, 9, 9), False)},
+                           {**blank_line(), "Code": Cell("Code", "1", "DD", (0, 0, 9, 9), False)}]
+    return screen
+
+
+@pytest.mark.parametrize("passed_by", [True, False])
+def test_last_years_unit_is_filled_in_and_no_other_is_added(go, passed_by):
+    screen = carried_over(passed_by)
+    with pytest.raises(Stop, match="STOP above"):
+        go(screen, "type", "XY", THIS_YEAR)
+    out = go(screen, "type", "XY", THIS_YEAR, carried=True)
+    assert "is finished" in out and "Box 12, line 1: from last year, not on the form" in out
+    assert screen.log[0] == "open unit 2" and "add unit" not in screen.log
+    assert not set(screen.log) & set(LAST_YEAR)  # nothing that was there is typed again
+    assert screen.values[20002] == "Sample Works Two, Inc." and screen.values[20026] == "47000"
+    assert [(r["Code"].value, r["Amount"].value) for r in screen.lines[20044]] == [("S", ""), ("DD", "6500"), ("D", "3000")]
+
+
+def test_plan_reads_last_years_unit_and_types_nothing(go):
+    screen = carried_over()
+    out = go(screen, "plan", data=THIS_YEAR, carried=True)
+    assert "W-2 2 was carried over" in out and "Nothing was typed" in out and screen.log == ["open unit 2"]
+
+
+def test_a_blank_t_s_of_last_year_is_filled_in(go):
+    screen = carried_over(f20000="")
+    assert "T, S: typed" in go(screen, "type", "XY", THIS_YEAR, carried=True)
+
+
+@pytest.mark.parametrize("changes, reason", [
+    ({"f20022": "9 OLD ROAD"}, "address holds '9 OLD ROAD'"), ({"f20045": "X"}, "field 20045 holds 'X'"),
+    ({"f20060": "NC"}, "field 20060 holds 'NC'"), ({"f20002": "OTHER COMPANY"}, "name holds"),
+    ({"f20000": "S"}, "T, S holds"), ({"f20028": "9"}, "Box 3 holds '9'"), ({"f20001": "07-0000001"}, "not the unit"),
+])
+def test_last_years_unit_that_disagrees_stops_before_anything_is_typed_or_recorded(go, changes, reason):
+    screen = carried_over(**changes)
+    with pytest.raises(Stop, match=reason):
+        go(screen, "type", "XY", THIS_YEAR, carried=True)
+    assert screen.log == ["open unit 2"]
+    with pytest.raises(LedgerError):  # no entry was begun
+        go(screen, "abandon", data=THIS_YEAR)
+
+
+def test_which_unit_is_filled_in_has_to_be_certain():
+    form = w2.load(THIS_YEAR, "TEST01")[0]
+    unit = UNITS[1]
+    assert w2.unit_to_fill(form, UNITS) == 1
+    for units in (None, [], [unit, unit], [{**unit, "recipient": "S"}], [{**unit, "ein": "4445"}],
+                  [{**unit, "amounts": {"Box 1": "5"}}], [{k: v for k, v in unit.items() if k != "amounts"}]):
+        with pytest.raises(Stop, match="expected one"):
+            w2.unit_to_fill(form, units)
+
+
+def test_a_stop_in_last_years_unit_can_be_gone_on_with(go):
+    screen = carried_over()
+    real, screen.accept_overrule = screen.accept_overrule, lambda *a, **k: (_ for _ in ()).throw(Stop("a notice"))
+    with pytest.raises(Stop, match="a notice"):
+        go(screen, "type", "XY", THIS_YEAR, carried=True)
+    screen.accept_overrule = real
+    assert "is finished" in go(screen, "resume", "XY", THIS_YEAR, carried=True)
+    assert len([r for r in screen.lines[20044] if r["Code"].value]) == 3
+
+
+def test_lines_of_last_year_keep_their_place_and_links_are_left_to_a_person():
+    def row(code, description, amount="", form=""):
+        return {c: Cell(c, "1", v, (0, 0, 9, 9), False)
+                for c, v in (("Code", code), ("Description", description), ("Amount", amount), ("Form/Sch", form))}
+    line = {"Description": "TEST DUES", "Amount": "300"}
+    linked = row("3", "MEDICAL", form="K-1")
+    assert w2.merge_lines(20048, [linked], [line])[1] == line
+    with pytest.raises(Stop, match="linked"):
+        w2.merge_lines(20048, [linked], [{"Description": "Medical", "Amount": "9"}])
+    with pytest.raises(Stop, match="not on the form"):
+        w2.merge_lines(20044, [row("S", "", "5")], [{"Code": "D", "Amount": "5"}])
 
 
 def test_units_are_told_from_add_unit_by_the_separator():

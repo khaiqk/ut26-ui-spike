@@ -40,6 +40,16 @@ BESIDE = {
     # State wages, from the state tax of the same line.
     20055: {20054: (-261, 0)}, 20063: {20062: (-261, 0)}, 20071: {20070: (-261, 0)}, 20079: {20078: (-261, 0)},
 }
+# The same for what a unit carried over from last year already holds, measured on screenshots of one.
+CARRIED_BESIDE = {
+    20001: {20002: (174, 42)},
+    20027: {20017: (-1221, 0), 20018: (-834, 0), 20019: (-1211, 81), 20020: (-834, 81), 20021: (-1211, 162),
+            20022: (-1012, 242), 20023: (-1169, 283), 20024: (-697, 283), 20025: (-1273, 323)},
+    20043: {20045: (-161, 121), 20046: (130, 121), 20047: (423, 121)},
+    **{20055 + 8 * n: {20052 + 8 * n: (-586, 0)} for n in range(STATE_LINES)},
+}
+CARRIED = tuple(f for beside in CARRIED_BESIDE.values() for f in beside)
+LAST_FIELD = STATE_FIRST + STATE_STEP * STATE_LINES - 1  # 20083, the end of the state lines
 IDENTITY = (TSJ, EIN, EMPLOYER["name"])
 TEXT = re.compile(r"[A-Za-z0-9 .,'&/#-]+")
 
@@ -170,6 +180,25 @@ def matches(entry: Entry, shown: str) -> bool:
     return " ".join(shown.split()).casefold() == entry.text.casefold()
 
 
+def agrees(entry: Entry, shown: str, carried: bool) -> bool:
+    """matches(), but last year's spelling of the employer's name may stay when it is the same company."""
+    if carried and entry.field == EMPLOYER["name"]:
+        return ein_check.company_key(entry.text) == ein_check.company_key(shown)
+    return matches(entry, shown)
+
+
+def unit_to_fill(form: Form, units) -> int:
+    """The place of the one unit carried over from last year that this W-2 belongs in: same EIN, same person,
+    boxes 1 and 2 read and blank. Raises Stop when there is none, or more than one."""
+    wanted = ein_check.normalize(form.ein)
+    found = [i for i, u in enumerate(units or ())
+             if ein_check.normalize(u.get("ein")) == wanted and u.get("recipient", form.recipient) == form.recipient
+             and "amounts" in u and not clean_amounts(u["amounts"])]
+    if len(found) != 1:
+        raise Stop(f"{len(found)} units without amounts have this EIN and person, expected one")
+    return found[0]
+
+
 def unit_places(items: list) -> tuple:
     """(number of units, place of the open one) in the menu of W-2 units, given (id, state) of its items. The
     items have no text: units lie above the one separator and Add Unit below it. Raises Stop on any other menu."""
@@ -198,12 +227,20 @@ ABOUT_UNITS = ("maybe-in-ultratax", "empty-unit", "unit-not-comparable", "simila
 
 
 def _to_ein(screen) -> Focus:
-    """From T, S back to the EIN. Tab goes on from T, S to the fields below the employer's name."""
+    """From T, S back to the EIN. Tab goes on from T, S to the fields below the employer's name. On a unit
+    carried over from last year Shift+Tab passes by the EIN too; a click reaches it."""
+    last = None
     for _ in range(4):
         focus = screen.back()
         if focus.field == EIN:
             return focus
-    raise Stop("the EIN cannot be reached from T, S")
+        if focus.field == last:
+            break
+        last = focus.field
+    focus = screen.click_ein()
+    if focus.field != EIN:
+        raise Stop("the EIN cannot be reached from T, S")
+    return focus
 
 
 def _type(screen, entry, focus, report) -> None:
@@ -226,19 +263,85 @@ def overrule_allowed(message: str, entries: dict) -> bool:
     return bool(told) and any(matches(entries[f], told[2]) for f in TYPE_OVER if f in entries)
 
 
-def _passed_by_statements(screen, statements: dict, report) -> None:
+def read_carried(screen, entries: dict, begun=False) -> set:
+    """Read a unit carried over from last year from top to bottom and compare it with the form. Types nothing.
+
+    Returns the fields that already hold what the form says. Raises Stop with every difference at once: anything
+    filled that the form does not have, or has otherwise. With `begun` the unit was gone on with before, so
+    figures that UltraTax worked out may differ and are left to enter()."""
+    screen.go_to_top()
+    focus = screen.focus()
+    if focus.field == EIN:
+        focus = screen.go_to_tsj()
+    if focus.field != TSJ:
+        raise Stop("the field T, S cannot be reached")
+    values = {TSJ: focus.value}
+    focus = _to_ein(screen)
+    for _ in range(MAX_TABS):
+        values[focus.field] = focus.value
+        if focus.field >= LAST_FIELD:
+            break
+        last, focus = focus.field, screen.forward()
+        if focus.field and focus.field == last:
+            break
+    amounts = [STATE_FIRST + STATE_STEP * n + part for n in range(STATE_LINES) for part in STATE_PARTS.values()]
+    unread = {f: f for f in (*CARRIED, *entries, *BOXES.values(), *amounts) if f not in values}
+    for table in (CARRIED_BESIDE, BESIDE):
+        _passed_by(screen, unread, lambda field, focus: values.update({field: focus.value}), table)
+
+    settled, wrong = set(), [f"field {f} is filled, but could not be read" for f in unread]
+    for field, value in sorted(values.items()):
+        entry = entries.get(field)
+        if not value.strip() or not field or field in STATEMENTS:
+            continue
+        if entry and agrees(entry, value, True):
+            settled.add(field)
+        elif not (begun and field in TYPE_OVER):
+            wrong.append(f"{entry.label if entry else f'field {field}'} holds {value.strip()!r}, "
+                         f"the form says {entry.text if entry else 'nothing'!r}")
+    if EIN not in settled:
+        wrong.insert(0, "this is not the unit of that EIN")
+    if wrong:
+        raise Stop("last year's unit does not agree with the form: " + "; ".join(wrong))
+    return settled
+
+
+def merge_lines(field: int, rows: list, lines: list) -> list:
+    """`lines` in the places where a statement carried over from last year wants them: a row with the same code
+    (box 14: description) gets the amount, other rows stay as they are, and new lines follow. Raises Stop when a
+    row holds an amount that is not on the form, or when its line is linked to another form."""
+    left, merged = list(lines), []
+    for row in rows:
+        if not _filled(row):
+            continue
+        key = "Code" if field == 20044 else "Description"
+        line = next((x for x in left if _cell_matches(key, x[key], row)), None)
+        if line is None:
+            if row["Amount"].value:
+                raise Stop(f"{STATEMENTS[field]} holds an amount that is not on the form")
+            line = {c: row[c].value for c in ("Code", "Description", "Amount")}
+        else:
+            left.remove(line)
+            if field == 20048 and any(c.startswith("Form") and cell.value for c, cell in row.items()):
+                raise Stop("Other: this line is linked to another form, which a person has to look at")
+        merged.append(line)
+    return merged + left
+
+
+def _passed_by_statements(screen, statements: dict, report, carried=False) -> None:
     """Compare the statements whose field Tab passed by because they hold lines. Nothing is typed into them."""
     def compare(lines, focus):
-        check_statement(focus.field, lines, screen.rows())
+        rows = screen.rows()
+        check_statement(focus.field, merge_lines(focus.field, rows, lines) if carried else lines, rows)
         screen.close_statement(focus.field)  # stops unless the keyboard comes back to this very field
         report(f"  {STATEMENTS[focus.field]}: read, as on the form")
 
     _passed_by(screen, statements, compare)
 
 
-def _passed_by(screen, pending: dict, handle) -> None:
+def _passed_by(screen, pending: dict, handle, table=None) -> None:
     """Visit the fields that Tab passed by, with a click, and call handle(entry, focus) on each."""
-    for anchor, beside in BESIDE.items():
+    for anchor, beside in (table or BESIDE).items():
         fields = [f for f in beside if f in pending]
         if not fields:
             continue
@@ -247,8 +350,10 @@ def _passed_by(screen, pending: dict, handle) -> None:
         for _ in range(MAX_TABS):
             if focus.field == anchor:
                 break
-            focus = screen.forward()
-        else:
+            last, focus = focus.field, screen.forward()
+            if focus.field and focus.field == last:
+                break
+        if focus.field != anchor:
             raise Stop(f"field {anchor} cannot be reached")
         points = screen.places({f: beside[f] for f in fields})
         for field in fields:
@@ -258,9 +363,12 @@ def _passed_by(screen, pending: dict, handle) -> None:
             handle(pending.pop(field), focus)
 
 
-def enter(screen, entries: dict, statements: dict, report=print) -> None:
-    """Go through a new, blank W-2 with Tab and type every entry. Statements are filled on the way."""
-    pending, open_statements = dict(entries), dict(statements)
+def enter(screen, entries: dict, statements: dict, report=print, settled=None) -> None:
+    """Go through a new, blank W-2 with Tab and type every entry. Statements are filled on the way.
+
+    For a unit carried over from last year `settled` is what read_carried returned; those fields are left alone."""
+    carried = settled is not None
+    pending, open_statements = {f: e for f, e in entries.items() if f not in (settled or ())}, dict(statements)
     focus = screen.focus()
     if focus.field == EIN and TSJ in pending:
         focus = screen.go_to_tsj()
@@ -284,7 +392,7 @@ def enter(screen, entries: dict, statements: dict, report=print) -> None:
         elif field in (EIN, *BOXES.values()) and field not in entries and focus.value.strip():
             raise Stop("this W-2 is not blank")
         if field in open_statements:
-            fill_statement(screen, field, open_statements.pop(field), report)
+            fill_statement(screen, field, open_statements.pop(field), report, carried)
         if not pending and not open_statements:
             return
         focus = screen.forward()
@@ -302,22 +410,24 @@ def enter(screen, entries: dict, statements: dict, report=print) -> None:
             _type(screen, entry, focus, report)
 
     _passed_by(screen, pending, settle)
-    _passed_by(screen, open_statements, lambda lines, focus: _fill_open(screen, focus.field, lines, report))
+    _passed_by(screen, open_statements, lambda lines, focus: _fill_open(screen, focus.field, lines, report, carried))
     if not pending and not open_statements:
         return
     missing = [e.label for e in pending.values()] + [STATEMENTS[f] for f in open_statements]
     raise Stop(f"Tab did not reach: {', '.join(missing)}; order: {seen}")
 
 
-def fill_statement(screen, field: int, lines: list, report=print) -> None:
+def fill_statement(screen, field: int, lines: list, report=print, carried=False) -> None:
     """Open the statement of `field`, type `lines` into it, read them back and press Done."""
     screen.open_statement(field)
-    _fill_open(screen, field, lines, report)
+    _fill_open(screen, field, lines, report, carried)
 
 
-def _fill_open(screen, field: int, lines: list, report) -> None:
+def _fill_open(screen, field: int, lines: list, report, carried=False) -> None:
     """The same for a statement that is open. Lines typed before a stop are kept, and gone on with."""
     before = [r for r in screen.rows() if _filled(r)]
+    if carried:
+        lines = merge_lines(field, before, lines)
     if len(before) > len(lines):
         raise Stop(f"{STATEMENTS[field]} already has {len(before)} line(s)")
     for number, row in enumerate(before):
@@ -330,7 +440,7 @@ def _fill_open(screen, field: int, lines: list, report) -> None:
             rows = screen.rows()
             if len(rows) > number:
                 cell = rows[number][column]
-                if cell.value and _cell_matches(column, text, rows[number]):
+                if (cell.value or not text) and _cell_matches(column, text, rows[number]):
                     continue
             elif len(rows) == number and column == next(iter(line)):
                 cell = screen.add_line()[column]
@@ -341,7 +451,8 @@ def _fill_open(screen, field: int, lines: list, report) -> None:
             screen.type_into(cell, text)
             typed = True
         check_statement(field, lines[:max(number + 1, len(before))], screen.rows(), number + 1)
-        report(f"  {STATEMENTS[field]}, line {number + 1}: {'typed and read back' if typed else 'already there'}")
+        report(f"  {STATEMENTS[field]}, line {number + 1}: "
+               f"{'typed and read back' if typed else 'already there' if line['Amount'] else 'from last year, not on the form, left without amount'}")
     screen.close_statement(field)
 
 
@@ -365,7 +476,7 @@ def check_statement(field: int, lines: list, rows: list, upto: int = 99) -> None
                            f"shows {row[column].value!r}")
 
 
-def verify(screen, entries: dict, statements: dict, report=print) -> list:
+def verify(screen, entries: dict, statements: dict, report=print, carried=False) -> list:
     """Read the W-2 again from the top, statements included. Raises Stop on a difference; returns the
     ids of fields that hold something although nothing was typed there."""
     pending, open_statements, extra = dict(entries), dict(statements), []
@@ -383,23 +494,26 @@ def verify(screen, entries: dict, statements: dict, report=print) -> list:
         field = focus.field
         if field in pending:
             entry = pending.pop(field)
-            if not matches(entry, focus.value):
+            if not agrees(entry, focus.value, carried):
                 raise Stop(f"{entry.label}: expected {entry.text!r}, the field shows {focus.value!r}")
         elif field and field not in STATEMENTS and focus.value.strip() and field not in entries:
             extra.append(field)
         if field in open_statements:
             screen.open_statement(field)
-            check_statement(field, open_statements.pop(field), screen.rows())
+            rows, lines = screen.rows(), open_statements.pop(field)
+            check_statement(field, merge_lines(field, rows, lines) if carried else lines, rows)
             screen.close_statement(field)
         last, focus = field, screen.forward()
         if focus.field and focus.field == last:
             break
     def compare(entry, focus):
-        if not matches(entry, focus.value):
+        if not agrees(entry, focus.value, carried):
             raise Stop(f"{entry.label}: expected {entry.text!r}, the field shows {focus.value!r}")
 
+    if carried:
+        _passed_by(screen, pending, compare, CARRIED_BESIDE)
     _passed_by(screen, pending, compare)
-    _passed_by_statements(screen, open_statements, report)
+    _passed_by_statements(screen, open_statements, report, carried)
     if pending or open_statements:
         raise Stop("not read back: " + ", ".join([e.label for e in pending.values()]
                                                  + [STATEMENTS[f] for f in open_statements]))

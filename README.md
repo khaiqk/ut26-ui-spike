@@ -138,7 +138,14 @@ fields, and the employee's name, SSN and address, which UltraTax wants only when
 Before anything is typed, `plan` and `type` open every W-2 unit already there, whoever entered it, and read EIN, name
 and boxes 1 and 2. The same employer with the same amounts always stops. These stop too, until a person has looked and
 passes `--units-checked`: the same employer with other or no amounts, a unit without EIN and name, and units that cannot
-be listed. A unit carried over from last year is reported, but cannot be filled in yet.
+be listed. A unit carried over from last year stops too: add `--carried` to fill it in instead of adding another.
+
+With `--carried` (also for `plan`, `resume` and `verify`) the script opens the one unit with the same EIN and person and
+no amounts, reads all of it, and compares it with the form **before anything is typed or recorded**. Whatever is there
+and right stays. Anything else that is filled, such as an old address or a tick the form does not have, stops it with a
+list: a person corrects the unit and runs it again. In boxes 12 and 14 a line of last year gets its amount; a line that is
+not on the form stays without one and is reported, and a box 14 line linked to another form stops. The reading was tried
+on carried-over units on 2026-12-30; **typing into one was not**, only on the fake screen of the tests.
 
 ## Checks for data entry
 

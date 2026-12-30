@@ -3,6 +3,7 @@
     python enter_w2.py plan    --client "..."                      read the W-2s already there and show what would be typed
     python enter_w2.py type    --client "..." --approved-by XY     open W2, add a unit, type, read back
     python enter_w2.py verify  --client "..."                      read the open W-2 again and compare
+    python enter_w2.py type    --client "..." --approved-by XY --carried   fill in last year's unit instead of adding one
     python enter_w2.py abandon --client "..."                      a person deleted the half-typed unit
 
 `type` clicks Income, W2 and Add Unit, types into blank fields, fills the statements of boxes 12 and 14 and
@@ -130,34 +131,46 @@ class Screen:
             time.sleep(0.25)
         return None
 
+    def open_unit(self, place: int, count=None, ticked=None):
+        """Open the W-2 at `place` in the menu, 0 being the first. Returns the number of units, or None when there
+        is no menu. Raises Stop when that number, or the unit that was open, is not the one expected."""
+        from pywinauto import mouse
+
+        menu = self._unit_menu()
+        if menu is None:
+            return None
+        found, open_now = w2.unit_places(windows.menu_items(menu))
+        if count not in (None, found) or ticked not in (None, open_now) or not 0 <= place < found:
+            raise Stop("the W-2 units changed while they were read")
+        point, line = windows.menu_point(menu, place), windows.menu_point(menu, found - 1)
+        if not point or not line or point[1] > line[1]:
+            raise Stop("the place of a W-2 unit in the menu is not certain")
+        mouse.click(coords=point)
+        time.sleep(1)
+        return found
+
     def read_units(self):
         """Every W-2 there is, whoever entered it, as entries.check_units wants them. None when they cannot be
         listed. Opens each one; types nothing."""
-        from pywinauto import mouse
-
         units, count = [], None
         while count is None or len(units) < count:
-            menu = self._unit_menu()
-            if menu is None:
+            count = self.open_unit(len(units), count, len(units) - 1 if units else None)
+            if count is None:
                 return None
-            found, ticked = w2.unit_places(windows.menu_items(menu))
-            if count not in (None, found) or units and ticked != len(units) - 1:
-                raise Stop("the W-2 units changed while they were read")
-            count = found
-            point, line = windows.menu_point(menu, len(units)), windows.menu_point(menu, count - 1)
-            if not point or not line or point[1] > line[1]:
-                raise Stop("the place of a W-2 unit in the menu is not certain")
-            mouse.click(coords=point)
-            time.sleep(1)
             units.append(self._read_unit())
         return units
+
+    def click_ein(self) -> w2.Focus:
+        """Click the EIN at its place on the top of the screen, for units where Shift+Tab passes it by."""
+        _, pane = self._pane()
+        return self.click_field((pane.left + EIN_OFFSET[0] + 40, pane.top + EIN_OFFSET[1] + 14), w2.EIN)
 
     def _read_unit(self) -> dict:
         self.go_to_top()
         top = self.focus()
         recipient = top.value if top.field == w2.TSJ else ""
-        main, pane = self._pane()
-        shown = self.click_field((pane.left + EIN_OFFSET[0] + 40, pane.top + EIN_OFFSET[1] + 14), w2.EIN)
+        main, _ = self._pane()
+        shown = self.click_ein()
         if shown.field != w2.EIN:
             raise Stop("the EIN of a W-2 unit cannot be read")
         seen = {}
@@ -381,7 +394,7 @@ def run(args, data, screen, ledger, report=print) -> int:
     if args.command == "verify":
         entry = ledger.open_entry(form)
         screen.go_to_top()
-        _finish(screen, ledger, entry, entries, statements, report)
+        _finish(screen, ledger, entry, entries, statements, report, args.carried)
         return 0
     if args.command == "resume":
         entry = ledger.open_entry(form)
@@ -396,14 +409,15 @@ def run(args, data, screen, ledger, report=print) -> int:
         top = screen.focus()
         if top.field != w2.TSJ or not w2.matches(entries[w2.TSJ], top.value):
             raise Stop("the open W-2 is not the one this script began")
-        return _enter_and_check(screen, ledger, entry, entries, statements, report)
+        settled = w2.read_carried(screen, entries, begun=True) if args.carried else None
+        return _enter_and_check(screen, ledger, entry, entries, statements, report, settled=settled)
     if args.command == "abandon":
         ledger.abandon(ledger.open_entry(form))
         report("Abandoned. This was not checked in UltraTax: the half-typed unit must have been deleted by a person.")
         return 0
 
     findings = ein.check_source(form.ein, form.name) + w2.check_sums(data) + ledger.check(form)
-    report("To type into a new W-2 unit:")
+    report("To type into last year's unit, where it is not there yet:" if args.carried else "To type into a new W-2 unit:")
     for item in sorted(entries.values(), key=lambda e: e.field):
         report(f"  {item.label}: {item.text}")
     for field, lines in statements.items():
@@ -419,16 +433,27 @@ def run(args, data, screen, ledger, report=print) -> int:
         last = "".join(c for c in unit["ein"] if c.isdigit())[-4:]
         report(f"  W-2 {number} in UltraTax: {unit['name'] or 'no name'}, EIN {'*****' + last if last else 'blank'}, "
                f"box 1 {unit.get('amounts', {}).get('Box 1', 'not read').strip() or 'blank'}")
-    findings = check_units(form, units)
+    findings, place = check_units(form, units), None
+    if args.carried:
+        place = w2.unit_to_fill(form, units)
+        mine = check_units(form, [units[place]])
+        rest = check_units(form, [u for i, u in enumerate(units) if i != place])
+        findings = [f for f in mine if f.code != "empty-unit"] + rest
     if not args.units_checked:
         findings = [replace(f, level=ein.STOP) if f.code in w2.ABOUT_UNITS else f for f in findings]
     _show(findings, report)
+    settled = None
+    if args.carried:
+        screen.open_unit(place, len(units))
+        settled = w2.read_carried(screen, entries)
+        report(f"  W-2 {place + 1} was carried over from last year; already there and right: "
+               + ", ".join(entries[f].label for f in sorted(settled)))
     if args.command == "plan":
         report("Nothing was typed.")
         return 0
     entry = ledger.begin(form, units, approved_by=args.approved_by)
     report(f"Entry {entry} started.")
-    return _enter_and_check(screen, ledger, entry, entries, statements, report, new=True)
+    return _enter_and_check(screen, ledger, entry, entries, statements, report, new=not args.carried, settled=settled)
 
 
 def _show(findings: list, report) -> None:
@@ -438,22 +463,24 @@ def _show(findings: list, report) -> None:
         raise Stop("see STOP above")
 
 
-def _enter_and_check(screen, ledger, entry, entries, statements, report, new=False) -> int:
+def _enter_and_check(screen, ledger, entry, entries, statements, report, new=False, settled=None) -> int:
     try:
         if new:
             screen.add_unit()
-        w2.enter(screen, entries, statements, report)
+        elif settled is not None:
+            screen.go_to_top()
+        w2.enter(screen, entries, statements, report, settled)
         report("Reading it back:")
         screen.go_to_top()
-        _finish(screen, ledger, entry, entries, statements, report)
+        _finish(screen, ledger, entry, entries, statements, report, settled is not None)
     except BaseException:
         report(f"STOPPED. Entry {entry} stays open: a person has to look at the W-2 before anything else.")
         raise
     return 0
 
 
-def _finish(screen, ledger, entry, entries, statements, report) -> None:
-    extra = w2.verify(screen, entries, statements, report)
+def _finish(screen, ledger, entry, entries, statements, report, carried=False) -> None:
+    extra = w2.verify(screen, entries, statements, report, carried)
     if extra:
         report(f"  REVIEW: fields filled although nothing was typed there: {', '.join(map(str, extra))}")
     ledger.finish(entry)
@@ -468,6 +495,8 @@ def main() -> int:
     parser.add_argument("--approved-by", default="", help="initials of the person who approved the open points")
     parser.add_argument("--units-checked", action="store_true",
                         help="a person looked at the W-2s of the same employer, or without one, and wants another unit")
+    parser.add_argument("--carried", action="store_true",
+                        help="fill in the unit carried over from last year instead of adding one")
     args = parser.parse_args()
     load_dotenv()
     try:

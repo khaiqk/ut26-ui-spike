@@ -53,6 +53,8 @@ Status bar text 2 names the open unit; without a unit it shows a description of 
 - A unit may open in the middle of the screen: click General Info first, which leads to T, S.
 - On a unit carried over from last year Tab and Shift+Tab pass by the filled EIN and name. A click at the known place of
   the EIN makes it readable. The second text of the status bar (`children()[1]`) names the unit.
+- After a click on that EIN, Tab came to every filled field as well (state ID, address, box 13, state), on two readings of
+  one unit. Coming from T, S it passed them by. `read_carried` in `spike/w2.py` relies on this and clicks what is left out.
 - A unit without an employer shows the description of the folder in the status bar.
 - `enter_w2.py plan` does this for every unit, at about 13 seconds each. What a client with one W-2 or none shows
   on that click was not tried; without a menu the units count as not read.
