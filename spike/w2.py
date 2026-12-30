@@ -19,11 +19,15 @@ STATE_LINES = 4
 STATE_FIRST, STATE_STEP = 20052, 8  # line 1 starts at 20052, line 2 at 20060 ...
 STATE_PARTS = {"state": 0, "wages": 2, "tax": 3, "local_wages": 4, "local_tax": 5, "locality": 7}
 STATE_ID = 20018                    # 20018 to 20021, one per line
+STATE_ID_LENGTH = 16                # what the field holds; the rest of a longer one is lost while typing
+TTOC = (20049, 20050)               # box 14b
 TSJ, EIN, CONTROL = 20000, 20001, 20017
 STATEMENTS = {20044: "Box 12", 20048: "Other"}  # field beside the S button -> tab of the statement
 STATEMENT_COLUMNS = {"Code", "Description", "Amount"}
 KNOWN = {"form", "year", "recipient", "ein", "employer", "control_number", "boxes", "box12", "box13", "box14",
-         "states", "corrected", "note", "person"}
+         "states", "corrected", "note", "person", "qualified_tips", "qualified_overtime"}
+# Codes of box 12 that UltraTax wants on the screen OtherAdj instead: all cash tips, qualified overtime.
+ELSEWHERE = ("TP", "TT")
 MAX_TABS = 110
 # UltraTax works these out from boxes 1, 3, 5 and 7, and Tab then passes them by.
 FROM_BOX_1 = (20028, 20029, 20030, 20032)
@@ -111,11 +115,17 @@ def load(data: dict, client: str) -> tuple:
             raise Stop(f"box 13: {tick} is not known")
         add(TICKS[tick], f"Box 13 {tick}", "tick", "X")
 
-    statements[20044] = [_line(r, code=True) for r in data.get("box12", ())]
+    statements[20044] = [_line(r, code=True) for r in data.get("box12", ()) if r.get("code") not in ELSEWHERE]
     statements[20048] = [_line(r, code=False) for r in data.get("box14", ())]
     codes = [r["Code"] for r in statements[20044]]
     if len(set(codes)) != len(codes):
         raise Stop("box 12 has the same code twice")
+
+    codes = [r["ttoc"] for r in schedule_1a(data) if r["kind"] == "tips"]
+    if len(codes) > len(TTOC):
+        raise Stop("box 14b takes two occupation codes")
+    for field, code in zip(TTOC, codes):
+        add(field, "Box 14b occupation code", "text", code)
 
     lines = data.get("states", ())
     if len(lines) > STATE_LINES:
@@ -123,6 +133,8 @@ def load(data: dict, client: str) -> tuple:
     for number, line in enumerate(lines):
         if set(line) - set(STATE_PARTS) - {"id"}:
             raise Stop(f"state line {number + 1}: an unknown entry")
+        if len(str(line.get("id") or "").strip()) > STATE_ID_LENGTH:
+            raise Stop(f"state line {number + 1}: UltraTax takes {STATE_ID_LENGTH} characters of the state ID, this one is longer")
         add(STATE_ID + number, f"State ID, line {number + 1}", "text", line.get("id"))
         for part, offset in STATE_PARTS.items():
             kind = "text" if part in ("state", "locality") else "amount"
@@ -131,9 +143,41 @@ def load(data: dict, client: str) -> tuple:
     amounts = {e.label: e.text for e in entries if e.kind == "amount"}
     amounts.update({f"12 {r['Code']}": r["Amount"] for r in statements[20044]})
     amounts.update({f"14 {n}": r["Amount"] for n, r in enumerate(statements[20048])})
+    amounts.update({f"1-A {n}": amount for n, amount in enumerate(row["amount"] for row in schedule_1a(data))})
     form = Form(client=client, year=data["year"], form="W-2", ein=data["ein"], recipient=data["recipient"],
                 amounts=amounts, account=data.get("control_number") or "", name=data["employer"]["name"])
     return form, {e.field: e for e in entries}, {f: rows for f, rows in statements.items() if rows}
+
+
+def schedule_1a(data: dict) -> list:
+    """What goes to the statements for qualified tips and overtime on the screen OtherAdj, one dict a row.
+
+    Code TT of box 12 is the qualified overtime. Code TP is all cash tips reported, not the qualified part of
+    them, so a person has to say that in `qualified_tips`, with the occupation code (TTOC) of box 14b."""
+    codes = [r.get("code") for r in data.get("box12", ()) if r.get("code") in ELSEWHERE]
+    if len(set(codes)) != len(codes):
+        raise Stop("box 12 has the same code twice")
+    on_form = {r["code"]: clean_amounts({"x": r.get("amount")}).get("x", 0) for r in data.get("box12", ())
+               if r.get("code") in ELSEWHERE}
+    rows, tips = [], 0
+    for row in data.get("qualified_tips", ()):
+        cents = clean_amounts({"x": row.get("amount")}).get("x", 0)
+        if set(row) != {"ttoc", "amount"} or cents < 50 or not re.fullmatch(r"[1-8]\d\d", str(row["ttoc"])):
+            raise Stop("qualified tips need an amount and an occupation code (TTOC) of three digits, 101 or above")
+        tips += cents
+        rows.append({"kind": "tips", "ttoc": str(row["ttoc"]), "amount": amount_text(cents)})
+    if len({r["ttoc"] for r in rows}) != len(rows):
+        raise Stop("the same occupation code twice")
+    if "TP" in on_form and "qualified_tips" not in data:
+        raise Stop("box 12 has code TP: a person has to say in qualified_tips how much of it qualifies, or []")
+    if tips > on_form.get("TP", tips):
+        raise Stop("more qualified tips than box 12 code TP shows")
+    overtime = clean_amounts({"x": data.get("qualified_overtime")}).get("x", on_form.get("TT", 0))
+    if overtime < 0 or on_form.get("TT", overtime) != overtime:
+        raise Stop("qualified_overtime is not what box 12 code TT shows")
+    if overtime >= 50:
+        rows.append({"kind": "overtime", "amount": amount_text(overtime)})
+    return rows
 
 
 def _line(row: dict, code: bool) -> dict:
@@ -341,13 +385,16 @@ def _passed_by(screen, pending: dict, handle, table=None) -> None:
         fields = [f for f in beside if f in pending]
         if not fields:
             continue
-        screen.go_to_top()
-        focus = _to_ein(screen) if screen.focus().field == TSJ else screen.focus()
-        for _ in range(MAX_TABS):
+        for _ in range(2):  # a Tab that is answered too late looks like the end of the W-2: then once more
+            screen.go_to_top()
+            focus = _to_ein(screen) if screen.focus().field == TSJ else screen.focus()
+            for _ in range(MAX_TABS):
+                if focus.field == anchor:
+                    break
+                last, focus = focus.field, screen.forward()
+                if focus.field and focus.field == last:
+                    break
             if focus.field == anchor:
-                break
-            last, focus = focus.field, screen.forward()
-            if focus.field and focus.field == last:
                 break
         if focus.field != anchor:
             raise Stop(f"field {anchor} cannot be reached")

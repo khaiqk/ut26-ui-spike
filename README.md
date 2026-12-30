@@ -132,7 +132,7 @@ python enter_w2.py verify  --client "<as in the title>"                         
 python enter_w2.py abandon --client "<as in the title>"                             # after a person deleted the unit
 ```
 
-Not typed: box 9 (no field), the occupation codes for tips, qualified tips and overtime (screen OtherAdj), the Ohio
+Not typed: box 9 (no field), the Ohio
 fields, and the employee's name, SSN and address, which UltraTax wants only when they differ from screen 1040.
 
 Before anything is typed, `plan` and `type` open every W-2 unit already there, whoever entered it, and read EIN, name
@@ -146,6 +146,10 @@ and right stays. Anything else that is filled, such as an old address or a tick 
 list: a person corrects the unit and runs it again. In boxes 12 and 14 a line of last year gets its amount; a line that is
 not on the form stays without one and is reported, and a box 14 line linked to another form stops. The reading was tried
 on carried-over units on 2026-12-30, and one was filled in whole and read back, after one stop at box 3 and `resume`.
+
+Qualified tips and overtime are two rows on another screen, linked to the W-2, and `enter_schedule_1a.py` enters them after
+the W-2 is in UltraTax, from the same file (`samples/w2-fake-7.json`). Code TT of box 12 is the overtime. Code TP is all cash
+tips, so the file has to say in `qualified_tips` how much of it qualifies, with the occupation code of box 14b.
 
 `enter_1099.py` does the same for one 1099-INT, 1099-DIV or 1099-G: it opens the screen and the statement itself, fills in last year's
 row of the payer or adds one, presses Done, opens the statement again and reads the row back. Boxes: INT 1 to 6, 8 to 13, 17;
@@ -204,6 +208,7 @@ dump_screen.py     read the control tree of the UltraTax windows -> dumps/*.json
 tab_order.py       record the Tab order of the open screen -> dumps/*-tab-order.json
 compare_dumps.py   compare the field ids of two readings
 enter_w2.py         add a W-2 unit and enter one whole made-up W-2, reading everything back
+enter_schedule_1a.py  link the qualified tips and overtime of a W-2 to it on the screen OtherAdj
 enter_1099.py      add or fill in the row of one 1099-INT, 1099-DIV or 1099-G, from opening the screen to reading it back
 enter_broker.py    enter one consolidated 1099 with its sales
 enter_form.py      enter one form that is an input screen of plain fields: SSA-1099

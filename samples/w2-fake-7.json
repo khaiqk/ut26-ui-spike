@@ -1,0 +1,51 @@
+{
+ "note": "Made up. The prefix 07 is not one the IRS assigns.",
+ "form": "W-2",
+ "year": 2026,
+ "recipient": "T",
+ "ein": "07-8182838",
+ "employer": {
+  "name": "TIPPED DINER SEVEN",
+  "address": "700 PRACTICE LANE",
+  "city": "RICHMOND",
+  "state": "VA",
+  "zip": "23219"
+ },
+ "boxes": {
+  "1": "31000.00",
+  "2": "2900.00",
+  "3": "28000.00",
+  "4": "1922.00",
+  "5": "31000.00",
+  "6": "449.50",
+  "7": "3000.00"
+ },
+ "box12": [
+  {
+   "code": "DD",
+   "amount": "4100.00"
+  },
+  {
+   "code": "TP",
+   "amount": "3000.00"
+  },
+  {
+   "code": "TT",
+   "amount": "850.00"
+  }
+ ],
+ "qualified_tips": [
+  {
+   "ttoc": "102",
+   "amount": "2600.00"
+  }
+ ],
+ "states": [
+  {
+   "state": "VA",
+   "id": "30-078182838F-00",
+   "wages": "31000.00",
+   "tax": "1450.00"
+  }
+ ]
+}

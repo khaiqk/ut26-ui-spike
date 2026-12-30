@@ -81,7 +81,8 @@ Một form **đạt** khi đủ cả sáu điều:
 
 | Form | Số form giả đã nhập và đọc lại khớp | Chạy một mạch |
 |---|---|---|
-| W-2 | 6 unit mới, 1 unit năm trước | 2 |
+| W-2 | 7 unit mới, 1 unit năm trước | 2 |
+| Tip và overtime (OtherAdj) | 1 | 0 (dừng một lần ở thông báo Overrule) |
 | 1099-INT | 5 (hai form cuối có box 3, 6, 8 đến 13) | có |
 | 1099-DIV | 3 (một form có box 3, 7, 9, 10, 12, 13) | có |
 | 1099-G | 4 (box 1 hai form, box 2 hai form) | có |

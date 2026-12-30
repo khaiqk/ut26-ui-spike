@@ -64,7 +64,7 @@
 15. Does UltraTax warn about a duplicate entry (the same W-2 or 1099 twice)? Not seen; needs typing.
 16. Where does foreign tax paid (1099-INT box 6, 1099-DIV box 7) go? No column in the two statements.
 17. Which codes do 8949 Box, 1099B Errors, Type, Force and Form take in the sales statement?
-18. What is on screen OtherAdj? W2 sends qualified tips and overtime there.
+18. Answered: qualified tips and overtime are two statements on OtherAdj, see `screens/otheradj.md`.
 19. Which codes does W-2 box 14 take, and which text on the paper form belongs to which?
 20. Does Schedule B subtract an interest line with Type Code 6 (bond premium)? The total on B&D adds it. `explore.py` refused the
     button Form View ("clicking a CheckBox sets a value"), so a person has to look. See `screens/bd-boxes.md`.

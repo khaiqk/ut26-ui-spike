@@ -84,7 +84,8 @@ class Screen:
         if info.automation_id == "1001":  # the text box inside a combo box; the id is on the combo box
             above = windows.parent_infos(info, 1)
             info = above[0] if above else info
-        if not re.fullmatch(r"200\d\d", info.automation_id or ""):
+        number = info.automation_id or ""  # asked once: the control can be gone the next moment
+        if not re.fullmatch(r"200\d\d", number):
             if info.control_type != "Button":
                 raise Stop(f"the keyboard is in something that is not a field ({info.control_type})")
             return w2.Focus(0, "")
@@ -93,8 +94,8 @@ class Screen:
             raise Stop(f"this is screen {named[1]}, not {self.name}")
         record = records.element_record(UIAWrapper(info), include_values=True)
         if record["value"] is None:
-            raise Stop(f"field {info.automation_id} cannot be read")
-        return w2.Focus(int(info.automation_id), record["value"], bool(record["read_only"]))
+            raise Stop(f"field {number} cannot be read")
+        return w2.Focus(int(number), record["value"], bool(record["read_only"]))
 
     # Moving and typing
 
@@ -277,12 +278,16 @@ class Screen:
                  if " ".join((e.element_info.name or "").split()) == name]
         if len(found) != 1:
             raise Stop(f"{kind} {name!r} was found {len(found)} times")
-        if not statement:
-            main.set_focus()
-            time.sleep(0.3)
-        record, rect = records.info_record(found[0].element_info), found[0].rectangle()
-        point = (rect.left + rect.right) // 2, (rect.top + rect.bottom) // 2
-        reason = guard.hit_refusal(record, [records.info_record(i) for i in windows.infos_at(*point)])
+        record = records.info_record(found[0].element_info)
+        for _ in range(3):  # Windows can take a moment to bring UltraTax to the front
+            if not statement:
+                main.set_focus()
+                time.sleep(0.4)
+            rect = found[0].rectangle()
+            point = (rect.left + rect.right) // 2, (rect.top + rect.bottom) // 2
+            reason = guard.hit_refusal(record, [records.info_record(i) for i in windows.infos_at(*point)])
+            if not reason:
+                break
         if reason:
             raise Stop(f"{name}: {reason}")
         mouse.click(coords=point)
@@ -334,7 +339,7 @@ class Screen:
         if self.click_ein().field != w2.EIN or self.go_to_tsj().field != w2.TSJ:
             raise Stop("the top of the W-2 cannot be reached: open this unit by hand, then run verify")
 
-    def accept_overrule(self, entries: dict, leave=False) -> bool:
+    def accept_overrule(self, entries: dict, leave=False, statement=False) -> bool:
         """Press OK on UltraTax's Overrule notice, only if it tells of an amount in `entries`. With `leave`, go
         out of the field first, which is when the notice comes. False when there is none."""
         from pywinauto import Desktop
@@ -357,7 +362,7 @@ class Screen:
             raise Stop("an Overrule notice about something else than an amount of this form: a person has to read it")
         buttons[0].invoke()
         time.sleep(0.8)
-        self.check()
+        self.check(statement)
         return True
 
     def open_statement(self, field: int) -> None:
@@ -477,6 +482,9 @@ def run(args, data, screen, ledger, report=print) -> int:
         return 0
 
     findings = ein.check_source(form.ein, form.name) + w2.check_sums(data) + ledger.check(form)
+    if w2.schedule_1a(data):
+        findings.append(ein.Finding(ein.REVIEW, "schedule-1a", "the qualified tips and overtime are not typed here: "
+                                    "run enter_schedule_1a.py after this"))
     report("To type into last year's unit, where it is not there yet:" if args.carried else "To type into a new W-2 unit:")
     for item in sorted(entries.values(), key=lambda e: e.field):
         report(f"  {item.label}: {item.text}")

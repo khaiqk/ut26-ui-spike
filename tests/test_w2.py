@@ -625,3 +625,29 @@ def test_a_late_tab_does_not_end_the_typing():
     w2.enter(screen, entries, statements, lambda *_: None)
     screen.go_to_top()
     assert not late and w2.verify(screen, entries, statements, lambda *_: None) is not None
+
+
+SEVEN = json.loads(Path("samples/w2-fake-7.json").read_text(encoding="utf-8"))
+
+
+def test_tips_and_overtime_are_not_typed_into_box_12():
+    _, _, statements = w2.load(SEVEN, "TEST01")
+    assert [r["Code"] for r in statements[20044]] == ["DD"]
+    assert w2.schedule_1a(SEVEN) == [{"kind": "tips", "ttoc": "102", "amount": "2600"}, {"kind": "overtime", "amount": "850"}]
+
+
+@pytest.mark.parametrize("changes, match", (
+    ({"qualified_tips": [{"ttoc": "102", "amount": 3001}]}, "more qualified tips"),
+    ({"qualified_tips": [{"ttoc": "000", "amount": 5}]}, "occupation code"),
+    ({"qualified_tips": [{"ttoc": "102", "amount": 5}, {"ttoc": "102", "amount": 6}]}, "twice"),
+    ({"qualified_overtime": 851}, "code TT"),
+    ({"states": [{"state": "VA", "id": "30-078182838F-001"}]}, "16 characters")))
+def test_tips_overtime_and_ids_that_do_not_fit_stop_before_typing(changes, match):
+    with pytest.raises(Stop, match=match):
+        w2.load({**SEVEN, **changes}, "TEST01")
+
+
+def test_code_tp_needs_a_person_to_say_what_qualifies():
+    with pytest.raises(Stop, match="qualified_tips"):
+        w2.load({k: v for k, v in SEVEN.items() if k != "qualified_tips"}, "TEST01")
+    assert w2.schedule_1a({**SEVEN, "qualified_tips": []}) == [{"kind": "overtime", "amount": "850"}]

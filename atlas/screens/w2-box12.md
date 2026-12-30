@@ -19,5 +19,5 @@ Same kind of grid as [bd-interest.md](bd-interest.md): `#ultraGrid1`, every cell
   row with the same code.
 - The description belongs to the code: comparing it with the expected text is a check on the code typed.
 - Beside box 12 the screen says: **"Enter Qual Tip and OT on Screen OtherAdj"**. Qualified tips and overtime do not go here.
-  Screen OtherAdj has not been read.
+  See [otheradj.md](otheradj.md).
 - The box on the screen is shaded red while its statement is open: the shading moved to box 14 with the tab Other.
