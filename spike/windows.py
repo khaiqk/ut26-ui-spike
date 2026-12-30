@@ -140,3 +140,41 @@ def visible_windows(pids: set) -> list:
     callback = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)(visit)
     user32.EnumWindows(callback, 0)
     return found
+
+
+def menu_items(handle: int) -> list:
+    """(id, state) of every item of an open popup menu. UltraTax draws some menus itself: those have no text."""
+    user32, menu = _menu(handle)
+    return [(user32.GetMenuItemID(menu, i), user32.GetMenuState(menu, i, 0x400))
+            for i in range(user32.GetMenuItemCount(menu))]
+
+
+def menu_point(handle: int, index: int):
+    """The middle of a menu item on screen, or None when it is not certain. UltraTax reports item places at 100%
+    scaling while its windows are drawn at 125%; the menu itself is asked what lies at the place."""
+    user32, menu = _menu(handle)
+    item, window = wintypes.RECT(), wintypes.RECT()
+    user32.GetWindowRect(wintypes.HWND(handle), ctypes.byref(window))
+    if not user32.GetMenuItemRect(None, menu, index, ctypes.byref(item)) or item.left + item.right <= 0:
+        return None
+    x, y = (item.left + item.right) // 2, (item.top + item.bottom) // 2
+    if user32.MenuItemFromPoint(None, menu, wintypes.POINT(x, y)) != index:
+        return None
+    scale = (window.left + window.right) / (item.left + item.right)
+    known = [k for k in (1.0, 1.25) if abs(scale - k) < 0.02]
+    if not known:
+        return None
+    x, y = round(x * known[0]), round(y * known[0])
+    return (x, y) if window.left < x < window.right and window.top < y < window.bottom else None
+
+
+def _menu(handle: int):
+    user32, pointer = ctypes.WinDLL("user32"), ctypes.c_void_p
+    user32.SendMessageW.restype = pointer
+    user32.SendMessageW.argtypes = [wintypes.HWND, wintypes.UINT, pointer, pointer]
+    user32.GetMenuItemCount.argtypes = [pointer]
+    user32.GetMenuItemID.argtypes = [pointer, ctypes.c_int]
+    user32.GetMenuState.argtypes = [pointer, wintypes.UINT, wintypes.UINT]
+    user32.GetMenuItemRect.argtypes = [wintypes.HWND, pointer, wintypes.UINT, ctypes.POINTER(wintypes.RECT)]
+    user32.MenuItemFromPoint.argtypes = [wintypes.HWND, pointer, wintypes.POINT]
+    return user32, user32.SendMessageW(handle, 0x1E1, None, None)  # MN_GETHMENU

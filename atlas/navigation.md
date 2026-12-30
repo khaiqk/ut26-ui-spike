@@ -43,6 +43,20 @@ K1 has both: clicking its open tab drops down the same nameless menu.
 
 Status bar text 2 names the open unit; without a unit it shows a description of the folder instead.
 
+### Reading the W2 units (worked on 2026-12-30, six units, nothing typed)
+
+- The unit menu is a standard Windows menu (`#32768`) that UltraTax draws itself: Windows returns its item count, ids and
+  states, but no text. Units have ids 40000 upwards, then comes one separator, then Add Unit.
+- So a unit is told from Add Unit **by its place above the separator**. The tick marks the open unit.
+- Its item places come at 100% scaling and have to be multiplied by 1.25 here. Check with MenuItemFromPoint first.
+- The menu can take more than 0.3 s to appear.
+- A unit may open in the middle of the screen: click General Info first, which leads to T, S.
+- On a unit carried over from last year Tab and Shift+Tab pass by the filled EIN and name. A click at the known place of
+  the EIN makes it readable. The second text of the status bar (`children()[1]`) names the unit.
+- A unit without an employer shows the description of the folder in the status bar.
+- `enter_w2.py plan` does this for every unit, at about 13 seconds each. What a client with one W-2 or none shows
+  on that click was not tried; without a menu the units count as not read.
+
 ## A form without a unit
 
 1099R, SSA-1099 and Broker showed an empty input screen, ready to type in. Looking did not create a unit: the 1099R tab had

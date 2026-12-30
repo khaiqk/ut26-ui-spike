@@ -170,6 +170,33 @@ def matches(entry: Entry, shown: str) -> bool:
     return " ".join(shown.split()).casefold() == entry.text.casefold()
 
 
+def unit_places(items: list) -> tuple:
+    """(number of units, place of the open one) in the menu of W-2 units, given (id, state) of its items. The
+    items have no text: units lie above the one separator and Add Unit below it. Raises Stop on any other menu."""
+    lines = [i for i, (_, state) in enumerate(items) if state & 0x800]
+    count = lines[0] if lines else 0
+    if len(lines) != 1 or count != len(items) - 2 or [i for i, _ in items[:count]] != list(range(40000, 40000 + count)):
+        raise Stop("the menu of W-2 units looks different than it did when it was read")
+    ticked = [i for i, (_, state) in enumerate(items[:count]) if state & 0x8]
+    if len(ticked) != 1:
+        raise Stop("the menu does not show which W-2 is open")
+    return count, ticked[0]
+
+
+def as_unit(recipient: str, ein: str, name: str, seen: dict) -> dict:
+    """One W-2 as entries.check_units wants it. `seen`: the values of the fields that Tab came to."""
+    unit = {"ein": ein, "name": name}
+    if recipient.strip():
+        unit["recipient"] = recipient.strip()
+    if BOXES["1"] in seen:  # passed by otherwise, so filled, but with what is not known: no "amounts" then
+        unit["amounts"] = {f"Box {box}": seen[BOXES[box]] for box in ("1", "2") if BOXES[box] in seen}
+    return unit
+
+
+# What a person has to look at before another unit is added, besides the usual approval.
+ABOUT_UNITS = ("maybe-in-ultratax", "empty-unit", "unit-not-comparable", "similar-name", "not-read")
+
+
 def _to_ein(screen) -> Focus:
     """From T, S back to the EIN. Tab goes on from T, S to the fields below the employer's name."""
     for _ in range(4):

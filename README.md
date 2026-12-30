@@ -125,7 +125,7 @@ later has to be checked by a person, on the new unit. `verify` reads the unit th
 Back the test client up first.
 
 ```
-python enter_w2.py plan    --client "<as in the title>"                             # read only
+python enter_w2.py plan    --client "<as in the title>"                             # opens and reads the W-2s, types nothing
 python enter_w2.py type    --client "<as in the title>" --approved-by <initials>
 python enter_w2.py resume  --client "<as in the title>" --approved-by <initials>  # go on in the open, half-typed unit
 python enter_w2.py verify  --client "<as in the title>"                             # after a stop, if the form is complete
@@ -133,8 +133,12 @@ python enter_w2.py abandon --client "<as in the title>"                         
 ```
 
 Not typed: box 9 (no field), the occupation codes for tips, qualified tips and overtime (screen OtherAdj), the Ohio
-fields, and the employee's name, SSN and address, which UltraTax wants only when they differ from screen 1040. W-2 units
-already there cannot be listed, so a person has to make sure that the W-2 was not entered by hand.
+fields, and the employee's name, SSN and address, which UltraTax wants only when they differ from screen 1040.
+
+Before anything is typed, `plan` and `type` open every W-2 unit already there, whoever entered it, and read EIN, name
+and boxes 1 and 2. The same employer with the same amounts always stops. These stop too, until a person has looked and
+passes `--units-checked`: the same employer with other or no amounts, a unit without EIN and name, and units that cannot
+be listed. A unit carried over from last year is reported, but cannot be filled in yet.
 
 ## Checks for data entry
 

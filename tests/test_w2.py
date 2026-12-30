@@ -40,6 +40,11 @@ class FakeScreen:
     def go_to_top(self):
         self.at = ORDER.index(20000)
 
+    units = ()
+
+    def read_units(self):
+        return None if self.units is None else list(self.units)
+
     def add_unit(self):
         self.log.append("add unit")
         self.values, self.lines, self.at = {}, {}, 0
@@ -175,16 +180,16 @@ def test_matches(kind, text, shown, same):
 def go(tmp_path):
     ledger = Ledger(tmp_path / "entries.jsonl", "a made-up key for the tests")
 
-    def run(screen, command, approved_by="", data=SAMPLE):
+    def run(screen, command, approved_by="", data=SAMPLE, units_checked=False):
         lines = []
-        script.run(Namespace(command=command, client="TEST01", approved_by=approved_by), data, screen, ledger, lines.append)
+        script.run(Namespace(command=command, client="TEST01", approved_by=approved_by, units_checked=units_checked), data, screen, ledger, lines.append)
         return "\n".join(lines)
     return run
 
 
 def test_plan_touches_nothing_and_type_needs_approval(go):
     screen = FakeScreen()
-    assert "Nothing was clicked" in go(screen, "plan")
+    assert "Nothing was typed" in go(screen, "plan")
     with pytest.raises(Stop, match="approve"):
         go(screen, "type")
     assert screen.log == []
@@ -317,6 +322,55 @@ def test_resume_goes_on_in_a_half_typed_statement(go):
     assert "Done pressed" in out and "is finished" in out and "Box 12, line 1: already there" in out
     assert [r["Code"].value for r in screen.lines[20044]] == ["C", "D", "DD", "W"]
     assert screen.log.count("add unit") == 1
+
+
+SAME = {"ein": "07-1112223", "name": "TEST EMPLOYER ONE", "recipient": "T"}
+
+
+@pytest.mark.parametrize("units, message, settled_by_a_person", [
+    ([{**SAME, "amounts": {"Box 1": "55,000", "Box 2": "6,000"}}], "already holds this form", False),
+    ([{**SAME, "amounts": {"Box 1": "41,000", "Box 2": "6,000"}}], "may be from the same payer", True),
+    ([SAME], "may be from the same payer", True),  # box 1 is filled, with what could not be read
+    ([{**SAME, "amounts": {"Box 1": "", "Box 2": ""}}], "fill it in instead", True),
+    ([{"ein": "", "name": "", "recipient": "T", "amounts": {"Box 1": "55,000"}}], "neither an EIN nor a name", True),
+    (None, "were not read", True),
+])
+def test_a_w2_that_ultratax_already_has_stops_before_a_unit_is_added(go, units, message, settled_by_a_person):
+    other = {"ein": "07-9998887", "name": "ANOTHER COMPANY", "amounts": {"Box 1": "55,000", "Box 2": "6,000"}}
+    screen = FakeScreen()
+    screen.units = units if units is None else [other, *units]
+    for command in ("plan", "type"):
+        with pytest.raises(Stop, match="STOP above"):
+            go(screen, command, "XY")
+    assert screen.log == []
+    if settled_by_a_person:
+        assert message in go(screen, "plan", units_checked=True)
+        assert "is finished" in go(screen, "type", "XY", units_checked=True)
+    else:
+        with pytest.raises(Stop, match="STOP above"):
+            go(screen, "type", "XY", units_checked=True)
+        assert screen.log == []
+
+
+def test_w2s_of_other_employers_do_not_stop_a_new_one(go):
+    screen = FakeScreen()
+    screen.units = [{"ein": "07-9998887", "name": "ANOTHER COMPANY", "amounts": {"Box 1": "55,000"}}]
+    out = go(screen, "type", "XY")
+    assert "ANOTHER COMPANY, EIN *****8887, box 1 55,000" in out and "is finished" in out
+
+
+def test_units_are_told_from_add_unit_by_the_separator():
+    menu = [(40000, 0x100), (40001, 0x108), (40002, 0x100), (0, 0x803), (40004, 0x100)]
+    assert w2.unit_places(menu) == (3, 1)
+    no_tick = [(i, s & ~8) if s < 0x800 else (i, s) for i, s in menu]
+    for other in (menu[:3], menu[:4], menu + menu[-1:], [(40001, 0x108), *menu[2:]], no_tick, []):
+        with pytest.raises(Stop, match="menu"):
+            w2.unit_places(other)
+
+
+def test_a_unit_whose_box_1_was_passed_by_has_no_known_amounts():
+    assert "amounts" not in w2.as_unit("T", "07-1112223", "X", {20027: "6,000"})
+    assert w2.as_unit(" ", "", "", {20026: "", 20027: ""}) == {"ein": "", "name": "", "amounts": {"Box 1": "", "Box 2": ""}}
 
 
 def test_nothing_is_overwritten():

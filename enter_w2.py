@@ -1,6 +1,6 @@
 """Open the W-2 screen of a test client, add a unit and enter one whole W-2.
 
-    python enter_w2.py plan    --client "..."                      read only: show what would be typed
+    python enter_w2.py plan    --client "..."                      read the W-2s already there and show what would be typed
     python enter_w2.py type    --client "..." --approved-by XY     open W2, add a unit, type, read back
     python enter_w2.py verify  --client "..."                      read the open W-2 again and compare
     python enter_w2.py abandon --client "..."                      a person deleted the half-typed unit
@@ -15,6 +15,7 @@ import os
 import re
 import sys
 import time
+from dataclasses import replace
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -107,6 +108,72 @@ class Screen:
 
     def back(self) -> w2.Focus:
         return self._move("+{TAB}")
+
+    def _pane(self):
+        from pywinauto import Desktop
+
+        _, handle = self.check()
+        main = Desktop(backend="uia").window(handle=handle).wrapper_object()
+        panes = [e.rectangle() for e in main.descendants(control_type="Pane") if e.element_info.automation_id == PANE_ID]
+        if len(panes) != 1:
+            raise Stop("the input area was not found")
+        return main, panes[0]
+
+    def _unit_menu(self):
+        """Click the open W2 tab, which drops down the menu of units. Its handle, or None when none comes."""
+        self._click("TabItem", "W2")
+        for _ in range(16):
+            menus = [w for w in windows.visible_windows(self._pids) if w[1] == "#32768"]
+            if menus:
+                time.sleep(0.3)
+                return menus[0][0] if len(menus) == 1 else None
+            time.sleep(0.25)
+        return None
+
+    def read_units(self):
+        """Every W-2 there is, whoever entered it, as entries.check_units wants them. None when they cannot be
+        listed. Opens each one; types nothing."""
+        from pywinauto import mouse
+
+        units, count = [], None
+        while count is None or len(units) < count:
+            menu = self._unit_menu()
+            if menu is None:
+                return None
+            found, ticked = w2.unit_places(windows.menu_items(menu))
+            if count not in (None, found) or units and ticked != len(units) - 1:
+                raise Stop("the W-2 units changed while they were read")
+            count = found
+            point, line = windows.menu_point(menu, len(units)), windows.menu_point(menu, count - 1)
+            if not point or not line or point[1] > line[1]:
+                raise Stop("the place of a W-2 unit in the menu is not certain")
+            mouse.click(coords=point)
+            time.sleep(1)
+            units.append(self._read_unit())
+        return units
+
+    def _read_unit(self) -> dict:
+        self.go_to_top()
+        top = self.focus()
+        recipient = top.value if top.field == w2.TSJ else ""
+        main, pane = self._pane()
+        shown = self.click_field((pane.left + EIN_OFFSET[0] + 40, pane.top + EIN_OFFSET[1] + 14), w2.EIN)
+        if shown.field != w2.EIN:
+            raise Stop("the EIN of a W-2 unit cannot be read")
+        seen = {}
+        for _ in range(20):
+            now = self.forward()
+            seen[now.field] = now.value
+            if now.field >= w2.BOXES["2"]:
+                break
+        else:
+            raise Stop("the boxes of a W-2 unit cannot be reached")
+        # Tab passes by a name carried over from last year; the status bar names the unit as well.
+        name = seen.get(w2.EMPLOYER["name"])
+        if name is None:
+            bars = [b.children() for b in main.descendants(control_type="StatusBar")]
+            name = bars[0][1].element_info.name if len(bars) == 1 and len(bars[0]) > 1 else ""
+        return w2.as_unit(recipient, shown.value, name, seen)
 
     def go_to_tsj(self) -> w2.Focus:
         """Click into T, S. Tab does not reach it, and it has no control of its own until it is active, so
@@ -335,30 +402,40 @@ def run(args, data, screen, ledger, report=print) -> int:
         report("Abandoned. This was not checked in UltraTax: the half-typed unit must have been deleted by a person.")
         return 0
 
-    # The units already there cannot be listed: their menu has no names (atlas/navigation.md).
-    findings = (ein.check_source(form.ein, form.name) + w2.check_sums(data) + ledger.check(form)
-                + check_units(form, None))
+    findings = ein.check_source(form.ein, form.name) + w2.check_sums(data) + ledger.check(form)
     report("To type into a new W-2 unit:")
     for item in sorted(entries.values(), key=lambda e: e.field):
         report(f"  {item.label}: {item.text}")
     for field, lines in statements.items():
         for line in lines:
             report(f"  {w2.STATEMENTS[field]} statement: {', '.join(line.values())}")
+    _show(findings, report)
+    if args.command == "type" and not args.approved_by.strip():
+        raise Stop("a person has to approve the points above: --approved-by")
+    screen.check()
+    screen.open_w2()
+    units = screen.read_units()
+    for number, unit in enumerate(units or (), 1):
+        last = "".join(c for c in unit["ein"] if c.isdigit())[-4:]
+        report(f"  W-2 {number} in UltraTax: {unit['name'] or 'no name'}, EIN {'*****' + last if last else 'blank'}, "
+               f"box 1 {unit.get('amounts', {}).get('Box 1', 'not read').strip() or 'blank'}")
+    findings = check_units(form, units)
+    if not args.units_checked:
+        findings = [replace(f, level=ein.STOP) if f.code in w2.ABOUT_UNITS else f for f in findings]
+    _show(findings, report)
+    if args.command == "plan":
+        report("Nothing was typed.")
+        return 0
+    entry = ledger.begin(form, units, approved_by=args.approved_by)
+    report(f"Entry {entry} started.")
+    return _enter_and_check(screen, ledger, entry, entries, statements, report, new=True)
+
+
+def _show(findings: list, report) -> None:
     for finding in findings:
         report(f"  {finding.level.upper()}: {finding.message}")
     if any(f.level == ein.STOP for f in findings):
         raise Stop("see STOP above")
-    screen.check()
-    if args.command == "plan":
-        report("Nothing was clicked or typed.")
-        return 0
-    if not args.approved_by.strip():
-        raise Stop("a person has to approve the points above: --approved-by")
-
-    screen.open_w2()
-    entry = ledger.begin(form, None, approved_by=args.approved_by)
-    report(f"Entry {entry} started.")
-    return _enter_and_check(screen, ledger, entry, entries, statements, report, new=True)
 
 
 def _enter_and_check(screen, ledger, entry, entries, statements, report, new=False) -> int:
@@ -389,6 +466,8 @@ def main() -> int:
     parser.add_argument("--client", required=True, help="exactly as in the brackets of the window title")
     parser.add_argument("--form", default="samples/w2-fake.json")
     parser.add_argument("--approved-by", default="", help="initials of the person who approved the open points")
+    parser.add_argument("--units-checked", action="store_true",
+                        help="a person looked at the W-2s of the same employer, or without one, and wants another unit")
     args = parser.parse_args()
     load_dotenv()
     try:
