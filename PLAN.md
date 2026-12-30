@@ -88,7 +88,7 @@ Một form **đạt** khi đủ cả sáu điều:
 | SSA-1099 | 2 (T và S) | 1 |
 | 1099 consolidated | 3 (3, 1 và 2 giao dịch) | 1 |
 | K-1 1065 | 3 | 2 |
-| K-1 1120S | 1 | chưa |
+| K-1 1120S | 2 | 1 |
 | K-1 1041 | 2 | 1 |
 
-Chưa form nào được người đối chiếu trên Form View. Chưa thử người nhận là S.
+Chưa form nào được người đối chiếu trên Form View. Người nhận là S mới thử với SSA-1099, trên client Single.
