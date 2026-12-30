@@ -68,6 +68,8 @@
 19. Which codes does W-2 box 14 take, and which text on the paper form belongs to which?
 20. Does Schedule B subtract an interest line with Type Code 6 (bond premium)? The total on B&D adds it. `explore.py` refused the
     button Form View ("clicking a CheckBox sets a value"), so a person has to look. See `screens/bd-boxes.md`.
-21. Why does UltraTax crash? Twice on 2026-12-30 (11:34 and 19:58) in `mfc140.dll` at the same offset `0x0029ea0e`, both
-    times while a script was moving between screens or units, before it typed anything in that run. A third crash (16:30, `wintax.dll`)
+21. Why does UltraTax crash? Three times on 2026-12-30 (11:34, 19:58, 23:06) in `mfc140.dll` at the same offset `0x0029ea0e`,
+    each time while a script was moving between screens or units; the last time from K1-5 to 1116, right after typing. Since
+    then the scripts wait longer after such a click, before they ask Windows for the controls again, and write what they do
+    (no values) to `sessions/trace.log`. Whether that helps is not known. Another crash (16:30, `wintax.dll`)
     came without a script. Until this is known, the scripts are for the test client only.

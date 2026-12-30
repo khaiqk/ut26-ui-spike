@@ -29,6 +29,7 @@ from spike.interest import Stop
 
 MAIN_CLASS = "CSIUTW2026"
 ADD_UNIT = "Add Unit (Ctrl+A)"
+TRACE = Path("sessions/trace.log")  # kept local, like everything in sessions/
 PANE_ID = "59664"          # the area with the fields
 EIN_OFFSET = [436, 83]     # from its corner, in readings of 2026-12-28 to 12-30 at 125% scaling
 TSJ_OFFSET = (1542, 64)    # the text part of the field T, S, left of its arrow
@@ -40,6 +41,13 @@ class Statement(enter_1099_int.Screen):
 
 
 UNIT_FOLDERS = ("K1 1041", "K1 1065, 1120S", "Farm")
+
+
+def trace(text: str) -> None:
+    """One line about what is about to be done, for finding out what a crash followed. Never a value or a client's name."""
+    TRACE.parent.mkdir(exist_ok=True)
+    with TRACE.open("a", encoding="utf-8") as file:
+        file.write(f"{time.strftime('%m-%d %H:%M:%S')} {text}\n")
 
 
 class Screen:
@@ -110,6 +118,7 @@ class Screen:
         from pywinauto.keyboard import send_keys
 
         before = self.focus()
+        trace(f"{keys} on {self.name} {before.field}")
         send_keys(keys)
         for _ in range(24):  # UltraTax can take more than a second; at the last field the focus does not move
             time.sleep(0.15)
@@ -254,6 +263,7 @@ class Screen:
         self.check()
         if not any(i.automation_id == PANE_ID for i in windows.infos_at(*point)):
             raise Stop("something covers the field, or it is out of view")
+        trace("click a field")
         mouse.click(coords=point)
         time.sleep(0.5)
 
@@ -315,8 +325,12 @@ class Screen:
                 break
         if reason:
             raise Stop(f"{name}: {reason}")
+        trace(f"click {kind} {name if kind != 'TreeItem' or name in UNIT_FOLDERS else 'line'}")
         mouse.click(coords=point)
-        time.sleep(0.8)
+        # UltraTax crashed three times while a screen was being replaced: leave it alone until that is done, instead
+        # of asking Windows for its controls at once. Whether that was the cause is not known.
+        time.sleep(1.6 if kind in ("TabItem", "TreeItem") else 0.8)
+        trace("  clicked")
 
     # Opening things
 
