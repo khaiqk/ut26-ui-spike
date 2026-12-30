@@ -1,0 +1,61 @@
+{
+ "note": "Made up. The prefix 07 is not one the IRS assigns.",
+ "form": "1099-CONSOLIDATED",
+ "year": 2026,
+ "recipient": "T",
+ "ein": "07-6161616",
+ "payer": "TRIAL BROKERAGE SIX",
+ "account": "TEST-9006",
+ "int": {
+  "1": 85
+ },
+ "sales": [
+  {
+   "desc": "80 TRIAL FUND V",
+   "symbol": "TRFV",
+   "quantity": 80,
+   "acquired": "Various",
+   "sold": "05/12/2026",
+   "proceeds": "4200.00",
+   "cost": "3100.00",
+   "covered": true,
+   "term": "L"
+  },
+  {
+   "desc": "2 TRIAL COIN",
+   "quantity": 2,
+   "acquired": "03/02/2026",
+   "sold": "08/03/2026",
+   "proceeds": "900.00",
+   "cost": "650.00",
+   "covered": true,
+   "digital": true,
+   "term": "S"
+  },
+  {
+   "desc": "5 TRIAL TOKEN",
+   "quantity": 5,
+   "acquired": "Various",
+   "sold": "09/09/2026",
+   "proceeds": "400.00",
+   "cost": "520.00",
+   "covered": false,
+   "digital": true,
+   "term": "S"
+  }
+ ],
+ "totals": [
+  {
+   "term": "S",
+   "proceeds": "7300.00",
+   "cost": "6900.00",
+   "count": 14
+  },
+  {
+   "term": "L",
+   "proceeds": "12500.00",
+   "cost": "9800.00",
+   "count": 23
+  }
+ ]
+}

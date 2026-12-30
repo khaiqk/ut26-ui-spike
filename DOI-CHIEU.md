@@ -1,6 +1,6 @@
 # Bảng đối chiếu trên Form View
 
-Soạn 2026-12-30. Cộng từ các form giả đã nhập vào client thử (46 form, trừ SSA-1099 của S đã xóa). Đây là số **do các form giả đóng góp**, tính từ dữ liệu
+Soạn 2026-12-30. Cộng từ các form giả đã nhập vào client thử (47 form, trừ SSA-1099 của S đã xóa). Đây là số **do các form giả đóng góp**, tính từ dữ liệu
 nhập, chưa ai so với tờ khai. Client còn dữ liệu năm trước (Business, Rent & Royalty, IRA...), nên tổng của một dòng có
 thể lớn hơn. Khi lệch, so theo từng payer ở phần "Gồm".
 
@@ -20,7 +20,7 @@ Tên dòng theo mẫu 2025; mẫu 2026 có thể đổi số dòng, nên tìm th
 | [ ] | Schedule C, statutory employee | **55,000** | TEST EMPLOYER ONE: form giả đánh dấu Statutory employee, nên thường không vào dòng wages. Nếu wages là 387,500 (đã xóa unit 3) thì UltraTax đã đưa cả số này vào đó |
 | [ ] | 1040, thuế khấu trừ từ W-2 (25a) | **40,900** | 2,900 + 7,100 + 6,000 + 5,200 + 9,100 + 2,900 + 4,100 + 3,600 |
 | [ ] | 1040, thuế khấu trừ từ 1099 (25b) | **4,121** | INT 207 + 60; DIV 348; 1099-G 520 + 315 + 90; consolidated 181; SSA của T 2,400. Nếu tính cả SSA của S: 5,421 |
-| [ ] | Schedule B, interest (2b) | **8,467** | TRIAL PREMIUM TRUST 1,075 - 60 bond premium (**nếu tổng là 8,587 thì UltraTax đã cộng 60 thay vì trừ: báo lại**); TRIAL BOND BANK 855 (gồm 215 trái phiếu chính phủ); TRIAL BROKERAGE TWO 255 (gồm 160); Ngân hàng có sẵn 1,234; SAMPLE SAVINGS BANK 842; DEMO CREDIT UNION 1,508; SAMPLE BROKERAGE ONE 310 + 75 + 128; K-1 1065 210 + 35 + 90 + 110 + 210; K-1 1120S 95 + 60 + 35 + 130 + 310; K-1 1041 420 + 90 + 310 + 140 |
+| [ ] | Schedule B, interest (2b) | **8,552** | TRIAL PREMIUM TRUST 1,075 - 60 bond premium (**nếu tổng là 8,672 thì UltraTax đã cộng 60 thay vì trừ: báo lại**); TRIAL BOND BANK 855 (gồm 215 trái phiếu chính phủ); TRIAL BROKERAGE TWO 255 (gồm 160); Ngân hàng có sẵn 1,234; SAMPLE SAVINGS BANK 842; DEMO CREDIT UNION 1,508; SAMPLE BROKERAGE ONE 310 + 75 + 128; TRIAL BROKERAGE SIX 85; K-1 1065 210 + 35 + 90 + 110 + 210; K-1 1120S 95 + 60 + 35 + 130 + 310; K-1 1041 420 + 90 + 310 + 140 |
 | [ ] | Schedule B, ordinary dividends (3b) | **13,400** | TRIAL WORLD FUND 1,450; TRIAL BROKERAGE TWO 780; TRIAL BROKERAGE FIVE 460; SAMPLE INDEX FUND 2,500; DEMO EQUITY FUND 980; SAMPLE BROKERAGE ONE 1,500 + 640 + 910; K-1 1065 400 + 260 + 640; K-1 1120S 160 + 220; K-1 1041 1,300 + 260 + 420 + 520 |
 | [ ] | 1040, qualified dividends (3a) | **10,140** | 1,100; 640; 300; 1,800 + 980; 900 + 500 + 700; 300 + 180; 120 + 150; 1,100 + 200 + 300; K-1 TRIAL WORLD PARTNERS 480, TRUST 390 |
 | [ ] | 1040, tax-exempt interest (2a) | **1,360** | TRIAL BOND BANK 500 (530 - 30 premium); TRIAL WORLD FUND 260; TRIAL BROKERAGE TWO 210 + 145; K-1 TRIAL CREDIT PARTNERS 95, CORP 70, TRUST 80 |
@@ -35,17 +35,19 @@ Tên dòng theo mẫu 2025; mẫu 2026 có thể đổi số dòng, nên tìm th
 
 | Xong | Dòng | Số phải thấy | Gồm |
 |---|---|---|---|
-| [ ] | 8949, ngắn hạn | **800** | CORP A 450; FUND C 0 (lỗ 300, wash sale cộng lại 300); CORP E 350 |
-| [ ] | 8949, dài hạn | **4,600** | CORP B 3,100; CORP D -600; CORP F 2,100 |
+| [ ] | 8949, ngắn hạn | **930** | CORP A 450; FUND C 0 (lỗ 300, wash sale cộng lại 300); CORP E 350; TRIAL COIN 250 và TRIAL TOKEN -120 (tài sản số) |
+| [ ] | Sch D dòng 1a, tổng ngắn hạn | **400** | TRIAL BROKERAGE SIX: 7,300 - 6,900, 14 giao dịch |
+| [ ] | 8949, dài hạn | **5,700** | CORP B 3,100; CORP D -600; CORP F 2,100; TRIAL FUND V 1,100 (ngày mua "Various"). **Màn hình nhập hiện dòng này là ngắn hạn, cột Force ghi dài hạn: xem nó có nằm đúng bên dài hạn không** |
+| [ ] | Sch D dòng 8a, tổng dài hạn | **2,700** | TRIAL BROKERAGE SIX: 12,500 - 9,800, 23 giao dịch; cũng do Force quyết định |
 | [ ] | Sch D, ngắn hạn từ K-1 | **-1,050** | -250 + 75 + 250 + 75, trừ 1,200 lỗ chuyển tiếp (1041 box 11 mã C) |
 | [ ] | Sch D, dài hạn từ K-1 | **3,660** | 900 + 1,400 + 1,100 + 750 + 1,900 + 800 + 145 + 65 (28%), trừ 3,400 lỗ chuyển tiếp (1041 box 11 mã D) |
 | [ ] | Form 6781, section 1256 (1065 box 11C) | **-340** | Chia 40% ngắn hạn (-136), 60% dài hạn (-204) |
 | [ ] | Form 4797 / Sch D, section 1231 | **9,100** | 700 + 8,800 - 400 |
 | [ ] | Sch D, capital gain distributions | **1,270** | TRIAL WORLD FUND 320; SAMPLE INDEX FUND 600; SAMPLE BROKERAGE ONE 200 + 150 |
-| [ ] | Sch D, tổng ngắn hạn / dài hạn | **-386 / 18,426** | |
-| [ ] | 1040, capital gain | **18,040** | Chưa gồm 120 và -90 từ Form 4684 (box 11B / 10B), xem phần D |
+| [ ] | Sch D, tổng ngắn hạn / dài hạn | **144 / 22,226** | |
+| [ ] | 1040, capital gain | **22,370** | Chưa gồm 120 và -90 từ Form 4684 (box 11B / 10B), xem phần D |
 
-FUND C phải nằm ở nhóm noncovered; năm giao dịch còn lại ở nhóm covered.
+FUND C và TRIAL TOKEN phải nằm ở nhóm noncovered; các giao dịch còn lại ở nhóm covered. TRIAL COIN và TRIAL TOKEN phải nằm ở nhóm tài sản số.
 
 ## C. Schedule E, trang 2
 

@@ -99,7 +99,7 @@ class FakeScreen:
 
     def add_row(self):
         columns = broker.SHEETS[self.part].needed | ({broker.TERM, broker.GAIN, "8949 Box", "Type", "Quantity Sold", "Desc",
-            "Stock/Other Symbol", "Date Acq'd", "Date Sold", "Adj Code"} if self.part == "sales" else set())
+            "Stock/Other Symbol", "Date Acq'd", "Date Sold", "Adj Code", broker.FORCE} if self.part == "sales" else set())
         self.unit[self.part].append({c: Cell(c, "1", "", (0, 0, 9, 9), False) for c in columns})
 
     def type_into(self, cell, text):
@@ -111,7 +111,9 @@ class FakeScreen:
         if self.part == "sales":
             n = lambda c: int(row[c].value or 0)  # noqa: E731
             row[broker.GAIN] = replace(row[broker.GAIN], value=f"{n('Sales Price') - n('Cost/ Basis') + n('Adj to G/L'):,}")
-            if row["Date Acq'd"].value and row["Date Sold"].value:
+            if row["Date Acq'd"].value == broker.VARIOUS:
+                row[broker.TERM] = replace(row[broker.TERM], value="1")  # whatever Force says
+            elif row["Date Acq'd"].value not in ("", broker.VARIOUS) and row["Date Sold"].value:
                 days = [datetime.strptime(row[c].value, "%m/%d/%y") for c in ("Date Acq'd", "Date Sold")]
                 row[broker.TERM] = replace(row[broker.TERM], value={"S": "1", "L": "2"}[broker.term(*days)])
 
@@ -209,7 +211,9 @@ def test_last_years_unit_is_filled_in(go):
 
 
 @pytest.mark.parametrize("data, reason", [
-    (sale(acquired="VARIOUS"), "Various"), (sale(term="L"), "term"), (sale(sold="06/15/2025"), "outside the year"),
+    (sale(acquired="VARIOUS", term=None), "term"), (sale(acquired="unknown"), "like 01/31"), (sale(digital="yes"), "digital"),
+    (changed(totals=[{"term": "S", "proceeds": 5, "cost": 1}]), "totals need"), (changed(totals=[{"term": "S", "proceeds": 5, "cost": 1, "count": 2}] * 2), "same term"),
+    (sale(term="L"), "term"), (sale(sold="06/15/2025"), "outside the year"),
     (sale(adjustment="5"), "code"), (sale(code="W"), "code"), (sale(covered=None), "basis"), (sale(cusip="1"), "cusip"),
     (sale(acquired="02/10/1969"), "1970"), (sale(desc=""), "description"), (sale(cost="-1"), "negative"), (changed(misc={"3": 1}), "misc"),
     (changed(corrected=True), "corrected"), (changed(int={"1": 5, "14": 5}), "box 14"), (changed(div={"1a": 5, "3": -5}), "negative"), (changed(div={"1a": 5, "14": 5}), "box 14"),
@@ -228,6 +232,16 @@ def test_a_gain_that_ultratax_works_out_differently_stops():
     for column, value, reason in ((broker.GAIN, "-300", "gain"), (broker.TERM, "2", "term")):
         with pytest.raises(Stop, match=reason):
             broker.check_worked_out({**row, column: replace(row[column], value=value)}, texts)
+
+
+def test_various_dates_digital_assets_and_totals(go):
+    data = json.loads((Path(__file__).parents[1] / "samples" / "1099-consolidated-fake-6.json").read_text("utf-8"))
+    screen = FakeScreen()
+    assert "sales are typed as totals" in go(screen, "type", data)
+    rows = [{c: v.value for c, v in r.items()} for r in screen.unit["sales"]]
+    assert [(r["8949 Box"], r["Date Acq'd"], r[broker.FORCE]) for r in rows] == [
+        ("A/D", "Various", "2"), ("G/J", "03/02/26", ""), ("H/K", "Various", "1"), ("X", "Various", "1"), ("X", "Various", "2")]
+    assert rows[3]["Date Sold"] == "Various" and rows[3]["Desc"] == "14 SALES SHORT TERM"
 
 
 def test_terms_and_dates():

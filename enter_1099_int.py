@@ -90,7 +90,8 @@ class Screen:
                 raise Stop(f"{cell.column}: something else lies at the place of the cell")
             time.sleep(0.4)
         self._editor(cell, "")
-        send_keys(text, with_spaces=True)
+        # A date cell takes digits and the letter V only, and writes the word itself.
+        send_keys("V" if text == "Various" and cell.column.startswith("Date") else text, with_spaces=True)
         for last in (False,) * 7 + (True,):  # UltraTax can be slow to show the last characters
             time.sleep(0.3)
             try:

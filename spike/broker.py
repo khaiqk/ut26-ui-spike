@@ -1,7 +1,8 @@
 """Enter a consolidated 1099 as one unit of the screen Broker: its head, and the statements of interest, dividends
 and sales. No UltraTax in here. The rows are typed and compared by payers.py, the fields of the head by screens.py.
 
-Every sale is typed as its own row. Totals per group (code X of the column 8949 Box) are left to a person.
+Every sale is typed as its own row. Totals per term (code X of the column 8949 Box, Schedule D line 1a or 8a) are typed
+only where the data says so under "totals": for sales with their basis reported and without adjustments.
 """
 import re
 from dataclasses import replace
@@ -37,12 +38,16 @@ SHEETS["distributions"] = replace(payers.SHEETS["distributions"], screen="Broker
 # Tab passes by the field of a statement once it shows a total: (anchor, way from its middle), at 125% scaling.
 BESIDE = {"int": (20009, (-100, 201)), "div": (20009, (-1081, 322)), "sales": (20024, (-112, -201))}
 BESIDE |= {f"{part} foreign": BESIDE[part] for part in ("int", "div")} | {"int premium": BESIDE["int"]}
-TERM, GAIN = "1=S,2=L 3=28%", "Gain -Loss"
-BASIS = {True: "A/D", False: "B/E"}   # whether the basis was reported to the IRS
+TERM, GAIN, FORCE = "1=S,2=L 3=28%", "Gain -Loss", "Force"
+LENGTH = {"S": "1", "L": "2"}
+VARIOUS = "Various"
+# (digital asset, basis reported to the IRS)
+BASIS = {(False, True): "A/D", (False, False): "B/E", (True, True): "G/J", (True, False): "H/K"}
 SALE = {"desc", "symbol", "quantity", "acquired", "sold", "proceeds", "cost", "adjustment", "code", "covered", "term",
-        "withheld"}
-KNOWN = {"form", "year", "recipient", "ein", "payer", "account", "int", "div", "sales", "margin_interest", "note",
-         "corrected", "person", "foreign_income", "foreign_country"}
+        "withheld", "digital"}
+TOTAL = {"term", "proceeds", "cost", "count"}
+KNOWN = {"form", "year", "recipient", "ein", "payer", "account", "int", "div", "sales", "totals", "margin_interest", "note",
+         "corrected", "person", "foreign_income", "foreign_country", "fatca"}
 
 
 def load(data: dict, client: str) -> tuple:
@@ -73,14 +78,23 @@ def load(data: dict, client: str) -> tuple:
                 parts["distributions"] = [{c: t for c, t in record.items() if c != payers.SHEETS["distributions"].person}]
             findings += payers.check_boxes(one)
             amounts.update({f"{part} {box}": value for box, value in data[part].items()})
-    if data.get("sales"):
-        parts["sales"] = [_sale(sale, data["year"]) for sale in data["sales"]]
+    sales, totals = data.get("sales") or [], data.get("totals") or []
+    if sales or totals:
+        parts["sales"] = [_sale(sale, data["year"]) for sale in sales] + _totals(totals)
         for column in ("proceeds", "cost", "adjustment", "withheld"):
             amounts[f"sales {column}"] = str(sum(clean_amounts({"x": s.get(column) or 0}).get("x", 0)
-                                                 for s in data["sales"]) / 100)
-        findings.append(ein_check.Finding(ein_check.REVIEW, "sales", f"{len(data['sales'])} sales, each as a row of its own"))
+                                                 for s in sales + totals) / 100)
+        findings.append(ein_check.Finding(ein_check.REVIEW, "sales", f"{len(sales)} sales, each as a row of its own"))
+        if any(FORCE in row for row in parts["sales"]):
+            findings.append(ein_check.Finding(ein_check.REVIEW, "force", "sales without a purchase date have their term in the "
+                                              "column Force: look whether they stand on the right side of Schedule D"))
+        if totals:
+            findings.append(ein_check.Finding(ein_check.REVIEW, "totals", f"{sum(t['count'] for t in totals)} sales are typed "
+                                              "as totals: only right if the broker reported their basis and no adjustment"))
     if not parts:
         raise Stop("a consolidated 1099 without interest, dividends and sales")
+    if data.get("fatca"):
+        findings.append(ein_check.Finding(ein_check.REVIEW, "fatca", "the FATCA mark is not typed"))
     margin = clean_amounts({"x": data.get("margin_interest") or 0}).get("x", 0)
     if margin < 0:
         raise Stop("a negative amount: a person has to look at this form")
@@ -102,18 +116,21 @@ def _day(text: str) -> datetime:
     try:
         return datetime.strptime(text, "%m/%d/%Y")
     except (TypeError, ValueError):
-        raise Stop(f"a date of a sale is not like 01/31/2026: {text!r}. 'Various' is left to a person") from None
+        raise Stop(f"a date of a sale is not like 01/31/2026: {text!r}") from None
 
 
 def _sale(sale: dict, year: int) -> dict:
     if set(sale) - SALE or not isinstance(sale.get("covered"), bool):
         raise Stop(f"a sale with {', '.join(sorted(set(sale) - SALE)) or 'no word on whether its basis was reported'}")
-    acquired, sold = _day(sale.get("acquired")), _day(sale.get("sold"))
-    if acquired.year < 1970:
+    if sale.get("term") not in LENGTH or not isinstance(sale.get("digital", False), bool):
+        raise Stop("a sale needs its term, S or L, and digital can only be true or false")
+    sold, various = _day(sale.get("sold")), str(sale.get("acquired")).strip().casefold() == "various"
+    acquired = None if various else _day(sale.get("acquired"))
+    if acquired and acquired.year < 1970:
         raise Stop("a purchase before 1970: two digits for the year would not be certain")
-    if sold.year != year or acquired > sold:
+    if sold.year != year or acquired and acquired > sold:
         raise Stop("a sale outside the year of the form, or before the purchase")
-    if sale.get("term") != term(acquired, sold):
+    if acquired and sale["term"] != term(acquired, sold):
         raise Stop("the dates of a sale do not agree with the term the broker reported")
     cents = clean_amounts({"1d": sale["proceeds"], "1e": sale["cost"], "1g": sale.get("adjustment") or 0,
                            "4": sale.get("withheld") or 0})
@@ -122,10 +139,11 @@ def _sale(sale: dict, year: int) -> dict:
     if bool(cents.get("1g")) != bool(sale.get("code")):
         raise Stop("an adjustment to a gain needs its code, and a code its adjustment")
     columns = SHEETS["sales"].columns
-    texts = {"8949 Box": BASIS[sale["covered"]], "Type": "N", "Quantity Sold": str(sale.get("quantity") or ""),
+    texts = {"8949 Box": BASIS[sale.get("digital", False), sale["covered"]], "Type": "N", "Quantity Sold": str(sale.get("quantity") or ""),
              "Stock/Other Symbol": sale.get("symbol") or "", "Desc": (sale.get("desc") or "").strip(),
              # the cells take two digits for the year
-             "Date Acq'd": acquired.strftime("%m/%d/%y"), "Date Sold": sold.strftime("%m/%d/%y")}
+             "Date Acq'd": VARIOUS if various else acquired.strftime("%m/%d/%y"), "Date Sold": sold.strftime("%m/%d/%y")}
+    texts |= {FORCE: LENGTH[sale["term"]]} if various else {}  # without a date nothing else gives the term
     texts |= {columns[b]: amount_text(cents[b]) for b in ("1d", "1e", "1g") if cents.get(b, 0) >= 50}
     texts |= {"Adj Code": sale["code"]} if columns["1g"] in texts else {}
     texts |= {columns["4"]: amount_text(cents["4"])} if cents.get("4", 0) >= 50 else {}
@@ -135,6 +153,23 @@ def _sale(sale: dict, year: int) -> dict:
     if any(not TEXT.fullmatch(t) for t in texts.values()):
         raise Stop("a sale holds a character that is not typed")
     return texts
+
+
+def _totals(totals: list) -> list:
+    """One row per term. Anything with an adjustment or without a reported basis has to be listed sale by sale."""
+    rows, columns = [], SHEETS["sales"].columns
+    for total in totals:
+        if set(total) != TOTAL or total["term"] not in LENGTH or type(total["count"]) is not int or total["count"] < 1:
+            raise Stop("totals need term, proceeds, cost and count, and nothing else")
+        cents = clean_amounts({"1d": total["proceeds"], "1e": total["cost"]})
+        if any(v < 0 for v in cents.values()) or cents.get("1d", 0) < 50:
+            raise Stop("totals without proceeds, or negative: a person has to look at it")
+        rows.append({"8949 Box": "X", "Type": "N", "Desc": f"{total['count']} SALES {'SHORT' if total['term'] == 'S' else 'LONG'} TERM",
+                     "Date Acq'd": VARIOUS, "Date Sold": VARIOUS, FORCE: LENGTH[total["term"]]}
+                    | {columns[b]: amount_text(cents[b]) for b in ("1d", "1e") if cents.get(b, 0) >= 50})
+    if len({row[FORCE] for row in rows}) != len(rows):
+        raise Stop("two totals of the same term")
+    return rows
 
 
 def term(acquired: datetime, sold: datetime) -> str:
@@ -153,7 +188,9 @@ def check_worked_out(row: dict, texts: dict) -> None:
     shown = clean_amounts({"x": row[GAIN].value or 0}).get("x", 0)
     if shown != gain * 100:
         raise Stop(f"{texts['Desc']}: UltraTax works out a gain of {row[GAIN].value!r}, the form gives {gain}")
-    length = {"S": "1", "L": "2"}[term(*(payers.day(texts[c]) for c in ("Date Acq'd", "Date Sold")))]
+    if FORCE in texts:  # with "Various" UltraTax goes on showing 1 here; Force was compared with the row
+        return
+    length = LENGTH[term(*(payers.day(texts[c]) for c in ("Date Acq'd", "Date Sold")))]
     if row[TERM].value != length:
         raise Stop(f"{texts['Desc']}: UltraTax shows term {row[TERM].value!r}, the dates give {length}")
 

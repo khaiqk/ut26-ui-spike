@@ -17,10 +17,10 @@ First line of a row:
 | 5 | Quantity Sold | |
 | 6 | Stock/Other Symbol | |
 | 7 | Desc | |
-| 8 | Date Acq'd | how "various" is entered is not known |
+| 8 | Date Acq'd | digits, or V, which UltraTax turns into "Various" (tried 2026-12-31). Other letters are dropped |
 | 9 | Date Sold | |
 | 10 | 1=S,2=L 3=28% | READ-ONLY, grey. Guess: worked out from the dates |
-| 11 | Force | guess: overrides column 10 |
+| 11 | Force | 1 short-term, 2 long-term; needed with "Various", where column 10 goes on showing 1 (vendor: form-8949-substitute-paper-copy) |
 
 Second line, in a DataGrid below it:
 
@@ -57,8 +57,8 @@ Ids 23, 24, 27, 28, 31 and 32 are not shown.
 - **No column says covered or noncovered**: the code in 8949 Box does.
 - After typing, Gain -Loss is worked out by UltraTax: comparing its sum with the statement of the broker is a check that
   does not repeat what was typed.
-- One total per group instead of every sale: code X of 8949 Box looks meant for it. A person decides whether totals are
-  allowed. The script types every sale.
+- One total per term instead of every sale: code X, both dates "Various", and Force. Only for sales with their basis
+  reported and no adjustment. The script types a total only where the data has it under `totals`: a person decides that.
 
 The same grid opens on Broker, without the column TSJ: see [broker.md](broker.md).
 
