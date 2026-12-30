@@ -50,9 +50,16 @@ class Screen(enter_w2.Screen):
 
     def units(self, entries=()) -> list:
         """field -> value of every unit. Raises Stop when a field of `entries` cannot be reached. With a single one there may be no menu: then it is the one shown."""
-        found, count = [], None
+        found, count, missed = [], None, 0
         while count is None or len(found) < count:
-            count = self.open_unit(len(found), count, len(found) - 1 if found else None)
+            try:
+                count = self.open_unit(len(found), count, len(found) - 1 if found else None)
+            except enter_w2.Missed:  # so the unit before was read twice: read the last one again
+                missed += 1
+                if missed > 2:
+                    raise
+                found.pop()
+                continue
             found.append(screens.read(self, self.layout, dict(entries)))
             if count is None:
                 break

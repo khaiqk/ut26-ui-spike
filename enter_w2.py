@@ -35,6 +35,10 @@ EIN_OFFSET = [436, 83]     # from its corner, in readings of 2026-12-28 to 12-30
 TSJ_OFFSET = (1542, 64)    # the text part of the field T, S, left of its arrow
 
 
+class Missed(Stop):
+    """A click on a unit in the menu did not open it."""
+
+
 class Statement(enter_1099_int.Screen):
     """The statement of box 12 or 14."""
     needed, title, typeable = w2.STATEMENT_COLUMNS, "W-2", w2.TEXT
@@ -163,6 +167,12 @@ class Screen:
         if menu is None:
             return None
         found, open_now = w2.unit_places(windows.menu_items(menu))
+        if count == found and ticked and open_now == ticked - 1:
+            from pywinauto.keyboard import send_keys
+
+            send_keys("{ESC}")  # the menu that was opened just now
+            time.sleep(0.8)
+            raise Missed("the W-2 units changed while they were read: the last one was not opened")
         if count not in (None, found) or ticked not in (None, open_now) or not 0 <= place < found:
             raise Stop("the W-2 units changed while they were read")
         point, line = windows.menu_point(menu, place), windows.menu_point(menu, found - 1)
@@ -175,9 +185,16 @@ class Screen:
     def read_units(self):
         """Every W-2 there is, whoever entered it, as entries.check_units wants them. None when they cannot be
         listed. Opens each one; types nothing."""
-        units, count = [], None
+        units, count, missed = [], None, 0
         while count is None or len(units) < count:
-            count = self.open_unit(len(units), count, len(units) - 1 if units else None)
+            try:
+                count = self.open_unit(len(units), count, len(units) - 1 if units else None)
+            except Missed:  # so the unit before was read twice: read the last one again
+                missed += 1
+                if missed > 2:
+                    raise
+                units.pop()
+                continue
             if count is None:
                 return None
             units.append(self._read_unit())

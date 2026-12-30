@@ -676,3 +676,26 @@ def test_units_that_push_the_next_folder_away_are_folded(answers, folded):
                                               ("OTHER", "TRIAL BROKERAGE", False), ("1,234", "1234", False)])
 def test_a_field_that_shows_only_the_beginning_is_read_again(shown, text, yes):
     assert w2.partly(shown, text) is yes
+
+
+def test_a_unit_whose_click_was_missed_is_read_again():
+    import enter_form
+    import enter_w2
+
+    class Menu(enter_form.Screen):
+        def __init__(self):
+            self.layout, self.shown, self.clicks = None, 0, 0
+
+        def open_unit(self, place, count=None, ticked=None):
+            if ticked and self.shown == ticked - 1:
+                raise enter_w2.Missed("not opened")
+            self.clicks += 1
+            self.shown = place if self.clicks != 3 else self.shown  # the third click is lost
+            return 4
+
+    screen = Menu()
+    real, enter_form.screens.read = enter_form.screens.read, lambda s, layout, entries: {"unit": s.shown}
+    try:
+        assert [u["unit"] for u in screen.units()] == [0, 1, 2, 3]
+    finally:
+        enter_form.screens.read = real
