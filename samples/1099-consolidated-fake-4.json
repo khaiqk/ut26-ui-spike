@@ -1,0 +1,13 @@
+{
+ "note": "Made up. The prefix 07 is not one the IRS assigns.",
+ "form": "1099-CONSOLIDATED",
+ "year": 2026,
+ "recipient": "T",
+ "ein": "07-6667778",
+ "payer": "TRIAL BROKERAGE TWO",
+ "account": "TEST-9004",
+ "int": {"1": 95, "3": 160, "8": 210, "9": 35},
+ "div": {"1a": 780, "1b": 640, "7": 27, "12": 145, "13": 20},
+ "foreign_income": {"div": {"ordinary": 410, "qualified": 350}},
+ "foreign_country": "RIC"
+}

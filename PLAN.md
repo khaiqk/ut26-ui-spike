@@ -86,7 +86,7 @@ Một form **đạt** khi đủ cả sáu điều:
 | 1099-DIV | 3 (một form có box 3, 7, 9, 10, 12, 13) | có |
 | 1099-G | 4 (box 1 hai form, box 2 hai form) | có |
 | SSA-1099 | 2 (T và S) | 1 |
-| 1099 consolidated | 3 (3, 1 và 2 giao dịch) | 1 |
+| 1099 consolidated | 4 (3, 1, 2 và 0 giao dịch; form cuối có thuế nước ngoài và lãi miễn thuế) | 2 |
 | K-1 1065 | 3 | 2 |
 | K-1 1120S | 2 | 1 |
 | K-1 1041 | 2 | 1 |
