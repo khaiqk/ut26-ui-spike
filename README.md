@@ -183,6 +183,9 @@ under `person_handles`: then it is not typed, and the script says that a person 
 
 ### Forms of the web portal
 
+[PORTAL-DATA.md](PORTAL-DATA.md) (in Vietnamese) tells the portal's developers what to send for each form and what to ask a
+person; `portal_examples/` holds a made-up file per form that the tests check.
+
 `portal.py convert FILE` turns a form of the portal into the data the entry scripts read, in `sessions/portal/`. It lists what
 the portal does not say and what has no place; until both are settled the scripts refuse the result. What a person decides
 goes into a JSON file for `--answers`. `portal.py boxes FILE` shows box by box what the scripts would do. Neither touches

@@ -1,0 +1,17 @@
+{
+ "payer_name": "SAMPLE FAMILY TRUST",
+ "payer_tin": "07-1112223",
+ "recipient_name": "PAT EXAMPLE",
+ "recipient_ssn": "000-00-0001",
+ "tax_year": 2026,
+ "form": "K-1 1041",
+ "tsj": "T",
+ "boxes": {
+  "1": 400.0,
+  "2a": 260.0
+ },
+ "codes": {
+  "14": "B 26.00"
+ },
+ "final_k1": true
+}

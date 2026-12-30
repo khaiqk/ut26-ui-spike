@@ -1,0 +1,12 @@
+{
+ "passive_code": "1",
+ "niit_code": "1",
+ "foreign": {
+  "category": "C",
+  "country_code": "CA",
+  "country": "Canada",
+  "date": "12/31/26",
+  "gross_income": 260,
+  "tax_dividends": 26
+ }
+}

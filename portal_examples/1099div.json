@@ -1,0 +1,26 @@
+{
+ "corrected": false,
+ "payer_name": "SAMPLE PAYER INC",
+ "payer_tin": "07-1112223",
+ "account_number": "TEST-1",
+ "recipient_name": "PAT EXAMPLE",
+ "recipient_ssn": "000-00-0001",
+ "tax_year": 2026,
+ "form": "1099-DIV",
+ "tsj": "T",
+ "boxes": {
+  "1a": 1000.0,
+  "1b": 700.0,
+  "2a": 200.0,
+  "4": 80.0,
+  "7": 12.0,
+  "8": "CANADA"
+ },
+ "states": [
+  {
+   "state": "NC",
+   "state_id": "600000001",
+   "withholding": 50.0
+  }
+ ]
+}

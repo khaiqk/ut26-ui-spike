@@ -1,0 +1,46 @@
+{
+ "payer_name": "SAMPLE PAYER INC",
+ "payer_tin": "07-1112223",
+ "account_number": "TEST-1",
+ "recipient_name": "PAT EXAMPLE",
+ "recipient_ssn": "000-00-0001",
+ "tax_year": 2026,
+ "form": "1099 Consolidated",
+ "tsj": "T",
+ "sections": {
+  "1099-DIV": {
+   "boxes": {
+    "1a": 800.0,
+    "1b": 500.0
+   },
+   "states": []
+  },
+  "1099-INT": {
+   "boxes": {
+    "1": 120.0
+   },
+   "states": []
+  }
+ },
+ "sales": [
+  {
+   "description": "100 SAMPLE FUND",
+   "date_acquired": "02/03/2026",
+   "date_sold": "08/14/2026",
+   "proceeds": 1500.0,
+   "cost": 1700.0,
+   "wash_sale": 50.0,
+   "box_8949": "A",
+   "term": "1"
+  },
+  {
+   "description": "40 TEST CORP",
+   "date_acquired": "VARIOUS",
+   "date_sold": "09/21/2026",
+   "proceeds": 4000.0,
+   "cost": 3100.0,
+   "box_8949": "D",
+   "term": "2"
+  }
+ ]
+}

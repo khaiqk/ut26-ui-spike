@@ -43,7 +43,8 @@ STATE_LINE = {"state": "state", "state_id": "id", "wages": "wages", "withholding
 STATE_TAX = {"1099-INT": "17", "1099-DIV": "16", "1099-G": "11"}
 FOREIGN_TAX = {"1099-INT": "6", "1099-DIV": "7"}
 SALE = {"description": "desc", "proceeds": "proceeds", "cost": "cost", "wash_sale": "adjustment", "fed_wh": "withheld"}
-SALE_KNOWN = {*SALE, "market_discount", "state_wh", "category", "box_8949", "term"}
+DATES = {"date_acquired": "acquired", "date_sold": "sold"}  # MM/DD/YYYY; the first may be VARIOUS
+SALE_KNOWN = {*SALE, *DATES, "market_discount", "state_wh", "category", "box_8949", "term"}
 COVERED = {"A": True, "B": False, "D": True, "E": False}
 SECTIONS = {"1099-INT": "int", "1099-DIV": "div"}
 
@@ -228,7 +229,9 @@ def _sale(number: int, sale: dict, made: Converted) -> dict:
         row["term"] = {"1": "S", "2": "L"}[str(sale["term"])]
     else:
         made.missing.append(Gap(f"{where} term", "short-term or long-term"))
-    made.missing.append(Gap(f"{where} dates", "the dates of purchase and sale, or that it is a total of several sales"))
+    row |= {new: str(sale[old]) for old, new in DATES.items() if sale.get(old)}
+    if not {*DATES.values()} <= set(row):
+        made.missing.append(Gap(f"{where} dates", "the dates of purchase and sale, or that it is a total of several sales"))
     for key, name in (("market_discount", "accrued market discount (box 1f)"), ("state_wh", "state tax")):
         if clean_amounts({"x": sale.get(key)}):
             made.unplaced.append(Gap(f"{where} {key}", f"{name} has no place in the script"))

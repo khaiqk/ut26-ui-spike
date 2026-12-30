@@ -1,0 +1,19 @@
+{
+ "payer_name": "SAMPLE PARTNERS LP",
+ "payer_tin": "07-1112223",
+ "recipient_name": "PAT EXAMPLE",
+ "recipient_ssn": "000-00-0001",
+ "tax_year": 2026,
+ "form": "K-1 1065",
+ "tsj": "T",
+ "boxes": {
+  "1": 5000.0,
+  "5": 120.0
+ },
+ "codes": {
+  "13": "A 300.00",
+  "17": "B 90.00",
+  "20": "A 120.00"
+ },
+ "final_k1": false
+}

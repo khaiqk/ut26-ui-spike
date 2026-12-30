@@ -1,0 +1,14 @@
+{
+ "form": "SSA-1099",
+ "tsj": "T",
+ "boxes": {
+  "3": 20000.0,
+  "4": 500.0,
+  "5": 19500.0,
+  "6": 1500.0
+ },
+ "states": [],
+ "recipient_name": "PAT EXAMPLE",
+ "recipient_ssn": "000-00-0001",
+ "tax_year": 2026
+}

@@ -1,5 +1,6 @@
 """Forms of the web portal turned into the data of the entry scripts. No real form in here."""
 import json
+from pathlib import Path
 
 import pytest
 
@@ -119,3 +120,25 @@ def test_box_by_box():
         "1": "place", "6": "person", "7": "told", "13": "place", "state 1": "place"}
     form = {**K1, "payer_name": "CUT (PART I", "boxes": {"1": 10.0, "4c": 2.0}, "codes": {"20": "A 5.00"}}
     assert {n: command.ask(s, form)[0] for n, s in command.items(form)} == {"1": "place", "4c": "refused", "20A": "told"}
+
+
+EXAMPLES = sorted(p for p in Path("portal_examples").glob("*.json") if ".answers" not in p.name)
+
+
+@pytest.mark.parametrize("path", EXAMPLES, ids=lambda p: p.stem)
+def test_the_examples_for_the_portal_are_complete(path):
+    """PORTAL-DATA.md tells the portal's developers to send forms like these: the scripts have to take them."""
+    form, extra = json.loads(path.read_text(encoding="utf-8")), path.with_name(path.stem + ".answers.json")
+    made = portal.convert(form, json.loads(extra.read_text(encoding="utf-8")) if extra.exists() else None)
+    assert not made.missing and not made.unplaced
+    command.LOADERS[made.data["form"]](made.data, "TEST01")
+
+
+def test_there_is_an_example_of_every_form():
+    assert {json.loads(p.read_text(encoding="utf-8"))["form"] for p in EXAMPLES} == set(portal.KNOWN)
+
+
+def test_a_sale_with_its_dates_is_complete():
+    form = {**BASE, "form": "1099 Consolidated", "sections": {}, "sales": [{**SALE, "date_acquired": "VARIOUS", "date_sold": "03/02/2026"}]}
+    made = portal.convert(form, WHO)
+    assert not made.missing and made.data["sales"][0]["acquired"] == "VARIOUS"

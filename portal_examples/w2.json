@@ -1,0 +1,60 @@
+{
+ "form": "W-2",
+ "tsj": "T",
+ "corrected": false,
+ "employer": {
+  "ein": "07-1112223",
+  "name": "SAMPLE EMPLOYER INC",
+  "address": "100 TEST STREET",
+  "city": "RALEIGH",
+  "state": "NC",
+  "zip": "27601"
+ },
+ "employee": {
+  "ssn": "000-00-0001",
+  "first": "PAT",
+  "last": "EXAMPLE"
+ },
+ "boxes": {
+  "1": 50000.0,
+  "2": 5000.0,
+  "3": 52000.0,
+  "4": 3224.0,
+  "5": 52000.0,
+  "6": 754.0,
+  "12": [
+   {
+    "code": "D",
+    "amount": 2000.0
+   },
+   {
+    "code": "DD",
+    "amount": 6000.0
+   }
+  ],
+  "13": {
+   "statutory": false,
+   "retirement": true,
+   "third_party_sick": false
+  },
+  "14": [
+   {
+    "desc": "UNION DUES",
+    "amount": 300.0
+   }
+  ]
+ },
+ "states": [
+  {
+   "state": "NC",
+   "state_id": "600000001",
+   "wages": 50000.0,
+   "withholding": 2100.0,
+   "local_wages": null,
+   "local_withholding": null,
+   "locality": null
+  }
+ ],
+ "control_number": "TEST13",
+ "tax_year": 2026
+}

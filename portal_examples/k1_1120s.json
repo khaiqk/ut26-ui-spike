@@ -1,0 +1,18 @@
+{
+ "payer_name": "SAMPLE HOLDINGS INC",
+ "payer_tin": "07-1112223",
+ "recipient_name": "PAT EXAMPLE",
+ "recipient_ssn": "000-00-0001",
+ "tax_year": 2026,
+ "form": "K-1 1120S",
+ "tsj": "T",
+ "boxes": {
+  "1": 7000.0,
+  "4": 80.0
+ },
+ "codes": {
+  "12": "A 250.00",
+  "16": "C 40.00; D 1000.00"
+ },
+ "final_k1": false
+}
