@@ -81,13 +81,17 @@ class Screen:
         from pywinauto.controls.uiawrapper import UIAWrapper
 
         pids, _ = self.check()
-        info = windows.focus_within(pids)
-        if info.process_id not in pids:
-            raise Stop("the keyboard focus left UltraTax")
-        if info.automation_id == "1001":  # the text box inside a combo box; the id is on the combo box
-            above = windows.parent_infos(info, 1)
-            info = above[0] if above else info
-        number = info.automation_id or ""  # asked once: the control can be gone the next moment
+        for _ in range(6):  # between two fields the keyboard can be in the pane for a moment
+            info = windows.focus_within(pids)
+            if info.process_id not in pids:
+                raise Stop("the keyboard focus left UltraTax")
+            if info.automation_id == "1001":  # the text box inside a combo box; the id is on the combo box
+                above = windows.parent_infos(info, 1)
+                info = above[0] if above else info
+            number = info.automation_id or ""  # asked once: the control can be gone the next moment
+            if info.control_type != "Pane":
+                break
+            time.sleep(0.3)
         if not re.fullmatch(r"200\d\d", number):
             if info.control_type != "Button":
                 raise Stop(f"the keyboard is in something that is not a field ({info.control_type})")

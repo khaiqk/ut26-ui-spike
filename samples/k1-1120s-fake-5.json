@@ -1,0 +1,34 @@
+{
+ "note": "Made up. The prefix 07 is not one the IRS assigns. basis comes from a person, not from the K-1.",
+ "year": 2026,
+ "recipient": "T",
+ "city": "RALEIGH",
+ "address_state": "NC",
+ "zip": "27601",
+ "state": "NC",
+ "passive_code": 4,
+ "niit_code": 2,
+ "form": "K-1 1120S",
+ "ein": "07-7575752",
+ "name": "TRIAL WORLD CORP",
+ "address": "75 SAMPLE STREET",
+ "boxes": {
+  "1": -900,
+  "4": 310,
+  "16D": 700,
+  "16F": 37
+ },
+ "foreign": {
+  "category": "C",
+  "country_code": "CA",
+  "country": "Canada",
+  "date": "12/31/26",
+  "gross_income": 310,
+  "tax_interest": 37
+ },
+ "basis": {
+  "beginning": 9000,
+  "contributions": 1100,
+  "acquired": "purchased"
+ }
+}

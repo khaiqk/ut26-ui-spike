@@ -18,7 +18,6 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-import enter_1099
 import enter_1099_int
 import enter_form
 import enter_w2
@@ -74,11 +73,30 @@ class Screen(enter_form.Screen):
             raise Stop(f"the tab {name} was found {len(found)} times")
         return bool(found[0].is_selected())
 
+    def _bring_tab(self, name: str) -> None:
+        """Scroll the row of tabs until this one lies wholly inside it. UltraTax names the two buttons the wrong way
+        round: Less shows the tabs further right, by a whole page, and More goes back."""
+        for _ in range(4):
+            main, _ = self._pane()
+            places = {" ".join((e.element_info.name or "").split()): e.rectangle() for kind in ("TabItem", "Button")
+                      for e in main.descendants(control_type=kind) if e.element_info.name}
+            tab, more = places.get(name), places.get("More")
+            if tab is None:
+                raise Stop(f"the tab {name} was not found")
+            if more is None or tab.width() and tab.right <= more.left + 2:
+                return
+            names = [n for n, r in places.items() if r.width() and more.left - 2 > r.left and abs(r.top - more.top) < 6]
+            order = [t.name for t in self.kind.pages]
+            shown = [order.index(n) for n in names if n in order]
+            self._click("Button", "More" if not tab.width() and shown and order.index(name) < min(shown) else "Less")
+        raise Stop(f"the tab {name} could not be scrolled into view")
+
     def show(self, page: int) -> None:
         """Go to a screen of the open unit. The tab of the open screen is not clicked: that drops down its menu."""
         self.layout = self.kind.pages[page]
         self.name, self.type_over = self.layout.name, self.layout.type_over
         if not self._tab_is_open(self.layout.tab):
+            self._bring_tab(self.layout.tab)
             for attempt in range(3):  # now and then a click is lost; it is repeated only while the tab is not open
                 self._click("TabItem", self.layout.tab)
                 until = time.time() + 4
@@ -91,6 +109,8 @@ class Screen(enter_form.Screen):
     def open_part(self, part: str) -> None:
         """Open a statement of the open screen: from its field with Tab, with a click once Tab passes it by, or from
         its button."""
+        import enter_1099  # which itself needs this module
+
         place = self.kind.parts[part]
         field, target = place.sheet.field, None
         self._statement = enter_1099.Statement(self._process, self._client, self._year, place.sheet, part)
@@ -124,10 +144,15 @@ class Screen(enter_form.Screen):
 
     def head(self) -> dict:
         """field -> value of the few fields that tell units apart: read by clicks, which is faster than Tab."""
-        self.go_to_top()
-        now, values = self.focus(), {}
-        ways = {now.field: (0, 0)} | self.layout.beside.get(now.field, {})
-        if any(f not in ways or ways[f][1] > screens.STILL for f in self.kind.telling):
+        for _ in range(3):  # now and then the click to the top is lost
+            self.go_to_top()
+            now, values = self.focus(), {}
+            ways = {now.field: (0, 0)} | self.layout.beside.get(now.field, {})
+            lost = any(f not in ways or ways[f][1] > screens.STILL for f in self.kind.telling)
+            if not lost:
+                break
+            time.sleep(0.5)
+        if lost:
             raise Stop(f"the screen opened on field {now.field}, from which a unit cannot be told")
         points = self.places(ways)
         for field in self.kind.telling:
@@ -195,7 +220,7 @@ def run(args, data, screen, ledger, report=print) -> int:
     readings = {}
     if place is not None:
         screen.open_unit_named(names[place])
-        for page in range(len(kind.pages)):
+        for page in sorted({*range(kind.common), *pages}):
             screen.show(page)
             readings[page] = screens.read(screen, kind.pages[page], pages.get(page, {}))
         k1.check_readings(kind, pages, readings)

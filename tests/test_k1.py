@@ -26,6 +26,13 @@ def fields_of(kind):
     for part in kind.parts.values():
         found[part.page].add(part.sheet.field or k1.UNIT)
     found[0] |= set(kind.head.values())
+    for form, (_, page) in k1.FOREIGN_BOX.items():
+        if k1.KINDS[form] is kind:
+            found[page] |= {20002, *k1.FOREIGN_TEXT.values(), *k1.FOREIGN_AMOUNT.values(), *k1.FOREIGN_TAX.values()}
+    if kind is k1.PASS:
+        for page, fields in k1.BASIS_AMOUNT.values():
+            found[page] |= {k1.CALCULATE, *fields.values()}
+        found[k1.SHAREHOLDER] |= set(k1.ACQUIRED.values())
     for page, field in (kind.passive, kind.niit, kind.reit, (kind.qbi_page, kind.sstb), *((kind.qbi_page, f) for f in kind.qbi.values())):
         found[page].add(field)
     return {i: sorted(f) for i, f in found.items()}
@@ -345,3 +352,40 @@ def test_a_line_that_is_not_clear_refuses_the_form(base, more, match):
 def test_a_loss_can_be_a_line():
     data = changed(P, boxes={"11ZZ schedule E": -1500}, details={"11ZZ schedule E": {"description": "OTHER LOSS"}})
     assert k1.load(data, "TEST01")[3]["other income"] == [{"Description": "OTHER LOSS", "Amount": "-1500"}]
+
+
+FOREIGN = {"category": "C", "country_code": "CA", "country": "Canada", "date": "12/31/26",
+           "gross_income": 400, "qualified_dividends": 300, "tax_dividends": 40, "tax_interest": 10}
+F6, F5, F4 = (json.loads(Path(f"samples/k1-{n}.json").read_text(encoding="utf-8")) for n in ("1065-fake-6", "1120s-fake-5", "1041-fake-5"))
+
+
+@pytest.mark.parametrize("data, screens", ((F6, {k1.FOREIGN, k1.PARTNER}), (F5, {k1.FOREIGN, k1.SHAREHOLDER}), (F4, {4})))
+def test_foreign_taxes_and_basis_have_screens_of_their_own(go, data, screens):
+    screen = FakeScreen(kind=k1.KINDS[data["form"]])
+    assert "is finished" in go(screen, "type", data)
+    assert screens == {p for p, _ in screen.typed if p >= screen.kind.common}
+
+
+@pytest.mark.parametrize("base, box", ((P, "21"), (S, "16F"), (T, "14B")))
+def test_foreign_taxes_have_to_add_up(base, box):
+    page = k1.FOREIGN_BOX[base["form"]][1]
+    pages = k1.load(changed(base, boxes={box: 50}, foreign=FOREIGN), "TEST01")[2]
+    assert pages[page][20057].text == "40" and pages[page][20033].text == "400"
+    for boxes, foreign in (({box: 51}, FOREIGN), ({}, FOREIGN), ({box: 50}, None), ({box: 50}, {**FOREIGN, "country": ""}),
+                           ({box: 50}, {**FOREIGN, "category": "X"}), ({box: 50}, {**FOREIGN, "date": "accrued"}),
+                           ({box: 50}, {**FOREIGN, "losses": 5}), ({box: 50}, {**FOREIGN, "gross_income": -400})):
+        with pytest.raises(Stop, match="foreign|add up"):
+            k1.load(changed(base, boxes=boxes, foreign=foreign), "TEST01")
+
+
+@pytest.mark.parametrize("base, basis", (
+    (P, {"cash": 5}), (P, {"beginning": 5, "acquired": "gift"}), (S, {"beginning": 5}), (S, {"beginning": 5, "acquired": "won"}),
+    (P, {"beginning": -5}), (P, {"beginning": 5, "loans": 5}), (T, {"beginning": 5})))
+def test_an_unclear_basis_refuses_the_form(base, basis):
+    with pytest.raises(Stop, match="basis"):
+        k1.load(changed(base, basis=basis), "TEST01")
+
+
+def test_a_basis_of_nothing_still_asks_for_the_worksheet():
+    pages, findings = k1.load(changed(P, basis={"beginning": 0}), "TEST01")[2::2]
+    assert set(pages[k1.PARTNER]) == {k1.CALCULATE} and any(f.code == "basis" for f in findings)

@@ -77,7 +77,33 @@ self-employment income, not QBI; 3 = neither. Type Code of the recapture: 2 chil
 refueling. The letters of the credits are those of the IRS instructions for 2025 (1041: 2026): **check them against the 2026
 instructions of 1065 and 1120S once they are out.**
 
-Any other box refuses the whole form, among them box 16 (K-3), 15E and 15P to 15U (screen 3468), 13G, 13R, 16E, 20H (needs
+Foreign taxes (box 21, 16F; 14B of a 1041) go to the screen 1116 of the same unit, as the vendor's page says
+(enter-foreign-interest-dividends-k1). One country and one category of income; what the K-3 says stands under `foreign`:
+
+| Screen 1116 | Field |
+|---|---|
+| description, category of income (A to G) | 2, 9 |
+| description of income: UltraTax writes it after the category, so it is not typed | 11 |
+| country code; country, which UltraTax fills in after the code and Tab then passes by | 19; 20 |
+| gross income, short-term, long-term, qualified dividends (AMT: the next number) | 33, 35, 37, 41 |
+| related expenses (statement), other interest, losses: not typed | 43, 45, 47 |
+| date paid or accrued | 49 |
+| taxes in US dollars on dividends, rents and royalties, interest, other | 57, 58, 59, 62 |
+
+Basis, from a person, under `basis`. At-risk (6198) is not entered.
+
+| Screen | What | Field |
+|---|---|---|
+| PBasis1 | calculate the worksheet; beginning basis, the same for AMT | 7; 9, 12 |
+| PBasis1 | contributions of cash, of property | 15, 18 |
+| PBasis1 | liabilities at the end: nonrecourse, qualified nonrecourse, recourse; the same at the beginning | 20, 22, 24; 26, 28, 30 |
+| SBasis1 | calculate the worksheet and Form 7203; original, purchased, inherited, gift | 7; 9 to 12 |
+| SBasis1 | beginning stock basis, the same for AMT, capital contributions | 20, 23, 26 |
+
+SBasis1 lies outside the row of tabs at first. UltraTax names the two scroll buttons the wrong way round: "Less" shows the
+tabs further right.
+
+Any other box refuses the whole form, among them 15E and 15P to 15U (screen 3468), 13G, 13R, 16E of the 1120S, 20H (needs
 the columns of a Form 4255), 20L, 20T and most codes of box 20, with their matches on the 1120S. A box that UltraTax splits
 must name its kind. A box named under `person_handles` does not refuse the form: it is not typed, and the script says so.
 Typed and read back on UltraTax so far: 1065 13B, 13C, 13I, 13L, 13AB, 15O, 17A, 17B section 1231, 17C, 19B, 20AE, 20AF, 11B i, 11C, 11E, 11F, 11S short-term

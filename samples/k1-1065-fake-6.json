@@ -1,0 +1,40 @@
+{
+ "note": "Made up. The prefix 07 is not one the IRS assigns. basis comes from a person, not from the K-1.",
+ "year": 2026,
+ "recipient": "T",
+ "city": "RALEIGH",
+ "address_state": "NC",
+ "zip": "27601",
+ "state": "NC",
+ "passive_code": 4,
+ "niit_code": 2,
+ "form": "K-1 1065",
+ "ein": "07-6464641",
+ "name": "TRIAL WORLD PARTNERS",
+ "address": "64 SAMPLE STREET",
+ "partner_type": 2,
+ "boxes": {
+  "1": 5200,
+  "6a": 640,
+  "6b": 480,
+  "19A": 1500,
+  "21": 64
+ },
+ "foreign": {
+  "category": "C",
+  "country_code": "CA",
+  "country": "Canada",
+  "date": "12/31/26",
+  "gross_income": 640,
+  "qualified_dividends": 480,
+  "tax_dividends": 64
+ },
+ "basis": {
+  "beginning": 18000,
+  "cash": 2500,
+  "nonrecourse_end": 3000,
+  "recourse_end": 1200,
+  "nonrecourse_begin": 2600,
+  "recourse_begin": 1500
+ }
+}

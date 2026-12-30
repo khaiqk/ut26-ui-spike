@@ -173,7 +173,8 @@ A sale takes about a minute, so a statement with hundreds of sales is not practi
 `enter_k1.py` enters a K-1 of a Form 1065, 1120S or 1041 as one unit over its screens (K1 to K1-6 and K1QBI, or K1T to K1TQBI). It reads EIN and
 person of every unit, fills in the one of this entity that has no amounts, or adds one. The data must hold `passive_code`
 and `niit_code`, which are not on a K-1: a person decides them. Investment income (box 20A, 17A or 14E) is worked out by
-UltraTax and only reported. Not entered: basis, at-risk limits, shares of profit and capital, state amounts. Boxes that
+UltraTax and only reported. Foreign taxes need `foreign` (from the K-3), a basis is entered only when a person gives it under
+`basis`. Not entered: at-risk limits, shares of profit and capital, state amounts. Boxes that
 have a place are listed in `atlas/screens/k1-more.md` and `k1t.md`; any other box refuses the form, unless the data name it
 under `person_handles`: then it is not typed, and the script says that a person has to. Boxes that are lines of a statement
 (other income, other deductions, recapture) need `details`: a description or a type code that a person gives.

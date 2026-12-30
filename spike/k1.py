@@ -2,7 +2,7 @@
 
 No UltraTax in here. What is on each screen is typed and compared by screens.py. Losses are typed with a minus sign.
 Whether the activity is passive and whether it counts for the net investment income tax is not on a K-1: a person has
-to put both into the data. Basis and at-risk limits are not entered at all.
+to put both into the data, and the basis if it is to be entered. At-risk limits are not entered at all.
 Some boxes are lines of a statement instead of fields: PARTS and LINES.
 """
 from dataclasses import dataclass, field, replace
@@ -41,6 +41,7 @@ class Kind:
     sstb: int        # field on the same page
     reit: tuple      # place of the section 199A REIT dividends
     parts: dict = field(default_factory=dict)  # name -> Part
+    common: int = 0  # so many pages are read before a unit is filled in; the others only if the form needs them
 
     @property
     def telling(self) -> tuple:
@@ -57,6 +58,7 @@ _PASS_HEAD = {20001: (-7, 40), 20002: (-885, 40), 20007: (-625, 81), 20013: (-17
               20020: (-333, 524), 20021: (-490, 565), 20022: (-247, 565), 20023: (-72, 565)}
 _TRUST_HEAD = {20001: (-7, 40), 20002: (-988, 40), 20003: (-728, 81), 20004: (-17, 81), 20006: (-332, 201),
                20007: (-489, 242), 20008: (-247, 242), 20009: (-72, 242), 20017: (-7, 484), 20021: (4, 605)}
+_COUNTRY = {20019: {20020: (317, 0)}}  # UltraTax fills in the name after the code, and Tab then passes it by
 _P, _T = "K1 1065, 1120S", "K1 1041"
 
 
@@ -75,7 +77,8 @@ PASS = Kind(_P, (
     _page(_P, "K1-2", "Activity Info", beside={UNIT: {20007: (-7, 242), 20009: (-7, 323)}}),
     _page(_P, "K1-3", "Deductions"), _page(_P, "K1-4", "SE Earnings"), _page(_P, "K1-5", "AMT"),
     _page(_P, "K1-6", "Other Info"), _page(_P, "K1QBI", "QBI Info", ignore=(UNIT, 20001, 20002)),
-    _page(_P, "K1-7", "QBID")),
+    _page(_P, "K1-7", "QBID"), _page(_P, "1116", "General Info", beside=_COUNTRY), _page(_P, "PBasis1", "Increases"),
+    _page(_P, "SBasis1", "Stock Basis")),
     {"person": 20001, "ein": 20002, "name": 20007, "state": 20013, "entity": 20015, "final": 20016, "address": 20020,
      "city": 20021, "address_state": 20022, "zip": 20023, "partner_type": 20031},
     passive=(1, 20007), niit=(1, 20009), qbi_page=6,
@@ -85,14 +88,15 @@ PASS = Kind(_P, (
         "other income": Part(1, _sheet(20064, "Description", {"amount": "Amount"}), 20066, (10, -40)),
         "other deductions": Part(2, _sheet(20074, "Description", {"amount": "Amount"}, "Type Code"), 20072, (10, 40)),
         "credits": Part(3, _CREDITS, button="Credits"),
-        "recapture": Part(5, _RECAPTURE, 20012, (0, 81))})
-_, ACTIVITY, DEDUCT, SELF, BASIS, OTHER, QBI, REIT = range(8)
+        "recapture": Part(5, _RECAPTURE, 20012, (0, 81))}, common=8)
+_, ACTIVITY, DEDUCT, SELF, BASIS, OTHER, QBI, REIT, FOREIGN, PARTNER, SHAREHOLDER = range(11)
 
 TRUST = Kind(_T, (
     _page(_T, "K1T", "General Info", beside={UNIT: _TRUST_HEAD, 20002: {  # it opens on the EIN while that is blank
         f: (x + 988, y - 40) for f, (x, y) in _TRUST_HEAD.items() if f != 20002}}),
     *(_page(_T, name, top, ignore=(UNIT, 20001, 20002))  # shown there again, grey: person and name
-      for name, top in (("K1T-2", "Deducts/Pref"), ("K1T-3", "Credits"), ("K1TQBI", "QBI")))),
+      for name, top in (("K1T-2", "Deducts/Pref"), ("K1T-3", "Credits"), ("K1TQBI", "QBI"))),
+    _page(_T, "1116", "General Info", beside=_COUNTRY)),
     {"person": 20001, "ein": 20002, "name": 20003, "state": 20004, "final": 20021, "address": 20006, "city": 20007,
      "address_state": 20008, "zip": 20009},
     passive=(2, 20033), niit=(0, 20017), qbi_page=3,
@@ -100,7 +104,7 @@ TRUST = Kind(_T, (
          "w2_wages": 20016, "ubia": 20017}, sstb=20008, reit=(2, 20031), parts={
         "interest": Part(0, replace(_INTEREST, field=20028), 20029, (0, -40)),
         "credits": Part(2, _CREDITS, button="Credits"),
-        "recapture": Part(2, replace(_RECAPTURE, field=20027), 20026, (0, 81))})
+        "recapture": Part(2, replace(_RECAPTURE, field=20027), 20026, (0, 81))}, common=4)
 KINDS = {"K-1 1065": PASS, "K-1 1120S": PASS, "K-1 1041": TRUST}
 
 # box -> (page, field). A box that is not here refuses the whole form.
@@ -187,6 +191,20 @@ for _kind, _credits in CREDITS.items():
 EXEMPT = {"K-1 1065": ("18a", "5"), "K-1 1120S": ("16a", "4"), "K-1 1041": ("14a", "1")}
 SE_CODES = ("", "1", "2", "3")     # Type Code of Other Deductions: whether it reduces self-employment income and QBI
 RECAPTURE_CODES = ("2", "3", "6")  # child care, new markets, alternative fuel refueling
+# Foreign taxes: the box is one total, the screen 1116 wants what stands on the Schedule K-3 or the statement. Taxes in US
+# dollars. One country and one category of income; a person enters a form with more.
+FOREIGN_BOX = {"K-1 1065": ("21", 8), "K-1 1120S": ("16f", 8), "K-1 1041": ("14b", 4)}
+FOREIGN_TEXT = {"category": 20009, "country_code": 20019, "country": 20020, "date": 20049}
+FOREIGN_AMOUNT = {"gross_income": 20033, "short_term": 20035, "long_term": 20037, "qualified_dividends": 20041}
+FOREIGN_TAX = {"tax_dividends": 20057, "tax_rents": 20058, "tax_interest": 20059, "tax_other": 20062}
+# Basis is not on a K-1, except the shares of liabilities on a 1065: a person gives it.
+CALCULATE = 20007
+BASIS_AMOUNT = {
+    "K-1 1065": (9, {"beginning": 20009, "beginning_amt": 20012, "cash": 20015, "property": 20018,
+                     "nonrecourse_end": 20020, "qualified_end": 20022, "recourse_end": 20024,
+                     "nonrecourse_begin": 20026, "qualified_begin": 20028, "recourse_begin": 20030}),
+    "K-1 1120S": (10, {"beginning": 20020, "beginning_amt": 20023, "contributions": 20026})}
+ACQUIRED = {"original": 20009, "purchased": 20010, "inherited": 20011, "gift": 20012}
 # Investment income: UltraTax adds it up itself, so it is only told to the person.
 WORKED_OUT = {"K-1 1065": "20a", "K-1 1120S": "17a", "K-1 1041": "14e"}
 LOSSES = {"K-1 1065": {"1", "2", "3", "7", "8", "9a", "9b", "10", "11a", "14a"},
@@ -202,7 +220,7 @@ QBI_LOSSES = {"ordinary", "rental", "other_rental", "royalty", "section_1231"}
 ENTITY = {"K-1 1065": "1", "K-1 1120S": "2"}  # an estate or trust has a folder of its own
 KNOWN = {"form", "year", "recipient", "ein", "name", "address", "city", "address_state", "zip", "state", "partner_type",
          "passive_code", "niit_code", "final", "amended", "boxes", "qbi", "sstb", "note", "corrected", "person",
-         "details", "person_handles"}
+         "details", "person_handles", "foreign", "basis"}
 
 
 def load(data: dict, client: str) -> tuple:
@@ -230,6 +248,7 @@ def load(data: dict, client: str) -> tuple:
     findings += _left_to_person(kind, data.get("person_handles") or [], set(boxes))
     if DEDUCTED & set(boxes):
         findings.append(ein_check.Finding(ein_check.REVIEW, "expensing", "reforestation costs: a person has to look at the election"))
+    foreign_tax = boxes.pop(FOREIGN_BOX[kind][0], 0)
     lines, boxes, told = _lines(kind, boxes, data)
     findings += told
     missing = set(boxes) - set(BOXES[kind]) | set(qbi) - set(place.qbi)
@@ -281,6 +300,14 @@ def load(data: dict, client: str) -> tuple:
             add(place.qbi_page, place.qbi[name], f"QBI {name}", amount_text(cents), "amount")
     if reit >= 50:
         add(*place.reit, "Section 199A REIT dividends", amount_text(reit), "amount")
+    for page, field_, label, text, sort in _foreign(kind, foreign_tax, data) + _basis(kind, data):
+        add(page, field_, label, text, sort)
+    if foreign_tax:
+        findings.append(ein_check.Finding(ein_check.REVIEW, "foreign", "UltraTax writes the description of the foreign income after "
+                                          "its category: a person has to look at it, and whether a Form 1116 is needed"))
+    if data.get("basis"):
+        findings.append(ein_check.Finding(ein_check.REVIEW, "basis", "UltraTax will limit losses by this basis: a person has to "
+                                          "check it against last year's worksheet; at-risk is not entered"))
     if kind in ENTITY and GIFTS & set(boxes):
         findings.append(ein_check.Finding(ein_check.REVIEW, "gift", "gifts of property: a person has to look whether a Form 8283 is needed"))
     if data.get("sstb"):
@@ -288,14 +315,62 @@ def load(data: dict, client: str) -> tuple:
     if kind in ENTITY and ("13h" in boxes or "12h" in boxes):
         findings.append(ein_check.Finding(ein_check.REVIEW, "interest", "investment interest goes to Schedule A, not Schedule E"))
     form = Form(client=client, year=data["year"], form=kind, ein=data["ein"], recipient=data["recipient"],
-                amounts={**data["boxes"], **{f"qbi {k}": v for k, v in (data.get("qbi") or {}).items()}}, name=data["name"])
+                amounts={**data["boxes"], **{f"qbi {k}": v for k, v in (data.get("qbi") or {}).items()},
+                         **{f"basis {k}": v for k, v in (data.get("basis") or {}).items() if k != "acquired"}}, name=data["name"])
     return form, place, dict(sorted(pages.items())), lines, findings
+
+
+def _foreign(kind: str, total: int, data: dict) -> list:
+    """(page, field, label, text, sort) of the screen 1116."""
+    box, page = FOREIGN_BOX[kind]
+    given = data.get("foreign") or {}
+    if not total and not given:
+        return []
+    texts, amounts = {k: str(v).strip() for k, v in given.items() if k in FOREIGN_TEXT}, clean_amounts(
+        {k: v for k, v in given.items() if k not in FOREIGN_TEXT})
+    unknown = set(amounts) - set(FOREIGN_AMOUNT) - set(FOREIGN_TAX)
+    if unknown or not all(texts.get(k) for k in FOREIGN_TEXT) or not amounts.get("gross_income"):
+        raise Stop(f"box {box.upper()} needs under foreign: {', '.join(FOREIGN_TEXT)}, gross_income and the taxes"
+                   + (f"; not {', '.join(sorted(unknown))}" if unknown else ""))
+    if texts["category"] not in tuple("ABCDEFG"):
+        raise Stop("foreign: the category of income is a letter from A to G")
+    if payers.day(texts["date"]) == texts["date"]:
+        raise Stop("foreign: the date has to be MM/DD/YY")
+    if sum(amounts.get(k, 0) for k in FOREIGN_TAX) != total:
+        raise Stop(f"the foreign taxes do not add up to box {box.upper()}")
+    if any(c < 0 for k, c in amounts.items() if k not in ("short_term", "long_term")):
+        raise Stop("a negative amount under foreign: a person has to look at this form")
+    return ([(page, 20002, "Foreign: description", data["name"], "text")]
+            + [(page, FOREIGN_TEXT[k], f"Foreign: {k}", texts[k], "text") for k in FOREIGN_TEXT]
+            + [(page, f, f"Foreign: {k}", amount_text(amounts[k]), "amount") for k, f in (FOREIGN_AMOUNT | FOREIGN_TAX).items()
+               if abs(amounts.get(k, 0)) >= 50])
+
+
+def _basis(kind: str, data: dict) -> list:
+    """(page, field, label, text, sort) of the basis screen."""
+    given = dict(data.get("basis") or {})
+    if not given:
+        return []
+    if kind not in BASIS_AMOUNT:
+        raise Stop("there is no basis for a K-1 of an estate or trust")
+    page, fields = BASIS_AMOUNT[kind]
+    acquired = str(given.pop("acquired", "")).strip()
+    if "beginning" not in given or (acquired in ACQUIRED) != (kind == "K-1 1120S") or set(given) - set(fields):
+        raise Stop(f"basis needs beginning (0 if there is none), may have {', '.join(fields)}, and on an 1120S needs acquired: "
+                   + ", ".join(ACQUIRED))
+    amounts = clean_amounts(given)
+    if any(c < 0 for c in amounts.values()):
+        raise Stop("basis is never negative")
+    ticks = [(page, CALCULATE, "Basis: calculate the worksheet", "X", "tick")]
+    if acquired:
+        ticks.append((page, ACQUIRED[acquired], f"Basis: {acquired}", "X", "tick"))
+    return ticks + [(page, fields[k], f"Basis: {k}", amount_text(c), "amount") for k, c in amounts.items() if abs(c) >= 50]
 
 
 def _left_to_person(kind: str, names: list, filled: set) -> list:
     """Findings about the boxes that a person takes care of. One that has its place here cannot be left out this way."""
     names = [str(n).strip().lower() for n in names]
-    wrong = [n for n in names if not TEXT.fullmatch(n) or n in filled | set(BOXES[kind]) | set(LINES[kind]) | {EXEMPT[kind][0]}]
+    wrong = [n for n in names if not TEXT.fullmatch(n) or n in filled | set(BOXES[kind]) | set(LINES[kind]) | {EXEMPT[kind][0], FOREIGN_BOX[kind][0]}]
     if wrong:
         raise Stop(f"person_handles: {', '.join(wrong)} is entered here, so it belongs under boxes")
     return [ein_check.Finding(ein_check.REVIEW, "by-hand", f"box {n.upper()} is NOT typed: a person has to enter it") for n in names]
