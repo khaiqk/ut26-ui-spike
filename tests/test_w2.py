@@ -604,3 +604,21 @@ def test_the_add_line_of_a_statement_is_told_apart_from_the_totals():
     assert interest.parse_grid(elements, w2.STATEMENT_COLUMNS, "W-2") == []
     lines = interest.parse_grid(elements, w2.STATEMENT_COLUMNS, "W-2", add_line=True)
     assert [set(line) for line in lines] == [set(columns)]
+
+
+def test_a_late_tab_does_not_end_the_typing():
+    """As seen on 2026-12-30: the keyboard stayed on the employee's city, so the state line was never reached."""
+    data = json.loads(Path("samples/w2-fake-5.json").read_text(encoding="utf-8"))
+    data["employer"]["zip"] = "27601"  # the one the fake screen fills in
+    entries, statements = w2.load(data, "T1")[1:3]
+    screen, late = FakeScreen(), [20037]
+
+    def forward():
+        if screen.focus().field in late:
+            late.clear()
+            return screen.focus()
+        return screen._step(1)
+    screen.forward = forward
+    w2.enter(screen, entries, statements, lambda *_: None)
+    screen.go_to_top()
+    assert not late and w2.verify(screen, entries, statements, lambda *_: None) is not None

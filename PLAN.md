@@ -81,13 +81,13 @@ Một form **đạt** khi đủ cả sáu điều:
 
 | Form | Số form giả đã nhập và đọc lại khớp | Chạy một mạch |
 |---|---|---|
-| W-2 | 4 unit mới, 1 unit năm trước | 1 |
+| W-2 | 6 unit mới, 1 unit năm trước | 2 |
 | 1099-INT | 3 | có |
 | 1099-DIV | 2 | có |
 | 1099-G | 2 (box 1 và box 2) | có |
 | SSA-1099 | 1 | chưa |
-| 1099 consolidated | 2 (3 và 1 giao dịch) | chưa |
-| K-1 1065 | 2 | 1 |
+| 1099 consolidated | 3 (3, 1 và 2 giao dịch) | 1 |
+| K-1 1065 | 3 | 2 |
 | K-1 1120S | 1 | chưa |
 | K-1 1041 | 2 | 1 |
 

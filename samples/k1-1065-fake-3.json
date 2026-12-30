@@ -1,0 +1,32 @@
+{
+ "note": "Made up. The prefix 07 is not one the IRS assigns.",
+ "form": "K-1 1065",
+ "year": 2026,
+ "recipient": "T",
+ "ein": "07-8883332",
+ "name": "MOCKUP VENTURES SIX",
+ "address": "630 MOCKUP COURT",
+ "city": "CARY",
+ "address_state": "NC",
+ "zip": "27511",
+ "state": "NC",
+ "partner_type": 2,
+ "passive_code": 3,
+ "niit_code": 2,
+ "boxes": {
+  "1": 15500,
+  "5": 90,
+  "6a": 260,
+  "6b": 180,
+  "9a": 1400,
+  "12": 1000,
+  "13A": 220,
+  "19A": 3500
+ },
+ "qbi": {
+  "ordinary": 15500,
+  "section_179": 1000,
+  "w2_wages": 9000,
+  "ubia": 25000
+ }
+}

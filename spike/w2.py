@@ -378,24 +378,31 @@ def enter(screen, entries: dict, statements: dict, report=print, settled=None) -
         focus = _to_ein(screen)
 
     seen = []
-    for _ in range(MAX_TABS):
-        field = focus.field
-        seen.append(field)
-        if field >= BOXES["1"] and any(f in pending for f in IDENTITY):
-            raise Stop(f"Tab passed by the employer or T, S; order: {seen}")
-        if carried and field in TYPE_OVER and field in pending and focus.value.strip() \
-                and not matches(pending[field], focus.value):
-            pass  # worked out from box 1 a moment ago, since read_carried found it blank: settled below
-        elif field in pending:
-            _type(screen, pending.pop(field), focus, report)
-        elif field in (EIN, *BOXES.values()) and field not in entries and focus.value.strip():
-            raise Stop("this W-2 is not blank")
-        if field in open_statements:
-            fill_statement(screen, field, open_statements.pop(field), report, carried)
-        if not pending and not open_statements:
-            return
-        focus = screen.forward()
-        if focus.field and focus.field == field:
+    by_click = {f for beside in BESIDE.values() for f in beside}
+    for walk in range(2):  # UltraTax can answer a Tab so late that the W-2 seems to end there: then once more
+        if walk:
+            screen.go_to_top()
+            focus = screen.focus() if screen.focus().field == EIN else _to_ein(screen)
+        for _ in range(MAX_TABS):
+            field = focus.field
+            seen.append(field)
+            if field >= BOXES["1"] and any(f in pending for f in IDENTITY):
+                raise Stop(f"Tab passed by the employer or T, S; order: {seen}")
+            if carried and field in TYPE_OVER and field in pending and focus.value.strip() \
+                    and not matches(pending[field], focus.value):
+                pass  # worked out from box 1 a moment ago, since read_carried found it blank: settled below
+            elif field in pending:
+                _type(screen, pending.pop(field), focus, report)
+            elif field in (EIN, *BOXES.values()) and field not in entries and focus.value.strip():
+                raise Stop("this W-2 is not blank")
+            if field in open_statements:
+                fill_statement(screen, field, open_statements.pop(field), report, carried)
+            if not pending and not open_statements:
+                return
+            focus = screen.forward()
+            if focus.field and focus.field == field:
+                break
+        if not (set(pending) | set(open_statements)) - by_click:
             break
 
     def settle(entry, focus):

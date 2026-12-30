@@ -1,0 +1,40 @@
+{
+ "note": "Made up. The prefix 07 is not one the IRS assigns.",
+ "form": "W-2",
+ "year": 2026,
+ "recipient": "T",
+ "ein": "07-9994441",
+ "employer": {
+  "name": "PRACTICE GOODS SIX",
+  "address": "640 PRACTICE WAY",
+  "city": "WILMINGTON",
+  "state": "NC",
+  "zip": "28401"
+ },
+ "control_number": "TEST006",
+ "boxes": {
+  "1": "38500",
+  "2": "3600",
+  "3": "41000",
+  "4": "2542",
+  "5": "41000",
+  "6": "595"
+ },
+ "box12": [
+  {
+   "code": "D",
+   "amount": "2500"
+  }
+ ],
+ "box13": [
+  "retirement"
+ ],
+ "states": [
+  {
+   "state": "NC",
+   "id": "600000009",
+   "wages": "38500",
+   "tax": "1540"
+  }
+ ]
+}

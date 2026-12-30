@@ -1,0 +1,41 @@
+{
+ "note": "Made up. The prefix 07 is not one the IRS assigns.",
+ "form": "1099-CONSOLIDATED",
+ "year": 2026,
+ "recipient": "T",
+ "ein": "07-1231234",
+ "payer": "SAMPLE BROKERAGE ONE",
+ "account": "TEST-9003",
+ "int": {
+  "1": 128
+ },
+ "div": {
+  "1a": 910,
+  "1b": 700,
+  "2a": 150
+ },
+ "sales": [
+  {
+   "desc": "30 MOCKUP CORP E",
+   "symbol": "MCKE",
+   "quantity": 30,
+   "acquired": "05/12/2026",
+   "sold": "08/21/2026",
+   "proceeds": "3300.00",
+   "cost": "2950.00",
+   "covered": true,
+   "term": "S"
+  },
+  {
+   "desc": "40 MOCKUP CORP F",
+   "symbol": "MCKF",
+   "quantity": 40,
+   "acquired": "07/08/2021",
+   "sold": "10/14/2026",
+   "proceeds": "7200.00",
+   "cost": "5100.00",
+   "covered": true,
+   "term": "L"
+  }
+ ]
+}

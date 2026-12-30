@@ -1,0 +1,40 @@
+{
+ "note": "Made up. The prefix 07 is not one the IRS assigns.",
+ "form": "W-2",
+ "year": 2026,
+ "recipient": "T",
+ "ein": "07-8882221",
+ "employer": {
+  "name": "MOCKUP FOODS FIVE",
+  "address": "520 MOCKUP DRIVE",
+  "city": "GREENSBORO",
+  "state": "NC",
+  "zip": "27401"
+ },
+ "control_number": "TEST005",
+ "boxes": {
+  "1": "42000",
+  "2": "4100",
+  "3": "46000",
+  "4": "2852",
+  "5": "46000",
+  "6": "667"
+ },
+ "box12": [
+  {
+   "code": "D",
+   "amount": "4000"
+  }
+ ],
+ "box13": [
+  "retirement"
+ ],
+ "states": [
+  {
+   "state": "NC",
+   "id": "600000008",
+   "wages": "42000",
+   "tax": "1700"
+  }
+ ]
+}
