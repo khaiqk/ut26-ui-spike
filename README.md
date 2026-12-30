@@ -160,6 +160,12 @@ short or long term that UltraTax works out with the form. Refused: 1099-MISC and
 date, totals per group, negative amounts. The unit is found by EIN and account, so two accounts at one broker are two units.
 A sale takes about a minute, so a statement with hundreds of sales is not practical yet.
 
+`enter_k1.py` enters a K-1 of a Form 1065 or 1120S as one unit over the screens K1 to K1-6 and K1QBI. It reads EIN and
+person of every unit, fills in the one of this entity that has no amounts, or adds one. The data must hold `passive_code`
+and `niit_code`, which are not on a K-1: a person decides them. Investment income (box 20A or 17A) is worked out by
+UltraTax and only reported. Not entered: basis, at-risk limits, shares of profit and capital, state amounts. Boxes that
+have a field are listed in `atlas/screens/k1-more.md`; any other box refuses the form.
+
 ## Checks for data entry
 
 Used by the script above. Both modules are plain functions with tests.
@@ -185,6 +191,7 @@ enter_w2.py         add a W-2 unit and enter one whole made-up W-2, reading ever
 enter_1099.py      add or fill in the row of one 1099-INT, 1099-DIV or 1099-G, from opening the screen to reading it back
 enter_broker.py    enter one consolidated 1099 with its sales
 enter_form.py      enter one form that is an input screen of plain fields: SSA-1099
+enter_k1.py        enter one K-1 of a Form 1065 or 1120S
 enter_1099_int.py  type one made-up 1099-INT into the open statement, reading every cell back
 explore.py         look, screenshot, guarded click and key for the exploring agent -> sessions/
 EXPLORING.md       what the exploring agent has to find out and the rules it works under

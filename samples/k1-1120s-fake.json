@@ -1,0 +1,17 @@
+{
+ "note": "Made up. The prefix 07 is not one the IRS assigns.",
+ "form": "K-1 1120S",
+ "year": 2026,
+ "recipient": "T",
+ "ein": "07-2225552",
+ "name": "SAMPLE SCORP FIVE",
+ "address": "500 SAMPLE STREET",
+ "city": "RALEIGH",
+ "address_state": "NC",
+ "state": "NC",
+ "passive_code": 3,
+ "niit_code": 2,
+ "boxes": {"1": 31000, "2": -800, "4": 95, "5a": 160, "5b": 120, "7": 75, "8a": 1100, "9": -400,
+           "11": 1500, "12A": 275, "16C": 210, "16D": 12000, "17A": 255},
+ "qbi": {"ordinary": 31000, "section_179": 1500, "w2_wages": 22000, "ubia": 15000}
+}

@@ -1,0 +1,247 @@
+"""Enter one Schedule K-1 (Form 1065 or 1120S) on a test client, as a unit of its folder, and read it back.
+
+    python enter_k1.py plan    --client "..." --form F                     read the units, show what would be typed
+    python enter_k1.py type    --client "..." --form F --approved-by XY    fill in last year's unit or add one
+    python enter_k1.py resume  --client "..." --form F --approved-by XY    go on after a stop
+    python enter_k1.py verify  --client "..." --form F                     read it again and finish the entry
+    python enter_k1.py abandon --client "..." --form F                     a person removed what was typed
+
+It never deletes or overwrites. Nobody may use mouse or keyboard meanwhile. Rules: spike/k1.py.
+"""
+import argparse
+import json
+import os
+import re
+import sys
+import time
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+import enter_1099_int
+import enter_form
+import enter_w2
+from explore import load_policy
+from spike import ein, guard, k1, screens
+from spike.entries import Ledger, LedgerError, NotCleared
+from spike.interest import Stop
+
+
+class Screen(enter_form.Screen):
+    """The screens of one K-1 folder."""
+
+    def __init__(self, process: str, client: str, year: int, kind: k1.Kind):
+        super().__init__(process, client, year, kind.pages[0])
+        self.kind = kind
+
+    def _click(self, kind: str, name: str, statement=False) -> None:
+        """As before, but move the pointer away when something lies over the line, such as the tooltip that
+        UltraTax shows on a folder. Nothing is clicked until the line itself is on top."""
+        for attempt in range(4):
+            try:
+                return super()._click(kind, name, statement)
+            except Stop as reason:
+                if attempt == 3 or "the click would land on" not in str(reason):
+                    raise
+                from pywinauto import mouse
+
+                _, pane = self._pane()
+                mouse.move(coords=(pane.left + 30, pane.top + 30))  # UltraTax's tooltip goes when the pointer leaves
+                time.sleep(1.5)
+
+    def _tree(self) -> list:
+        """(name, left edge) of every line of the tree."""
+        from pywinauto import Desktop
+
+        _, handle = self.check()
+        main = Desktop(backend="uia").window(handle=handle).wrapper_object()
+        return [(" ".join((e.element_info.name or "").split()), e.rectangle().left)
+                for e in main.descendants(control_type="TreeItem")]
+
+    def unit_names(self) -> list:
+        """The units below the folder, as the tree shows them. A click on the folder opens or closes it in turn."""
+        for attempt in range(3):
+            lines = self._tree()
+            at = [i for i, (name, _) in enumerate(lines) if name == self.kind.folder]
+            if len(at) != 1:
+                raise Stop(f"the folder {self.kind.folder} was not found")
+            names = []
+            for name, left in lines[at[0] + 1:]:
+                if left <= lines[at[0]][1]:
+                    break
+                names.append(name)
+            if names or attempt == 2:
+                if any(not re.match(r"\d+( |$)", n) for n in names):
+                    raise Stop("a line below the folder is not a unit")
+                return names
+            self._click("TreeItem", self.kind.folder)
+            time.sleep(0.5)
+        return []
+
+    def open_unit_named(self, name: str) -> None:
+        """Open the unit from the tree, on its first screen."""
+        self.show(0)
+        if name not in self.unit_names():
+            raise Stop("a unit is not in the tree any more")
+        self._click("TreeItem", name)
+        self._wait_for_screen()
+        self.show(0)
+
+    def show(self, page: int) -> None:
+        """Go to a screen of the open unit."""
+        self.layout = self.kind.pages[page]
+        now = self._wait_for_screen(seconds=3)
+        if not now:  # The keyboard is in no field. A click on the tab of the open screen would drop down its menu.
+            try:
+                self._click("TabItem", self.layout.top)
+                now = self._wait_for_screen(seconds=3)
+            except Stop as reason:
+                if "was found 0 times" not in str(reason):
+                    raise
+        if now != self.layout.name:
+            self._click("TabItem", self.layout.tab)
+        self.name, self.type_over = self.layout.name, self.layout.type_over
+        until = time.time() + 8
+        while self._wait_for_screen(seconds=2) != self.name:
+            if time.time() > until:
+                raise Stop(f"the screen {self.name} did not open")
+
+    def open_folder(self) -> None:
+        self.layout = self.kind.pages[0]
+        self.name = self.layout.name
+        self.open()
+
+    def head(self) -> dict:
+        """field -> value of the few fields that tell units apart: read by clicks, which is faster than Tab."""
+        self.go_to_top()
+        values = {}
+        for field in self.kind.telling:
+            self.go_to_top()
+            now = self.focus()
+            if now.field != field:
+                way = self.layout.beside.get(now.field, {}).get(field)
+                if way is None:
+                    raise Stop(f"the screen opened on field {now.field}, from which {field} cannot be found")
+                now = self.click_field(self.places({field: way})[field], field)
+            if now.field != field:
+                raise Stop(f"a click for field {field} reached {now.field}")
+            values[field] = now.value.strip()
+        return values
+
+    def units(self) -> tuple:
+        """(names in the tree, telling fields of each)."""
+        self.open_folder()
+        names, heads = self.unit_names(), []
+        if len(set(names)) != len(names):
+            raise Stop("two units have the same name in the tree")
+        for name in names:
+            self.open_unit_named(name)
+            heads.append(self.head())
+        return names, heads
+
+
+def run(args, data, screen, ledger, report=print) -> int:
+    form, kind, pages, findings = k1.load(data, args.client)
+    if args.command == "abandon":
+        ledger.abandon(ledger.open_entry(form))
+        report("Abandoned. This was not checked in UltraTax: a person must have removed what was typed.")
+        return 0
+    if args.command in ("resume", "verify"):
+        entry = ledger.open_entry(form)
+        if args.command == "resume" and not args.approved_by.strip():
+            raise Stop("a person has to look at the unit first: --approved-by")
+        names, heads = screen.units()
+        ours = [n for n, h in zip(names, heads) if k1.is_ours(h, pages[0], begun=True)]
+        if len(ours) != 1:
+            raise Stop(f"{len(ours)} units look like the one that was begun, expected one")
+        screen.open_unit_named(ours[0])
+        if args.command == "resume":
+            return _enter(screen, ledger, entry, kind, pages, report)
+        _finish(screen, ledger, entry, kind, pages, report)
+        return 0
+
+    findings = ein.check_source(form.ein, form.name) + findings + ledger.check(form)
+    report(f"{form.form}, to type:")
+    for page, entries in pages.items():
+        for item in entries.values():
+            report(f"  {kind.pages[page].name} {item.label}: {item.text}")
+    enter_w2._show(findings, report)
+    if args.command == "type" and not args.approved_by.strip():
+        raise Stop("a person has to approve the points above: --approved-by")
+    names, heads = screen.units()
+    place, found = k1.find_unit(heads, pages[0])
+    report(f"{len(names)} unit(s) in UltraTax. " + ("To add: a new one" if place is None else f"To fill in: unit {place + 1}"))
+    enter_w2._show(found, report)
+    if place is not None:
+        screen.open_unit_named(names[place])
+        readings = {}
+        for page in sorted({0, *k1.AMOUNT_PAGES}):
+            screen.show(page)
+            readings[page] = screens.read(screen, kind.pages[page], pages.get(page, {}))
+        k1.check_readings(kind, pages, readings)
+        report("It holds no amounts, and nothing that differs from the form.")
+        screen.show(0)
+    if args.command == "plan":
+        report("Nothing was typed.")
+        return 0
+    entry = ledger.begin(form, [], approved_by=args.approved_by)
+    report(f"Entry {entry} started.")
+    if place is None:
+        screen.show(0)
+        screen.add_unit()
+    return _enter(screen, ledger, entry, kind, pages, report)
+
+
+def _enter(screen, ledger, entry, kind, pages, report) -> int:
+    try:
+        for page, entries in pages.items():
+            screen.show(page)
+            values = screens.read(screen, kind.pages[page], entries)
+            screens.enter(screen, kind.pages[page], entries, values, report)
+        report("Leaving the unit and coming back:")
+        names, heads = screen.units()
+        ours = [n for n, h in zip(names, heads) if k1.is_ours(h, pages[0])]
+        if len(ours) != 1:
+            raise Stop(f"{len(ours)} units are of this entity and person, expected one")
+        screen.open_unit_named(ours[0])
+        _finish(screen, ledger, entry, kind, pages, report)
+    except BaseException:
+        report(f"STOPPED. Entry {entry} stays open: a person has to look at the unit before anything else.")
+        raise
+    return 0
+
+
+def _finish(screen, ledger, entry, kind, pages, report) -> None:
+    for page, entries in pages.items():
+        screen.show(page)
+        extra = screens.verify(screen, kind.pages[page], entries, report)
+        if extra:
+            report(f"  REVIEW: {kind.pages[page].name}: filled although nothing was typed there: {', '.join(map(str, extra))}")
+    ledger.finish(entry)
+    report(f"The form is in UltraTax. Entry {entry} is finished.")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("command", choices=("plan", "type", "resume", "verify", "abandon"))
+    parser.add_argument("--client", required=True, help="exactly as in the brackets of the window title")
+    parser.add_argument("--form", required=True, help="JSON file, see samples/")
+    parser.add_argument("--approved-by", default="", help="initials of the person who approved the open points")
+    args = parser.parse_args()
+    load_dotenv()
+    try:
+        policy = load_policy("explore.json")
+        if args.client not in policy.allowed_clients:
+            raise Stop("this client is not listed in explore.json")
+        data = json.loads(Path(args.form).read_text(encoding="utf-8"))
+        _, kind, _, _ = k1.load(data, args.client)
+        ledger = Ledger(enter_1099_int.LEDGER, os.environ.get("UT26_LEDGER_KEY", ""))
+        return run(args, data, Screen(policy.process, args.client, data["year"], kind), ledger,
+                   lambda text: print(guard.mask(text), flush=True))
+    except (Stop, NotCleared, LedgerError, ValueError, KeyError, RuntimeError) as reason:  # RuntimeError: no desktop
+        print(guard.mask(f"STOPPED: {reason}"))
+        return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

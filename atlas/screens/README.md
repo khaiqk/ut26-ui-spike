@@ -16,8 +16,9 @@
 | MortgInt (1098) | [mortgint.md](mortgint.md) | empty |
 | A (itemized deductions) | [a.md](a.md) | with data |
 | K1, K1-2, K1-3 (1065, 1120S) | [k1.md](k1.md), [k1-2.md](k1-2.md), [k1-3.md](k1-3.md) | unit 1, with data |
+| K1-2 to K1-7, K1QBI by box (1065, 1120S) | [k1-more.md](k1-more.md) | unit without amounts |
 
-Not read: the other K1 tabs (credits, other information, state), K1 1041, 1099M, 1099NEC, 1099K, 1099C, W2G, OtherAdj,
+Not read: the K1 tabs for credits, sales, states and basis, K1 1041, 1099M, 1099NEC, 1099K, 1099C, W2G, OtherAdj,
 the statements not listed above, and the state screens.
 
 **Statements are grids** (`#ultraGrid1`) and work the other way round from screens: every cell is readable at any time, and a

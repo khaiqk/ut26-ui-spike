@@ -1,0 +1,19 @@
+{
+ "note": "Made up. The prefix 07 is not one the IRS assigns.",
+ "form": "K-1 1065",
+ "year": 2026,
+ "recipient": "T",
+ "ein": "07-1114441",
+ "name": "SAMPLE PARTNERS FOUR",
+ "address": "400 SAMPLE STREET",
+ "city": "RALEIGH",
+ "address_state": "NC",
+ "zip": "27601",
+ "state": "NC",
+ "partner_type": 1,
+ "passive_code": 3,
+ "niit_code": 2,
+ "boxes": {"1": 24000, "2": -1500, "4a": 6000, "5": 210, "6a": 400, "6b": 300, "8": -250, "9a": 900, "10": 700,
+           "12": 2000, "13A": 350, "14A": 30000, "14C": 52000, "18C": 125, "19A": 9000, "20A": 610},
+ "qbi": {"ordinary": 24000, "section_179": 2000, "w2_wages": 18000, "ubia": 40000}
+}
