@@ -1,6 +1,6 @@
 # File của web portal: từng box đi đâu
 
-Soạn 2026-12-31, sau bước 3. **Chưa gõ gì từ các file này vào UltraTax.** Làm lại bằng `python portal.py boxes FILE`.
+Soạn 2026-12-31. **Mới có 1099r_full được gõ vào UltraTax** (xem ngay dưới); chín file kia chưa gõ. Làm lại bằng `python portal.py boxes FILE`.
 
 - **Có chỗ nhập:** quy tắc của script nhận box này khi các thông tin chung (T/S/J, mã passive...) đã có. Đây là kết quả tính
   từ code, chưa phải kết quả trên màn hình.
@@ -9,7 +9,18 @@ Soạn 2026-12-31, sau bước 3. **Chưa gõ gì từ các file này vào Ultra
 - **Cần người:** thiếu thông tin mà file không có.
 - **Bị từ chối:** cả form không được nhập, không chỉ riêng box đó.
 
-`plan` của cả 10 file đều dừng khi đọc file, trước khi chạm UltraTax. SSN trong file cũng không khớp client thử, và chỗ này
+## Đã gõ trên UltraTax
+
+| File | Một mạch / số lần chạy | Thời gian | Crash | Đọc lại sau khi đóng và mở client |
+|---|---|---|---|---|
+| 1099r_full | 1 / 1 | 6 phút 6 giây | 0 | khớp 36 ô; 13 số tiền so thẳng với file gốc cũng khớp |
+
+Gõ từ một bản sao ngoài git: chỉ đổi SSN (4 số cuối của client thử), tên người nhận và tsj = T. Khi gõ box 2a lớn hơn box 1,
+UltraTax không hiện hộp thoại nào; cửa sổ Diagnostics chưa được mở ra xem. Box 16 và 19 không gõ được vì ô màu xám, với cả bang CO.
+
+## Tổng hợp
+
+`plan` của 10 file gốc đều dừng khi đọc file, trước khi chạm UltraTax. SSN trong file cũng không khớp client thử, và chỗ này
 script không cho bỏ qua. Số trong bảng tổng hợp chỉ đếm box; các dòng như tsj hay tên nằm ở cuối mỗi bảng.
 
 | File | Có chỗ nhập | Chỉ báo | Cần người | Bị từ chối |
