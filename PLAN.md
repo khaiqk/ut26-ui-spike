@@ -82,8 +82,8 @@ Một form **đạt** khi đủ cả sáu điều:
 | Form | Số form giả đã nhập và đọc lại khớp | Chạy một mạch |
 |---|---|---|
 | W-2 | 6 unit mới, 1 unit năm trước | 2 |
-| 1099-INT | 3 | có |
-| 1099-DIV | 2 | có |
+| 1099-INT | 4 (một form có đủ box 3, 6, 8, 9, 13) | có |
+| 1099-DIV | 3 (một form có box 3, 7, 9, 10, 12, 13) | có |
 | 1099-G | 4 (box 1 hai form, box 2 hai form) | có |
 | SSA-1099 | 2 (T và S) | 1 |
 | 1099 consolidated | 3 (3, 1 và 2 giao dịch) | 1 |

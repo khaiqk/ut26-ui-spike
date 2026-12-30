@@ -20,7 +20,7 @@ ORDER = [20000, 20001, 20002, 20003, 20008, 20009, 20010, 20011, 20012, 20021, 2
 
 
 def blank_unit():
-    return {"fields": {f: "" for f in [*ORDER, broker.TSJ]}, "int": [], "div": [], "sales": []}
+    return {"fields": {f: "" for f in [*ORDER, broker.TSJ]}, "int": [], "div": [], "sales": [], "div foreign": []}
 
 
 class FakeScreen:
@@ -210,7 +210,8 @@ def test_last_years_unit_is_filled_in(go):
     (sale(acquired="VARIOUS"), "Various"), (sale(term="L"), "term"), (sale(sold="06/15/2025"), "outside the year"),
     (sale(adjustment="5"), "code"), (sale(code="W"), "code"), (sale(covered=None), "basis"), (sale(cusip="1"), "cusip"),
     (sale(acquired="02/10/1969"), "1970"), (sale(desc=""), "description"), (sale(cost="-1"), "negative"), (changed(misc={"3": 1}), "misc"),
-    (changed(corrected=True), "corrected"), (changed(int={"8": 5}), "box 8"), (changed(int=None, div=None, sales=None), "without"),
+    (changed(corrected=True), "corrected"), (changed(int={"1": 5, "10": 5}), "box 10"), (changed(div={"1a": 5, "3": 5}), "box 3"),
+    (changed(div={"1a": 5, "7": 1}), "how much of the income is foreign"), (changed(foreign_income="all"), "int and div apart"), (changed(int=None, div=None, sales=None), "without"),
     (changed(ein="123"), "EIN"),
 ])
 def test_what_cannot_be_placed_is_refused_whole(data, reason):
@@ -233,3 +234,11 @@ def test_terms_and_dates():
     assert broker.term(day("02/29/2024"), day("03/01/2025")) == "L"
     assert payers.matches("Date Sold", "06/05/2026", "6/05/26") and not payers.matches("Date Sold", "06/05/2026", "6/06/26")
     assert amount_text(525040) == "5250"
+
+
+def test_foreign_tax_of_a_consolidated_form(go):
+    screen, data = FakeScreen(), changed(div={"1a": 900, "7": 12, "12": 40}, foreign_income={"div": {"ordinary": 300}})
+    assert "is finished" in go(screen, "type", data)
+    row = screen.unit["div foreign"][0]
+    assert (row["Foreign Tax Paid"].value, row["Foreign Ord Div"].value, row["X if Foreign"].value) == ("12", "300", "X")
+    assert not screen.unit["div"] and row["Tax Exempt Amount"].value == "40"

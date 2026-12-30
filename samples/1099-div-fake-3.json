@@ -1,0 +1,26 @@
+{
+ "note": "Made up. The prefix 07 is not one the IRS assigns.",
+ "form": "1099-DIV",
+ "year": 2026,
+ "recipient": "T",
+ "ein": "07-3334446",
+ "payer": "TRIAL WORLD FUND",
+ "boxes": {
+  "1a": 1450,
+  "1b": 1100,
+  "2a": 320,
+  "3": 210,
+  "5": 40,
+  "7": 62,
+  "9": 95,
+  "10": 55,
+  "12": 260,
+  "13": 45
+ },
+ "foreign_income": {
+  "ordinary": 870,
+  "qualified": 690,
+  "capital_gain": 110
+ },
+ "foreign_country": "RIC"
+}

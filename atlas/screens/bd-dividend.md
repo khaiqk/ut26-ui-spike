@@ -43,12 +43,7 @@ Second line, in a DataGrid below it:
 
 Ids 18 and 25 to 33 are not shown. **No EIN column.**
 
-## Boxes of the 1099-DIV without a column here
-
-- 3, 9, 10 (nondividend and liquidating distributions): B&D points to **Screen Info**. Not opened.
-- 7, 8 (foreign tax, foreign country): not among the columns shown. B&D itself has the RIC box and a country, but no
-  amount of tax was seen. Where the tax goes is open.
-- 2e, 2f (section 897): not seen.
+Boxes 3, 7, 9, 10, 12 and 13, and the hidden foreign columns: see [bd-boxes.md](bd-boxes.md).
 
 ## Things to know
 

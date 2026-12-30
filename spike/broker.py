@@ -28,14 +28,18 @@ SHEETS = {
     "sales": payers.Sheet(20021, {"1d": "Sales Price", "1e": "Cost/ Basis", "1g": "Adj to G/L", "4": "Fed W/H",
                                   "16": "State W/H"}, ("AMT Cost If Diff", "AMT Adj G/L If Diff"), "Broker", "Desc", "", ""),
 }
+# With the columns for foreign income, which are hidden at first.
+SHEETS |= {f"{part} foreign": replace(sheet, field=SHEETS[part].field, screen="Broker", person="") for part, sheet in
+           (("int", payers.with_foreign("1099-INT")), ("div", payers.with_foreign("1099-DIV")))}
 # Tab passes by the field of a statement once it shows a total: (anchor, way from its middle), at 125% scaling.
 BESIDE = {"int": (20009, (-100, 201)), "div": (20009, (-1081, 322)), "sales": (20024, (-112, -201))}
+BESIDE |= {f"{part} foreign": BESIDE[part] for part in ("int", "div")}
 TERM, GAIN = "1=S,2=L 3=28%", "Gain -Loss"
 BASIS = {True: "A/D", False: "B/E"}   # whether the basis was reported to the IRS
 SALE = {"desc", "symbol", "quantity", "acquired", "sold", "proceeds", "cost", "adjustment", "code", "covered", "term",
         "withheld"}
 KNOWN = {"form", "year", "recipient", "ein", "payer", "account", "int", "div", "sales", "margin_interest", "note",
-         "corrected", "person"}
+         "corrected", "person", "foreign_income", "foreign_country"}
 
 
 def load(data: dict, client: str) -> tuple:
@@ -51,8 +55,13 @@ def load(data: dict, client: str) -> tuple:
     for part, kind in (("int", "1099-INT"), ("div", "1099-DIV")):
         if data.get(part):
             one = {k: data[k] for k in ("year", "recipient", "ein", "payer")} | {"form": kind, "boxes": data[part]}
-            _, _, texts = payers.load(one, client, SHEETS[part])
-            parts[part] = [texts]
+            said = data.get("foreign_income") or {}
+            if not isinstance(said, dict) or set(said) - {p for p in ("int", "div") if data.get(p)}:
+                raise Stop("foreign_income has to say for int and div apart how much is foreign")
+            one |= {k: v for k, v in (("foreign_income", said.get(part)), ("foreign_country", data.get("foreign_country"))) if v}
+            foreign = " foreign" if payers.sheet_of(one).foreign else ""
+            _, _, texts = payers.load(one, client, SHEETS[part + foreign])
+            parts[part + foreign] = [texts]
             findings += payers.check_boxes(one)
             amounts.update({f"{part} {box}": value for box, value in data[part].items()})
     if data.get("sales"):

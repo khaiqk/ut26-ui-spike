@@ -10,6 +10,7 @@
 | B&D, statement Interest Income (1099-INT) | [bd-interest.md](bd-interest.md) | one row without amounts |
 | B&D, statement Dividend Income (1099-DIV) | [bd-dividend.md](bd-dividend.md) | empty |
 | B&D, statement Capital Gains and Losses (1099-B) | [bd-sales.md](bd-sales.md) | empty |
+| Boxes of 1099-INT and 1099-DIV | [bd-boxes.md](bd-boxes.md) | tried with made-up forms |
 | Broker (consolidated 1099) | [broker.md](broker.md) | empty |
 | 1099R | [1099r.md](1099r.md) | empty |
 | SSA-1099 | [ssa1099.md](ssa1099.md) | empty |

@@ -30,12 +30,28 @@ def row(form="1099-INT", **values):
     return cells
 
 
+def blank(sheet):
+    return {c: Cell(c, "1", "", (0, 0, 9, 9), False) for c in sheet.needed}
+
+
 class FakeScreen:
     read_person = staticmethod(lambda: Return("2", Person(), Person()))
 
     def __init__(self, *rows, form="1099-INT", shows=lambda column, text: text):
         self.table, self.form, self.shows, self.typed, self.is_open, self.dones = list(rows), form, shows, [], False, 0
         self.active = 0
+
+    def use(self, sheet, form):
+        """One table for each statement; the first one used is the one the test gave."""
+        key = sheet.screen, sheet.field
+        self.tables = getattr(self, "tables", {}) or {key: self.table}
+        self.table = self.tables.setdefault(key, [])
+        self.sheet = sheet
+        for r in self.table:  # columns that are shown only now
+            for column in sheet.needed - set(r):
+                r[column] = Cell(column, "1", "", (0, 0, 9, 9), False)
+
+    _press_done = property(lambda self: self.done)
 
     def open_sheet(self):
         self.is_open = True
@@ -62,14 +78,15 @@ class FakeScreen:
         self.active = number
 
     def add_row(self):
-        self.table.append(row(self.form))
+        self.table.append(blank(self.sheet))
         self.active = len(self.table) - 1
 
     def type_into(self, cell, text):
         self.typed.append(cell.column)
         for r in self.table:
             if r[cell.column] is cell:
-                r[cell.column] = replace(cell, value=self.shows(cell.column, text))
+                shown = self.shows(cell.column, text)
+                r[cell.column] = replace(cell, value=shown + "$" if "($ or %)" in cell.column else shown)
 
 
 @pytest.fixture
@@ -139,7 +156,7 @@ def test_type_needs_approval(go):
 
 
 @pytest.mark.parametrize("changes, reason", [
-    ({"boxes": {"1": 5, "3": 1}}, "box 3"), ({"boxes": {"1": -5}}, "negative"), ({"corrected": True}, "corrected"),
+    ({"boxes": {"1": 5, "10": 1}}, "box 10"), ({"boxes": {"1": -5}}, "negative"), ({"corrected": True}, "corrected"),
     ({"state": ""}, "without a state"), ({"payer": "A{TAB}"}, "not typed"), ({"cusip": "1"}, "cusip"),
 ])
 def test_a_form_that_cannot_be_placed_is_refused_whole(changes, reason):
@@ -211,3 +228,91 @@ def test_an_unknown_first_field_of_a_1099_g_stops():
     screen.focus = lambda: Namespace(field=20005)
     with pytest.raises(Stop):
         screen.reopen()
+
+
+ALL_INT = {**INT, "payer": "ALL BOXES BANK", "foreign_income": {"interest": 90}, "foreign_country": "CANADA",
+           "boxes": {"1": 1000, "3": 200, "6": 15, "8": 500, "9": 80, "13": 20}}
+ALL_DIV = {**DIV, "payer": "ALL BOXES FUND", "foreign_income": {"ordinary": 700, "qualified": 600},
+           "boxes": {"1a": 2000, "1b": 1500, "7": 45, "12": 300, "13": 60, "3": 125, "9": 40, "10": 30, "2e": 9}}
+
+
+def held(screen, sheet, number=0):
+    return {c: cell.value for c, cell in screen.tables[sheet.screen, sheet.field][number].items() if cell.value}
+
+
+def test_interest_of_every_kind_goes_where_ultratax_wants_it(go):
+    screen = FakeScreen()
+    out = go(screen, "type", ALL_INT)
+    row = held(screen, payers.SHEETS["1099-INT"])
+    assert {c: row[c] for c in row if c not in ("Payer", "TSJ", "State", "State ID No.")} == {
+        "Interest Income": "1200", "US Ob ($ or %)": "200$", "Tax Exempt": "480", "AMT Int Income (PAB)": "80",
+        "Foreign Tax Paid": "15", "Foreign Amt (If different)": "90", "X if Foreign": "X"}
+    assert "CANADA" in out and "own state" in out and "is finished" in out
+    with pytest.raises(Stop, match="STOP above"):
+        go(screen, "type", ALL_INT)
+
+
+def test_what_is_there_already_is_recognised_with_derived_amounts(go, tmp_path):
+    screen = FakeScreen()
+    go(screen, "type", ALL_INT)
+    lines = []
+    args = Namespace(command="type", client="TEST01", approved_by="XY", person_checked=True, units_checked=True)
+    with pytest.raises(Stop):  # another ledger knows nothing: only the row can tell
+        script.run(args, ALL_INT, screen, Ledger(tmp_path / "other.jsonl", "a made-up key for the tests"), lines.append)
+    assert "already holds this form" in "\n".join(lines) and len(screen.table) == 1
+
+
+def test_distributions_go_to_a_record_of_their_own(go):
+    screen, main, record = FakeScreen(form="1099-DIV"), payers.SHEETS["1099-DIV"], payers.SHEETS["distributions"]
+    assert "Nothing was typed" in go(screen, "plan", ALL_DIV) and screen.typed == []
+    out = go(screen, "type", ALL_DIV)
+    assert held(screen, record) == {"Payer": "ALL BOXES FUND", "TSJ": "T", "Year of Distribution": "2026",
+        "Nondividend Distribution": "125", "Cash Liquidation Distribution": "40", "Noncash Liquidation Distribution": "30"}
+    row = held(screen, main)
+    assert row["Tax Exempt Amount"] == "300" and row["Foreign Tax Paid"] == "45" and row["Foreign Qual Div"] == "600"
+    assert "does not reach the return" in out and "2e" in out and not screen.is_open
+
+
+def test_a_form_with_distributions_only(go):
+    screen = FakeScreen(form="1099-DIV")
+    only = {**DIV, "boxes": {"3": 125}, "state": "", "state_id": ""}
+    assert "is finished" in go(screen, "type", only)
+    assert list(screen.tables) == [("Info", 0)] and len(screen.table) == 1
+
+
+def test_a_stop_between_the_two_statements_can_be_resumed(go):
+    screen = FakeScreen(form="1099-DIV")
+    screen.shows = lambda column, text: "9" if column == "Nondividend Distribution" else text
+    with pytest.raises(Stop, match="expected '125'"):
+        go(screen, "type", ALL_DIV)
+    screen.shows, typed = lambda column, text: text, len(screen.typed)
+    with pytest.raises(Stop, match="0 rows look like"):  # the wrong amount is there: nothing is added beside it
+        go(screen, "resume", ALL_DIV)
+    assert len(screen.table) == 1 and len(screen.typed) == typed
+    screen.table.clear()  # a person took the row out
+    assert "is finished" in go(screen, "resume", ALL_DIV)
+    assert [len(t) for t in screen.tables.values()] == [1, 1]
+
+
+def test_last_years_distributions_are_not_this_years(go):
+    record = payers.SHEETS["distributions"]
+    old = {**blank(record), **{c: Cell(c, "1", v, (0, 0, 9, 9), False) for c, v in
+           {"Payer": "ALL BOXES FUND", "TSJ": "T", "Year of Distribution": "2025", "Nondividend Distribution": "125"}.items()}}
+    screen = FakeScreen(old)
+    screen.tables = {("Info", 0): screen.table}
+    assert "is finished" in go(screen, "type", {**DIV, **{"payer": "ALL BOXES FUND", "boxes": {"3": 125}}})
+    assert len(screen.table) == 2 and held(screen, record)["Year of Distribution"] == "2025"
+
+
+@pytest.mark.parametrize("data, changes, reason", [
+    (INT, {"boxes": {"1": 5, "6": 1}}, "how much"), (DIV, {"boxes": {"1a": 5, "7": 1}, "foreign_income": {"interest": 5}}, "how much"),
+    (G, {"foreign_income": "all"}, "no agreed column"), (INT, {"boxes": {"1": 5, "8": 1, "13": 2}}, "negative"),
+    (DIV, {"boxes": {"1a": 5, "3": -1}}, "negative"),
+])
+def test_what_a_person_has_to_say_first(data, changes, reason):
+    with pytest.raises(Stop, match=reason):
+        payers.parts({**data, **changes}, "TEST01")
+
+
+def test_a_percentage_is_not_an_amount():
+    assert payers.matches("US Ob ($ or %)", "200", "200$") and not payers.matches("US Ob ($ or %)", "100", "100.000")
