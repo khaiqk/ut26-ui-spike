@@ -102,12 +102,14 @@ class Screen(enter_form.Screen):
         self.layout = self.kind.pages[page]
         self.name, self.type_over = self.layout.name, self.layout.type_over
         if not self._tab_is_open(self.layout.tab):
-            self._click("TabItem", self.layout.tab)
-            until = time.time() + 8
-            while not self._tab_is_open(self.layout.tab):
-                if time.time() > until:
-                    raise Stop(f"the screen {self.name} did not open")
-                time.sleep(0.3)
+            for attempt in range(3):  # now and then a click is lost; it is repeated only while the tab is not open
+                self._click("TabItem", self.layout.tab)
+                until = time.time() + 4
+                while time.time() < until:
+                    if self._tab_is_open(self.layout.tab):
+                        return
+                    time.sleep(0.3)
+            raise Stop(f"the screen {self.name} did not open")
 
     def open_folder(self) -> None:
         self.layout = self.kind.pages[0]

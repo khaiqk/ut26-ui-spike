@@ -489,32 +489,40 @@ def verify(screen, entries: dict, statements: dict, report=print, carried=False)
             raise Stop(f"T, S: expected {pending[TSJ].text!r}, the field shows {focus.value!r}")
         pending.pop(TSJ, None)
         focus = _to_ein(screen)
-    for _ in range(MAX_TABS):
-        field = focus.field
-        if field in pending:
-            entry = pending.pop(field)
-            if not agrees(entry, focus.value, carried):
-                raise Stop(f"{entry.label}: expected {entry.text!r}, the field shows {focus.value!r}")
-        elif field and field not in STATEMENTS and focus.value.strip() and field not in entries:
-            extra.append(field)
-        if field in open_statements:
-            screen.open_statement(field)
-            rows, lines = screen.rows(), open_statements.pop(field)
-            check_statement(field, merge_lines(field, rows, lines) if carried else lines, rows)
-            screen.close_statement(field)
-        last, focus = field, screen.forward()
-        if focus.field and focus.field == last:
-            break
     def compare(entry, focus):
         if not agrees(entry, focus.value, carried):
             raise Stop(f"{entry.label}: expected {entry.text!r}, the field shows {focus.value!r}")
 
-    if carried:
-        _passed_by(screen, pending, compare, CARRIED_BESIDE)
-    _passed_by(screen, pending, compare)
-    _passed_by_statements(screen, open_statements, report, carried)
+    by_click = {f for table in (BESIDE, CARRIED_BESIDE if carried else {}) for beside in table.values() for f in beside}
+    for walk in range(2):  # UltraTax can answer a Tab so late that the W-2 seems to end there: then once more
+        if walk:
+            screen.go_to_top()
+            focus = screen.focus() if screen.focus().field == EIN else _to_ein(screen)
+        for _ in range(MAX_TABS):
+            field = focus.field
+            if field in pending:
+                entry = pending.pop(field)
+                if not agrees(entry, focus.value, carried):
+                    raise Stop(f"{entry.label}: expected {entry.text!r}, the field shows {focus.value!r}")
+            elif field and field not in STATEMENTS and focus.value.strip() and field not in entries:
+                extra.append(field)
+            if field in open_statements:
+                screen.open_statement(field)
+                rows, lines = screen.rows(), open_statements.pop(field)
+                check_statement(field, merge_lines(field, rows, lines) if carried else lines, rows)
+                screen.close_statement(field)
+            last, focus = field, screen.forward()
+            if focus.field and focus.field == last:
+                break
+        if not walk and (set(pending) | set(open_statements)) - by_click:
+            continue
+        if carried:
+            _passed_by(screen, pending, compare, CARRIED_BESIDE)
+        _passed_by(screen, pending, compare)
+        _passed_by_statements(screen, open_statements, report, carried)
+        break
     if pending or open_statements:
         raise Stop("not read back: " + ", ".join([e.label for e in pending.values()]
                                                  + [STATEMENTS[f] for f in open_statements]))
     report(f"  {len(entries)} fields and {sum(map(len, statements.values()))} statement lines read back")
-    return extra
+    return sorted(set(extra))

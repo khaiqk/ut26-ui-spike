@@ -103,7 +103,7 @@ class Screen:
 
         before = self.focus()
         send_keys(keys)
-        for _ in range(10):  # a slow field gets a moment; at the last field the focus does not move
+        for _ in range(24):  # UltraTax can take more than a second; at the last field the focus does not move
             time.sleep(0.15)
             after = self.focus()
             if after.field != before.field or not before.field:
@@ -300,8 +300,8 @@ class Screen:
             self._click("TabItem", "W2")
             if self._wait_for_screen(other_than="A") != "W2":
                 raise Stop("the W2 screen did not open")
-        if self.focus().field not in (w2.TSJ, w2.EIN):
-            raise Stop("the W2 screen did not open at its top")
+        if self.focus().field not in (w2.TSJ, w2.EIN):  # the first unit is filled in: see go_to_top
+            self.go_to_top()
 
     def _wait_for_screen(self, other_than="", seconds=8) -> str:
         """The name of the input screen whose field gets the keyboard, or "" when none does in time."""
@@ -324,7 +324,10 @@ class Screen:
         """Back to the first section of the same unit. Leaving the screen would not do: UltraTax comes back to
         the first unit, and the units cannot be told apart in their menu."""
         self._click("TabItem", "General Info")
-        if self.focus().field not in (w2.TSJ, w2.EIN):
+        if self.focus().field in (w2.TSJ, w2.EIN):
+            return
+        # T, S, the EIN and the name are filled, so the keyboard went on to the fields below: click instead.
+        if self.click_ein().field != w2.EIN or self.go_to_tsj().field != w2.TSJ:
             raise Stop("the top of the W-2 cannot be reached: open this unit by hand, then run verify")
 
     def accept_overrule(self, entries: dict, leave=False) -> bool:

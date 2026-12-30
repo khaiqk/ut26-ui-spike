@@ -16,7 +16,10 @@ from spike.w2 import TEXT, Entry
 
 TSJ, EIN, NAME, ACCOUNT, MARGIN = 20004, 20000, 20001, 20002, 20029
 LAYOUT = Layout(name="Broker", folder="Income", tab="Broker", top="General Info",
-                beside={ACCOUNT: {TSJ: (758, -39)}, NAME: {TSJ: (758, 0)}},
+                # Tab passes by what is filled, and UltraTax fills in the name of a payer whose EIN it knows. The
+                # first field below the head, 20008, is reached in any case.
+                beside={ACCOUNT: {TSJ: (758, -39), NAME: (0, -40)}, NAME: {TSJ: (758, 0)}, EIN: {NAME: (261, 41)},
+                        20008: {EIN: (-1029, -242), NAME: (-768, -201), ACCOUNT: (-768, -161), TSJ: (-10, -200)}},
                 ignore=(20003, 20010, 20011, 20012, 20013, 20014, 20015, 20021, 20022))  # unit number and totals
 TOTALS = LAYOUT.ignore[1:]
 SHEETS = {

@@ -76,3 +76,19 @@ Một form **đạt** khi đủ cả sáu điều:
 ## Chưa nằm trong kế hoạch
 
 Đọc số từ PDF; form corrected; 1099-R, 1098, 1099-NEC, 1099-MISC; dùng trên client thật.
+
+## Kết quả nhập thử, 2026-12-30
+
+| Form | Số form giả đã nhập và đọc lại khớp | Chạy một mạch |
+|---|---|---|
+| W-2 | 4 unit mới, 1 unit năm trước | 1 |
+| 1099-INT | 3 | có |
+| 1099-DIV | 2 | có |
+| 1099-G | 2 (box 1 và box 2) | có |
+| SSA-1099 | 1 | chưa |
+| 1099 consolidated | 2 (3 và 1 giao dịch) | chưa |
+| K-1 1065 | 2 | 1 |
+| K-1 1120S | 1 | chưa |
+| K-1 1041 | 2 | 1 |
+
+Chưa form nào được người đối chiếu trên Form View. Chưa thử người nhận là S.

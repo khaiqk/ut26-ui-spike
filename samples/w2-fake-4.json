@@ -1,0 +1,31 @@
+{
+ "note": "Made up. The prefix 07 is not one the IRS assigns.",
+ "form": "W-2",
+ "year": 2026,
+ "recipient": "T",
+ "ein": "07-6663334",
+ "employer": {
+  "name": "TRIAL SERVICES FOUR",
+  "address": "410 TRIAL LANE",
+  "city": "DURHAM",
+  "state": "NC",
+  "zip": "27701"
+ },
+ "control_number": "TEST004",
+ "boxes": {
+  "1": "31000",
+  "2": "2900",
+  "3": "31000",
+  "4": "1922",
+  "5": "31000",
+  "6": "450"
+ },
+ "states": [
+  {
+   "state": "NC",
+   "id": "600000007",
+   "wages": "31000",
+   "tax": "1250"
+  }
+ ]
+}

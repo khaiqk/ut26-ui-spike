@@ -314,6 +314,23 @@ def test_resume_finishes_a_unit_that_lacks_only_box_1_and_two_calculated_boxes(g
     assert [len(rows) for rows in screen.lines.values()] == [4, 1]
 
 
+def test_a_late_answer_to_tab_does_not_end_the_reading(go):
+    screen, late = FakeScreen(), []
+    go(screen, "type", "XY")
+    _, entries, statements = w2.load(SAMPLE, "TEST01")
+    real = screen.forward
+
+    def forward():
+        if not late and ORDER[screen.at] == w2.EIN:
+            late.append(True)
+            return screen.focus()
+        return real()
+    screen.forward = forward
+    screen.go_to_top()
+    w2.verify(screen, entries, statements, lambda _: None)
+    assert late
+
+
 def test_resume_goes_on_in_a_half_typed_statement(go):
     """The state in which the third run left the second W-2: Code typed, no amount, statement open."""
     screen = FakeScreen()

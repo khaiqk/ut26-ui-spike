@@ -1,0 +1,23 @@
+{
+ "note": "Made up. The prefix 07 is not one the IRS assigns.",
+ "form": "K-1 1065",
+ "year": 2026,
+ "recipient": "T",
+ "ein": "07-6664445",
+ "name": "DEMO RENTAL PARTNERS",
+ "state": "NC",
+ "partner_type": 2,
+ "passive_code": 1,
+ "niit_code": 1,
+ "final": true,
+ "boxes": {
+  "2": -4300,
+  "5": 35,
+  "10": 8800,
+  "19A": 2500
+ },
+ "qbi": {
+  "rental": -4300,
+  "ubia": 120000
+ }
+}

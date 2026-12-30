@@ -25,7 +25,7 @@ def blank_unit():
 class FakeScreen:
     def __init__(self, *units, breaks=None):
         self.table, self.at, self.part, self.field, self.active = list(units) or [blank_unit()], 0, None, 0, 0
-        self.breaks, self.typed = breaks, []
+        self.breaks, self.typed, self.knows = breaks, [], ""
 
     unit = property(lambda self: self.table[self.at])
 
@@ -40,6 +40,8 @@ class FakeScreen:
 
     def forward(self):
         self.field = ORDER[min(ORDER.index(self.field) + 1, len(ORDER) - 1)]
+        if self.field == broker.NAME and self.unit["fields"][broker.NAME] and self.knows:
+            self.field = broker.ACCOUNT
         return self.focus()
 
     def places(self, offsets):
@@ -54,6 +56,8 @@ class FakeScreen:
         assert field == self.field and not self.unit["fields"][field]
         self.typed.append(field)
         self.unit["fields"][field] = text
+        if field == broker.EIN and self.knows:  # UltraTax remembers the name of this payer, and Tab passes it by
+            self.unit["fields"][broker.NAME] = self.knows
         return text
 
     def units(self):
@@ -135,6 +139,16 @@ def test_a_whole_form_goes_into_the_blank_unit_once(go):
     with pytest.raises(Stop, match="STOP above"):
         go(screen, "type")
     assert len(screen.typed) == count
+
+
+def test_a_name_that_ultratax_fills_in_is_compared_not_typed(go):
+    screen = FakeScreen()
+    screen.knows = FORM["payer"]
+    assert "is finished" in go(screen, "type") and broker.NAME not in screen.typed
+    screen = FakeScreen()
+    screen.knows = "SOMEBODY ELSE"
+    with pytest.raises(Stop, match="holds 'SOMEBODY ELSE'"):
+        go(screen, "type", changed(account="TEST-7"))
 
 
 def test_another_account_gets_a_unit_of_its_own(go):

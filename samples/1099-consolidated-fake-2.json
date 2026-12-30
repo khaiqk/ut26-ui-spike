@@ -1,0 +1,29 @@
+{
+ "note": "Made up. The prefix 07 is not one the IRS assigns.",
+ "form": "1099-CONSOLIDATED",
+ "year": 2026,
+ "recipient": "T",
+ "ein": "07-1231234",
+ "payer": "SAMPLE BROKERAGE ONE",
+ "account": "TEST-9002",
+ "int": {
+  "1": 75
+ },
+ "div": {
+  "1a": 640,
+  "1b": 500
+ },
+ "sales": [
+  {
+   "desc": "10 DEMO CORP D",
+   "symbol": "DMOD",
+   "quantity": 10,
+   "acquired": "01/15/2020",
+   "sold": "11/02/2026",
+   "proceeds": "2000.00",
+   "cost": "2600.00",
+   "covered": true,
+   "term": "L"
+  }
+ ]
+}

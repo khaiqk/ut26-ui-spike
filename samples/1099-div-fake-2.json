@@ -1,0 +1,14 @@
+{
+ "note": "Made up. The prefix 07 is not one the IRS assigns.",
+ "form": "1099-DIV",
+ "year": 2026,
+ "recipient": "T",
+ "payer": "DEMO EQUITY FUND",
+ "ein": "07-6662223",
+ "account": "TEST-005",
+ "boxes": {
+  "1a": "980.49",
+  "1b": "980.49",
+  "4": "98"
+ }
+}

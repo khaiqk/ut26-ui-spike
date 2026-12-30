@@ -53,3 +53,4 @@ screenshots.
   total**; a click on them opens the statement. A unit whose total Tab passes by therefore holds amounts.
 - The date cells take two digits for the year and drop what comes after.
 - Esc in a cell leaves the statement and asks "Save changes to statement?". No drops only what was typed since it was opened.
+- UltraTax fills in the payer's name from an EIN it knows, and Tab passes the name by. It is then compared, not typed.
