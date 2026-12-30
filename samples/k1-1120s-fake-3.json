@@ -1,0 +1,31 @@
+{
+ "note": "Made up. The prefix 07 is not one the IRS assigns.",
+ "form": "K-1 1120S",
+ "year": 2026,
+ "recipient": "T",
+ "ein": "07-9394959",
+ "name": "TRIAL FARMS INC",
+ "address": "650 TRIAL ROAD",
+ "city": "CARY",
+ "address_state": "NC",
+ "zip": "27511",
+ "state": "NC",
+ "passive_code": 3,
+ "niit_code": 2,
+ "boxes": {
+  "1": 8800,
+  "4": 35,
+  "12B": 120,
+  "13O": 60,
+  "15A": -140,
+  "15F depreciation": 25,
+  "16D": 2000,
+  "17AB": 70,
+  "17AN": 9900
+ },
+ "qbi": {
+  "ordinary": 8800,
+  "w2_wages": 3000,
+  "reit_dividends": 40
+ }
+}
