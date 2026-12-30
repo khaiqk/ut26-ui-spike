@@ -77,13 +77,18 @@ class Screen:
         time.sleep(0.3)
         left, top, right, bottom = cell.rect
         point = (left + right) // 2, (top + bottom) // 2
-        if not self._in_editor(cell):  # a new statement opens with its first cell already being edited
+        for last in (False,) * 5 + (True,):
+            if self._in_editor(cell):  # the first cell of a new statement, or the next one after Tab, a moment later
+                break
             there = [records.info_record(i) for i in windows.infos_at(*point)]
-            if not any((r["control_type"], r["automation_id"], r["name"]) == ("Edit", cell.automation_id, cell.column)
-                       for r in there[:3]):
+            if any((r["control_type"], r["automation_id"], r["name"]) == ("Edit", cell.automation_id, cell.column)
+                   for r in there[:3]):
+                mouse.click(coords=point)
+                time.sleep(0.5)
+                break
+            if last:
                 raise Stop(f"{cell.column}: something else lies at the place of the cell")
-            mouse.click(coords=point)
-            time.sleep(0.5)
+            time.sleep(0.4)
         self._editor(cell, "")
         send_keys(text, with_spaces=True)
         for last in (False,) * 7 + (True,):  # UltraTax can be slow to show the last characters

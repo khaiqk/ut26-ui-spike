@@ -29,7 +29,8 @@ in brackets is the column "State, if different".
 | K1TQBI | QBI | 14I | 13, 16, 17, 8 | section 179, W-2 wages, UBIA, specified service business |
 
 `enter_k1.py` types box 4c into 39. Boxes 12B to 12J are typed too; 12G must say `before 1987` or
-`after 1986`. Typed and read back so far: 12A, 12B, 12D, 12G after 1986, 12J and the REIT dividend. On K1T-3: 13C 12;
+`after 1986`. Typed and read back so far: 12A, 12B, 12D, 12G after 1986, 12J, the REIT dividend, 13C, 13D,
+13L, 13P clean renewable, 13R housing, 13R other and 14A. On K1T-3: 13C 12;
 13P clean renewable, new clean renewable, energy conservation, zone academy, school construction, build america 19 to 24;
 13R housing 25. Lines of a statement (k1-more.md): 14A with box 1, credits 13D, 13H, 13J, 13L, 13O, and 13R other. Refused:
 the other letters of 13, 14B, grantor trusts, state amounts. Box 14E is only reported.
