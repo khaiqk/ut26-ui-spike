@@ -1,4 +1,4 @@
-"""Enter a 1099-INT or 1099-DIV as one row of its statement on screen B&D.
+"""Enter a 1099-INT, 1099-DIV or 1099-G as one row of its statement.
 
 No UltraTax in here, as in w2.py. A row of the same payer and person without amounts, carried over from last
 year, is filled in; otherwise a new row is typed. Nothing is overwritten. A box without an agreed column
@@ -15,13 +15,17 @@ from spike.w2 import TEXT
 
 @dataclass(frozen=True)
 class Sheet:
-    field: int       # the field on B&D beside the S button
+    field: int       # the field beside the S button
     columns: dict    # box -> column of an amount
     others: tuple    # columns that hold amounts no box is agreed for
+    screen: str = "B&D"
+    payer: str = "Payer"
+    person: str = "TSJ"   # "" when the statement has no such column
+    state_id: str = "State ID No."
 
     @property
     def needed(self) -> frozenset:
-        return frozenset({"TSJ", "Payer", "State", "State ID No.", *self.columns.values(), *self.others})
+        return frozenset({self.payer, "State", *self.columns.values(), *self.others} | ({self.person, self.state_id} - {""}))
 
 
 SHEETS = {
@@ -36,16 +40,41 @@ SHEETS = {
                               "5": "Sec. 199A Div", "6": "Inv Exp", "16": "State W/H"},
                       ("Tax Exempt Amount", "AMT Exempt Div (PAB)", "US Ob ($ or %)", "In-St Muni ($ or %)",
                        "In-St Src %")),
+    # 1099-G. There is no column for a person here, but one amount for each. Box 3 is a year; 5 to 9 are not agreed.
+    "unemployment T": Sheet(20003, {"1": "Taxpayer Amount", "4": "Federal W/H", "11": "State W/H"},
+                            ("Spouse Amount", "Local W/H"), "Income", "Description", "", ""),
+    "unemployment S": Sheet(20003, {"1": "Spouse Amount", "4": "Federal W/H", "11": "State W/H"},
+                            ("Taxpayer Amount", "Local W/H"), "Income", "Description", "", ""),
+    "refund": Sheet(20000, {"2": "Refund Amount"}, ("Amount Allocated to Tax Paid in Following Year",), "Refunds",
+                    "Description", "TS", ""),
 }
+FORMS = ("1099-INT", "1099-DIV", "1099-G")
 KNOWN = {"form", "year", "recipient", "ein", "payer", "account", "boxes", "state", "state_id", "corrected", "note"}
+
+
+def sheet_of(data: dict) -> Sheet:
+    if data.get("form") != "1099-G":
+        if data.get("form") not in FORMS:
+            raise Stop(f"not a form this program knows: {data.get('form')}")
+        return SHEETS[data["form"]]
+    amounts = clean_amounts(data["boxes"])
+    if data["recipient"] not in ("T", "S"):
+        raise Stop("a 1099-G belongs to T or S here")
+    if bool(amounts.get("1")) == bool(amounts.get("2")):
+        raise Stop("a 1099-G is entered with either box 1 or box 2: they go to different screens")
+    if amounts.get("1"):
+        return SHEETS[f"unemployment {data['recipient']}"]
+    if data.get("tax_year") != data["year"] - 1:
+        raise Stop("box 3: the screen Refunds is for refunds of last year's tax only")
+    return SHEETS["refund"]
 
 
 def load(data: dict, client: str) -> tuple:
     """(Form, its Sheet, column -> text in typing order). Refuses anything it cannot place."""
-    unknown = set(data) - KNOWN
-    sheet = SHEETS.get(data.get("form"))
-    if sheet is None or unknown:
-        raise Stop(f"not a form this program knows: {', '.join(sorted(unknown)) or data.get('form')}")
+    sheet = sheet_of(data)
+    unknown = set(data) - KNOWN - ({"tax_year"} if data["form"] == "1099-G" else set())
+    if unknown:
+        raise Stop(f"nothing is agreed for: {', '.join(sorted(unknown))}")
     if data.get("corrected"):
         raise Stop("a corrected form replaces an earlier one: a person has to enter it")
     amounts = clean_amounts(data["boxes"])
@@ -54,15 +83,17 @@ def load(data: dict, client: str) -> tuple:
         raise Stop(f"box {', '.join(lost)} has no agreed column yet, so the form is not entered at all")
     if amounts and min(amounts.values()) < 0:
         raise Stop("a negative amount: a person has to look at this form")
-    state_tax = {"1099-INT": "17", "1099-DIV": "16"}[data["form"]]
-    if state_tax in amounts and not data.get("state"):
-        raise Stop("state tax withheld without a state")
+    state_tax = {"1099-INT": "17", "1099-DIV": "16", "1099-G": "11"}[data["form"]]
+    if (state_tax in amounts or sheet.screen == "Refunds") and not data.get("state"):
+        raise Stop("state tax without a state")
+    if data.get("state_id") and not sheet.state_id:
+        raise Stop("this statement has no column for a state ID number")
     form = Form(client=client, year=data["year"], form=data["form"], ein=data["ein"], recipient=data["recipient"],
                 amounts=data["boxes"], account=data.get("account", ""), name=data["payer"])
-    texts = {"Payer": data["payer"].strip(), "TSJ": data["recipient"]}
+    texts = {sheet.payer: data["payer"].strip()} | ({sheet.person: data["recipient"]} if sheet.person else {})
     texts.update({column: amount_text(amounts[box]) for box, column in sheet.columns.items()
                   if amounts.get(box, 0) >= 50})
-    texts.update({c: data[k].strip() for k, c in (("state", "State"), ("state_id", "State ID No.")) if data.get(k)})
+    texts.update({c: data[k].strip() for k, c in (("state", "State"), ("state_id", sheet.state_id)) if data.get(k)})
     for column, text in texts.items():
         if not TEXT.fullmatch(text):
             raise Stop(f"{column}: empty, or a character that is not typed")
@@ -76,6 +107,9 @@ def check_boxes(data: dict) -> list:
         for part, whole in (("1b", "1a"), ("5", "1a"), ("2b", "2a"), ("2c", "2a"), ("2d", "2a")):
             if cents.get(part, 0) > cents.get(whole, 0):
                 found.append(ein_check.Finding(ein_check.REVIEW, "sum", f"box {part} is more than box {whole}"))
+    if sheet_of(data).screen == "Refunds":
+        found.append(ein_check.Finding(ein_check.REVIEW, "type-code", "the Type Code of the refund is left blank: "
+                                       "a person has to decide whether it needs one"))
     return found
 
 
@@ -87,24 +121,25 @@ def amounts_of(row: dict, sheet: Sheet) -> dict:
 
 
 def is_blank(row: dict, sheet: Sheet) -> bool:
-    return not row["Payer"].value and not amounts_of(row, sheet)
+    return not row[sheet.payer].value and not amounts_of(row, sheet)
 
 
 def as_units(rows: list, sheet: Sheet, skip=None) -> list:
     """The rows as entries.check_units wants them. `skip`: the row that is to be filled in."""
-    return [{"name": r["Payer"].value, "recipient": r["TSJ"].value, "amounts": amounts_of(r, sheet)}
+    return [{"name": r[sheet.payer].value, "amounts": amounts_of(r, sheet)}
+            | ({"recipient": r[sheet.person].value} if sheet.person else {})
             if i != skip and not is_blank(r, sheet) else {"ein": "99-9999999"} for i, r in enumerate(rows)]
 
 
 def find_place(form: Form, sheet: Sheet, rows: list, texts: dict) -> int:
     """The row to type into: last year's row of this payer and person, a blank one, or len(rows) for a new one."""
     company = ein_check.company_key(form.name)
-    same = [i for i, r in enumerate(rows) if ein_check.company_key(r["Payer"].value) == company
-            and not amounts_of(r, sheet) and r["TSJ"].value in ("", form.recipient)]
+    same = [i for i, r in enumerate(rows) if ein_check.company_key(r[sheet.payer].value) == company
+            and not amounts_of(r, sheet) and (not sheet.person or r[sheet.person].value in ("", form.recipient))]
     if len(same) > 1:
         raise Stop(f"{len(same)} rows of this payer have no amounts: a person has to choose")
     if same:
-        for column in ("State", "State ID No."):
+        for column in filter(None, ("State", sheet.state_id)):
             held = rows[same[0]][column].value
             if held and held.casefold() != texts.get(column, "").casefold():
                 raise Stop(f"last year's row holds {column} {held!r}, the form says {texts.get(column, '')!r}")
@@ -118,7 +153,7 @@ def find_begun(form: Form, sheet: Sheet, rows: list, texts: dict) -> int:
     found = []
     for index, row in enumerate(rows):
         columns = [c for c in (*texts, *sheet.columns.values(), *sheet.others) if row[c].value]
-        if row["Payer"].value and all(c in texts and matches(c, texts[c], row[c].value) for c in columns):
+        if row[sheet.payer].value and all(c in texts and matches(c, texts[c], row[c].value) for c in columns):
             found.append(index)
     if len(found) != 1:
         raise Stop(f"{len(found)} rows look like the one that was begun, expected one")
@@ -126,7 +161,7 @@ def find_begun(form: Form, sheet: Sheet, rows: list, texts: dict) -> int:
 
 
 def matches(column: str, text: str, shown: str) -> bool:
-    if column == "Payer":
+    if column in ("Payer", "Description"):
         return ein_check.company_key(text) == ein_check.company_key(shown)
     if re.fullmatch(r"\d+(\.\d+)?", text) and column != "State ID No.":
         try:

@@ -1,4 +1,4 @@
-"""Enter one 1099-INT or 1099-DIV on a test client, from opening the screen to reading it back.
+"""Enter one 1099-INT, 1099-DIV or 1099-G on a test client, from opening the screen to reading it back.
 
     python enter_1099.py plan    --client "..." --form F                     read the statement, show what would be typed
     python enter_1099.py type    --client "..." --form F --approved-by XY    type, Done, open again, read back
@@ -6,7 +6,7 @@
     python enter_1099.py confirm --client "..." --form F                     after a stop, if the row is complete
     python enter_1099.py abandon --client "..." --form F                     a person removed what was typed
 
-It opens Income > B&D and the statement itself. Last year's row of the payer is filled in, otherwise a row is
+It opens the screen in the folder Income and the statement itself. Last year's row of the payer is filled in, otherwise a row is
 added. It never overwrites or deletes. Nobody may use mouse or keyboard meanwhile. Rules: spike/payers.py.
 """
 import argparse
@@ -35,9 +35,9 @@ PLACES = {INTEREST: {DIVIDENDS: (-981, 160)}, SELLER_FINANCED: {INTEREST: (0, -4
 class Statement(enter_1099_int.Screen):
     typeable = w2.TEXT
 
-    def __init__(self, process, client, year, form):
+    def __init__(self, process, client, year, sheet, form):
         super().__init__(process, client, year)
-        self.needed, self.title = payers.SHEETS[form].needed, form
+        self.sheet, self.needed, self.title = sheet, sheet.needed, form
 
     def _read(self, **how) -> list:
         _, _, statement = self._statement()
@@ -61,7 +61,7 @@ class Statement(enter_1099_int.Screen):
     def activate(self, number: int) -> dict:
         row = self.rows()[number]
         if self.needed - set(row):
-            self._click_cell(row["TSJ"])
+            self._click_cell(row[self.sheet.person or self.sheet.payer])
             row = self.rows()[number]
             if self.needed - set(row):
                 raise Stop(f"row {number + 1} does not show all its cells")
@@ -70,9 +70,9 @@ class Statement(enter_1099_int.Screen):
     def add_row(self) -> None:
         """Click the line for adding an item. The new row comes up in another place than the line."""
         lines = self._read(add_line=True)
-        if len(lines) != 1 or "Payer" not in lines[0]:
+        if len(lines) != 1 or self.sheet.payer not in lines[0]:
             raise Stop("the statement has no line for adding an item")
-        self._click_cell(lines[0]["Payer"])
+        self._click_cell(lines[0][self.sheet.payer])
 
     def _click_cell(self, cell) -> None:
         from pywinauto import mouse
@@ -90,13 +90,11 @@ class Statement(enter_1099_int.Screen):
 
 
 class Screen(enter_w2.Screen):
-    """The B&D input screen and one statement of it."""
+    """An input screen in the folder Income and one statement of it."""
 
-    name = "B&D"
-
-    def __init__(self, process: str, client: str, year: int, form: str):
+    def __init__(self, process: str, client: str, year: int, sheet: payers.Sheet, form: str):
         super().__init__(process, client, year)
-        self._statement, self._field = Statement(process, client, year, form), payers.SHEETS[form].field
+        self._statement, self._field, self.name = Statement(process, client, year, sheet, form), sheet.field, sheet.screen
         for name in ("rows", "all_rows", "activate", "add_row", "type_into"):
             setattr(self, name, getattr(self._statement, name))
 
@@ -110,7 +108,7 @@ class Screen(enter_w2.Screen):
             until = time.time() + 8
             while self._wait_for_screen(other_than="A") != self.name:
                 if time.time() > until:
-                    raise Stop("the B&D screen did not open")
+                    raise Stop(f"the screen {self.name} did not open")
                 time.sleep(0.3)
         self.reopen()
 
@@ -119,8 +117,13 @@ class Screen(enter_w2.Screen):
         if at == self._field:
             self.open_statement(self._field)
             return
-        if self._field not in PLACES.get(at, {}):
-            raise Stop(f"the B&D screen opened on field {at}, from which the statement cannot be found")
+        if self.name != "B&D":
+            for _ in range(5):  # these fields lie at the top, and Tab stops at them even when they hold lines
+                if self.forward().field == self._field:
+                    self.open_statement(self._field)
+                    return
+        if self.name != "B&D" or self._field not in PLACES.get(at, {}):
+            raise Stop(f"the screen opened on field {at}, from which the statement cannot be found")
         self.click_statement(self.places(PLACES[at])[self._field], self._field)
 
     def done(self) -> None:
@@ -213,10 +216,9 @@ def main() -> int:
         if args.client not in policy.allowed_clients:
             raise Stop("this client is not listed in explore.json")
         data = json.loads(Path(args.form).read_text(encoding="utf-8"))
-        if data.get("form") not in payers.SHEETS:
-            raise Stop(f"not a form this program knows: {data.get('form')}")
+        sheet = payers.sheet_of(data)
         ledger = Ledger(enter_1099_int.LEDGER, os.environ.get("UT26_LEDGER_KEY", ""))
-        return run(args, data, Screen(policy.process, args.client, data["year"], data["form"]), ledger,
+        return run(args, data, Screen(policy.process, args.client, data["year"], sheet, data["form"]), ledger,
                    lambda text: print(guard.mask(text), flush=True))
     except (Stop, NotCleared, LedgerError, ValueError, KeyError, RuntimeError) as reason:  # RuntimeError: no desktop to click on
         print(guard.mask(f"STOPPED: {reason}"))

@@ -12,12 +12,17 @@ from spike.entries import Ledger, LedgerError
 from spike.interest import Cell, Stop
 
 INT = json.loads(Path("samples/1099-int-fake-2.json").read_text(encoding="utf-8"))
+G = json.loads(Path("samples/1099-g-fake.json").read_text(encoding="utf-8"))
+REFUND = json.loads(Path("samples/1099-g-refund-fake.json").read_text(encoding="utf-8"))
 DIV = json.loads(Path("samples/1099-div-fake.json").read_text(encoding="utf-8"))
 
 
 def row(form="1099-INT", **values):
-    names = {"payer": "Payer", "tsj": "TSJ", "state": "State"}
-    cells = {c: Cell(c, "1", "", (0, 0, 9, 9), False) for c in payers.SHEETS[form].needed}
+    sheet = payers.SHEETS[form]
+    names = {"payer": sheet.payer, "tsj": sheet.person, "state": "State"}
+    if not sheet.person:
+        values.pop("tsj", None)
+    cells = {c: Cell(c, "1", "", (0, 0, 9, 9), False) for c in sheet.needed}
     for key, value in values.items():
         column = names.get(key) or payers.SHEETS[form].columns[key.strip("b")]
         cells[column] = replace(cells[column], value=value)
@@ -76,10 +81,10 @@ def go(tmp_path):
     return run
 
 
-@pytest.mark.parametrize("data", [INT, DIV])
+@pytest.mark.parametrize("data", [INT, DIV, G, REFUND])
 @pytest.mark.parametrize("start", ["no row", "blank row", "other payer"])
 def test_a_new_payer_gets_its_own_row_once(go, data, start):
-    form = data["form"]
+    form = next(k for k, s in payers.SHEETS.items() if s == payers.sheet_of(data))
     screen = FakeScreen(*{"no row": [], "blank row": [row(form)], "other payer": [row(form, payer="OTHER", tsj="T")]}[start],
                         form=form)
     assert "Nothing was typed" in go(screen, "plan", data) and screen.typed == []
@@ -137,6 +142,17 @@ def test_type_needs_approval(go):
 def test_a_form_that_cannot_be_placed_is_refused_whole(changes, reason):
     with pytest.raises(Stop, match=reason):
         payers.load({**INT, **changes}, "TEST01")
+
+
+@pytest.mark.parametrize("data, changes, reason", [
+    (G, {"recipient": "J"}, "T or S"), (G, {"boxes": {"1": 5, "2": 5}}, "either"), (G, {"boxes": {"4": 5}}, "either"),
+    (G, {"boxes": {"1": 5, "7": 5}}, "box 7"), (G, {"state": ""}, "without a state"), (G, {"state_id": "1"}, "state ID"),
+    (REFUND, {"tax_year": 2024}, "box 3"), (REFUND, {"boxes": {"2": 5, "4": 1}}, "box 4"), (REFUND, {"state": ""}, "a state"),
+])
+def test_a_1099_g_goes_to_one_of_two_statements(data, changes, reason):
+    assert payers.sheet_of({**G, "recipient": "S"}).columns["1"] == "Spouse Amount"
+    with pytest.raises(Stop, match=reason):
+        payers.load({**data, **changes}, "TEST01")
 
 
 def test_parts_larger_than_their_total_are_questioned():

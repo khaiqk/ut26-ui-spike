@@ -12,6 +12,7 @@
 | Broker (consolidated 1099) | [broker.md](broker.md) | empty |
 | 1099R | [1099r.md](1099r.md) | empty |
 | SSA-1099 | [ssa1099.md](ssa1099.md) | empty |
+| Income and Refunds (1099-G) | [1099-g.md](1099-g.md) | two statements, tried |
 | MortgInt (1098) | [mortgint.md](mortgint.md) | empty |
 | A (itemized deductions) | [a.md](a.md) | with data |
 | K1, K1-2, K1-3 (1065, 1120S) | [k1.md](k1.md), [k1-2.md](k1-2.md), [k1-3.md](k1-3.md) | unit 1, with data |

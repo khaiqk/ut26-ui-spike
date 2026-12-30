@@ -1,0 +1,14 @@
+{
+ "note": "Made up. The prefix 07 is not one the IRS assigns.",
+ "form": "1099-G",
+ "year": 2026,
+ "recipient": "T",
+ "ein": "07-7778889",
+ "payer": "SAMPLE UNEMPLOYMENT OFFICE",
+ "boxes": {
+  "1": 5200,
+  "4": 520,
+  "11": 180
+ },
+ "state": "NC"
+}
