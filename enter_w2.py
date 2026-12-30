@@ -265,8 +265,11 @@ class Screen:
         if over:
             send_keys("{HOME}+{END}")
         send_keys(text, with_spaces=True)
-        time.sleep(0.3)
-        now = self.focus()
+        for _ in range(8):  # UltraTax can be slow to show the last characters
+            time.sleep(0.3)
+            now = self.focus()
+            if now.field != field or not w2.partly(now.value, text):
+                break
         if now.field != field:
             raise Stop(f"the keyboard left field {field} while typing")
         return now.value
@@ -327,7 +330,7 @@ class Screen:
         to the edge of the tree, where UltraTax's tooltip covers it or the screen opens without the keyboard."""
         for attempt in range(3):
             try:
-                self._click("TreeItem", "Itemized Deductions")
+                self._click_once("TreeItem", "Itemized Deductions")  # no use trying again before the units are folded
                 if self._wait_for_screen(seconds=5) == "A":
                     return
                 reason = "Itemized Deductions did not open"

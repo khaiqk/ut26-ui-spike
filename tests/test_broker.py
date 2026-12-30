@@ -20,7 +20,7 @@ ORDER = [20000, 20001, 20002, 20003, 20008, 20009, 20010, 20011, 20012, 20021, 2
 
 
 def blank_unit():
-    return {"fields": {f: "" for f in [*ORDER, broker.TSJ]}, "int": [], "div": [], "sales": [], "div foreign": []}
+    return {"fields": {f: "" for f in [*ORDER, broker.TSJ]}, "int": [], "div": [], "sales": [], "div foreign": [], "distributions": []}
 
 
 class FakeScreen:
@@ -212,7 +212,7 @@ def test_last_years_unit_is_filled_in(go):
     (sale(acquired="VARIOUS"), "Various"), (sale(term="L"), "term"), (sale(sold="06/15/2025"), "outside the year"),
     (sale(adjustment="5"), "code"), (sale(code="W"), "code"), (sale(covered=None), "basis"), (sale(cusip="1"), "cusip"),
     (sale(acquired="02/10/1969"), "1970"), (sale(desc=""), "description"), (sale(cost="-1"), "negative"), (changed(misc={"3": 1}), "misc"),
-    (changed(corrected=True), "corrected"), (changed(int={"1": 5, "14": 5}), "box 14"), (changed(div={"1a": 5, "3": 5}), "box 3"),
+    (changed(corrected=True), "corrected"), (changed(int={"1": 5, "14": 5}), "box 14"), (changed(div={"1a": 5, "3": -5}), "negative"), (changed(div={"1a": 5, "14": 5}), "box 14"),
     (changed(div={"1a": 5, "7": 1}), "how much of the income is foreign"), (changed(foreign_income="all"), "int and div apart"), (changed(int=None, div=None, sales=None), "without"),
     (changed(ein="123"), "EIN"),
 ])
@@ -250,3 +250,30 @@ def test_bond_premium_of_a_consolidated_form_is_a_second_line(go):
     screen, data = FakeScreen(), changed(int={"1": 400, "11": 25})
     assert "is finished" in go(screen, "type", data)
     assert [(r["Interest Income"].value, r["Type Code"].value) for r in screen.unit["int"]] == [("400", ""), ("25", "6")]
+
+
+@pytest.mark.parametrize("div, rows", [({"1a": 460, "3": 150, "9": 70, "10": 40}, 1), ({"3": 150}, 0)])
+def test_distributions_go_into_their_own_record(go, div, rows):
+    screen, data = FakeScreen(), changed(div=div)
+    assert "basis" in go(screen, "type", data)
+    held = {c: cell.value for c, cell in screen.unit["distributions"][0].items() if cell.value}
+    assert held["Nondividend Distribution"] == "150" and held["Year of Distribution"] == "2026" and "TSJ" not in held
+    assert len(screen.unit["div"]) == rows and len(screen.unit["distributions"]) == 1
+    with pytest.raises(Stop, match="STOP above"):
+        go(screen, "type", data)
+
+
+@pytest.mark.parametrize("year, stops", [("2025", False), ("2026", True)])
+def test_the_record_of_an_earlier_year_stays(go, year, stops):
+    screen = FakeScreen()
+    screen.part = "distributions"
+    screen.add_row()
+    screen.part, row = None, screen.unit["distributions"][0]
+    for column, value in (("Payer", "SAMPLE BROKERAGE ONE"), ("Year of Distribution", year), ("Nondividend Distribution", "9")):
+        row[column] = replace(row[column], value=value)
+    if stops:
+        with pytest.raises(Stop, match="not on this form"):
+            go(screen, "type", changed(div={"3": 150}))
+    else:
+        go(screen, "type", changed(div={"3": 150}))
+        assert [r["Nondividend Distribution"].value for r in screen.unit["distributions"]] == ["9", "150"]

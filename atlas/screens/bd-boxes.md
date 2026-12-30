@@ -20,7 +20,7 @@ From Thomson Reuters' own tables, read on 2026-12-30, and tried the same day wit
 | DIV 12 | Tax Exempt Amount | includes box 13 |
 | DIV 13 | AMT Exempt Div (PAB) | again |
 | DIV 7 | Foreign Tax Paid | hidden column |
-| DIV 3, 9, 10 | General > Info, Record of nondividend & liquidating distributions | a record; the taxable part is a sale that a person enters |
+| DIV 3, 9, 10 | General > Info, Record of nondividend & liquidating distributions; for a consolidated 1099 the same record on Broker | a record; the taxable part is a sale that a person enters |
 
 ## Bond premium
 

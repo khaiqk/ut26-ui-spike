@@ -662,7 +662,7 @@ def test_units_that_push_the_next_folder_away_are_folded(answers, folded):
         screen.answer = next(way)
         if isinstance(screen.answer, Stop):
             raise screen.answer
-    screen._click, screen._wait_for_screen = click, lambda seconds: screen.answer
+    screen._click_once, screen._wait_for_screen = click, lambda seconds: screen.answer
     screen._fold_units = lambda: folds.append(1)
     if answers[-1] == "A":
         screen.go_elsewhere()
@@ -670,3 +670,9 @@ def test_units_that_push_the_next_folder_away_are_folded(answers, folded):
         with pytest.raises(Stop, match="did not open"):
             screen.go_elsewhere()
     assert len(folds) == folded
+
+
+@pytest.mark.parametrize("shown, text, yes", [("TRIAL BR", "TRIAL BROKERAGE", True), ("", "5", True), ("TRIAL BROKERAGE", "TRIAL BROKERAGE", False),
+                                              ("OTHER", "TRIAL BROKERAGE", False), ("1,234", "1234", False)])
+def test_a_field_that_shows_only_the_beginning_is_read_again(shown, text, yes):
+    assert w2.partly(shown, text) is yes

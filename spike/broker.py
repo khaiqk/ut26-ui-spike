@@ -32,6 +32,8 @@ SHEETS = {
 SHEETS |= {f"{part} foreign": replace(sheet, field=SHEETS[part].field, screen="Broker", person="") for part, sheet in
            (("int", payers.with_foreign("1099-INT")), ("div", payers.with_foreign("1099-DIV")))}
 SHEETS["int premium"] = replace(payers.SHEETS["premium"], field=SHEETS["int"].field, screen="Broker", person="")
+# Boxes 3, 9 and 10 of the 1099-DIV: a statement that has a button and no field, so 0.
+SHEETS["distributions"] = replace(payers.SHEETS["distributions"], screen="Broker", person="")
 # Tab passes by the field of a statement once it shows a total: (anchor, way from its middle), at 125% scaling.
 BESIDE = {"int": (20009, (-100, 201)), "div": (20009, (-1081, 322)), "sales": (20024, (-112, -201))}
 BESIDE |= {f"{part} foreign": BESIDE[part] for part in ("int", "div")} | {"int premium": BESIDE["int"]}
@@ -62,10 +64,13 @@ def load(data: dict, client: str) -> tuple:
             one |= {k: v for k, v in (("foreign_income", said.get(part)), ("foreign_country", data.get("foreign_country"))) if v}
             foreign = " foreign" if payers.sheet_of(one).foreign else ""
             rest, premium = payers.without_premium(one)
-            _, _, texts = payers.load(rest, client, SHEETS[part + foreign])
-            parts[part + foreign] = [texts]
+            rest, record = payers.without_distributions(rest)
+            if clean_amounts(rest["boxes"]) or not record:
+                parts[part + foreign] = [payers.load(rest, client, SHEETS[part + foreign])[2]]
             if premium:
                 parts["int premium"] = [{c: t for c, t in premium.items() if c != payers.SHEETS["premium"].person}]
+            if record:
+                parts["distributions"] = [{c: t for c, t in record.items() if c != payers.SHEETS["distributions"].person}]
             findings += payers.check_boxes(one)
             amounts.update({f"{part} {box}": value for box, value in data[part].items()})
     if data.get("sales"):
@@ -155,8 +160,11 @@ def check_worked_out(row: dict, texts: dict) -> None:
 
 def match_rows(sheet, rows: list, wanted: list) -> tuple:
     """(index of the row for each of `wanted` or None, indexes of rows that are none of them). Two equal sales are
-    two rows."""
-    free, found = [i for i, r in enumerate(rows) if not payers.is_blank(r, sheet) and not payers.of_other_kind(r, sheet)], []
+    two rows. The record of distributions keeps those of earlier years, which do not count."""
+    def ours(row):
+        return (not payers.is_blank(row, sheet) and not payers.of_other_kind(row, sheet)
+                and not (sheet.year and row[sheet.year].value not in ("", wanted[0][sheet.year])))
+    free, found = [i for i, r in enumerate(rows) if ours(r)], []
     for texts in wanted:
         for index in free:
             try:

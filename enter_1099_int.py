@@ -86,8 +86,14 @@ class Screen:
             time.sleep(0.5)
         self._editor(cell, "")
         send_keys(text, with_spaces=True)
-        time.sleep(0.3)
-        self._editor(cell, text)
+        for last in (False,) * 7 + (True,):  # UltraTax can be slow to show the last characters
+            time.sleep(0.3)
+            try:
+                self._editor(cell, text)
+                break
+            except Stop:
+                if last:
+                    raise
         send_keys("{TAB}")
         time.sleep(0.7)
 

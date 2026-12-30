@@ -165,7 +165,7 @@ A form with foreign tax also needs `foreign_income`, which a 1099 does not show 
 `enter_form.py` enters a form that is one screen of plain fields, so far the SSA-1099. Every person gets a unit; a second form of the same person is left to a person.
 
 `enter_broker.py` enters a consolidated 1099 as one unit of Income > Broker: EIN, payer, account and person, the interest
-and dividend statements (boxes as above), margin interest, and **every sale as its own row**. It compares the gain and the
+and dividend statements (boxes as above; 3, 9 and 10 of the 1099-DIV go to a record that does not reach the return), margin interest, and **every sale as its own row**. It compares the gain and the
 short or long term that UltraTax works out with the form. Refused: 1099-MISC and OID parts, digital assets, "various" as a
 date, totals per group, negative amounts. The unit is found by EIN and account, so two accounts at one broker are two units.
 A sale takes about a minute, so a statement with hundreds of sales is not practical yet.

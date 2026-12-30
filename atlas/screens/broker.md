@@ -47,7 +47,11 @@ screenshots.
 - **Statements of the interest and dividend boxes** (read 2026-12-30, `st-brint`, `st-brdiv`): the grids of
   [bd-interest.md](bd-interest.md) and [bd-dividend.md](bd-dividend.md) with a column F S instead of TSJ. Tax withheld and
   the other boxes of the 1099-INT and 1099-DIV go there. Tab stops at 20010, 20011 and 20021 while they are blank.
-- The other two S buttons (nondividend distributions, Basis other than actual cost) were not opened.
+- **Record of nondividend & liquidating distributions**: Tab stops on its S button after 20015, and the button is known by
+  its name. The grid has the columns Payer, Year of Distribution, Nondividend Distribution, Cash Liquidation Distribution,
+  Noncash Liquidation Distribution and Do Not Proforma. Rows of other years stay as they are. After Done the keyboard is
+  back on the button. It is a record only: a person has to compare it with the basis.
+- The S button of Basis other than actual cost was not opened.
 - The screen says to enter only information not entered elsewhere: the same 1099 must not go to B&D as well.
 - Typed on 2026-12-30: a whole made-up form with three sales. **Tab passes by 20010, 20011 and 20021 once they show a
   total**; a click on them opens the statement. A unit whose total Tab passes by therefore holds amounts.

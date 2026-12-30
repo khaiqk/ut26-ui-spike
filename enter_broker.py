@@ -21,7 +21,7 @@ import enter_1099_int
 import enter_form
 import enter_w2
 from explore import load_policy
-from spike import broker, ein, guard, screens
+from spike import broker, ein, guard, screens, windows
 from spike.entries import Ledger, LedgerError, NotCleared
 from spike.interest import Stop
 
@@ -35,7 +35,7 @@ class Screen(enter_form.Screen):
     def units(self) -> list:
         """field -> value of every unit. With a single one there may be no menu: then it is the one shown."""
         # Tab passes by a total that is not blank.
-        return [values | {s.field: "filled" for s in broker.SHEETS.values() if s.field not in values}
+        return [values | {s.field: "filled" for s in broker.SHEETS.values() if s.field and s.field not in values}
                 for values in super().units()]
 
     def open_part(self, part: str) -> None:
@@ -44,6 +44,9 @@ class Screen(enter_form.Screen):
         self._statement = enter_1099.Statement(self._process, self._client, self._year, sheet, part)
         for name in ("rows", "all_rows", "activate", "add_row", "type_into"):
             setattr(self, name, getattr(self._statement, name))
+        if not sheet.field:
+            self._open_record()
+            return
         anchor, way = broker.BESIDE[part]
         for target in (sheet.field, anchor):
             self.go_to_top()
@@ -59,6 +62,16 @@ class Screen(enter_form.Screen):
                 self.click_statement(self.places({sheet.field: way})[sheet.field], sheet.field)
                 return
         raise Stop(f"the field of the statement {part} was not reached")
+
+    def _open_record(self) -> None:
+        """The statement for boxes 3, 9 and 10 of the 1099-DIV: Tab stops on its button, which is known by its name."""
+        self.go_to_top()
+        for _ in range(40):
+            if self.focus().field == 0 and enter_1099.RECORD in (windows.focused_info().name or ""):
+                self.open_statement(0)
+                return
+            self.forward()
+        raise Stop("the record of nondividend distributions was not reached")
 
     def done(self, part: str) -> None:
         self._press_done()

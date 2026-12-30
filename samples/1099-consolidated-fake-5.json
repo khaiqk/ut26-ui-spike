@@ -1,0 +1,16 @@
+{
+ "note": "Made up. The prefix 07 is not one the IRS assigns.",
+ "form": "1099-CONSOLIDATED",
+ "year": 2026,
+ "recipient": "T",
+ "ein": "07-6465666",
+ "payer": "TRIAL BROKERAGE FIVE",
+ "account": "TEST-9005",
+ "div": {
+  "1a": 460,
+  "1b": 300,
+  "3": 150,
+  "9": 70,
+  "10": 40
+ }
+}

@@ -226,6 +226,21 @@ def without_premium(data: dict) -> tuple:
                   sheet.columns["11 and 12"]: amount_text(sum(premium.values()))}
 
 
+def without_distributions(data: dict) -> tuple:
+    """(the data without boxes 3, 9 and 10 of a 1099-DIV, column -> text of the record about them or None)."""
+    apart = {b: c for b, c in clean_amounts(data["boxes"]).items() if b in RECORD_BOXES} if data.get("form") == "1099-DIV" else {}
+    if not apart:
+        return data, None
+    if min(apart.values()) < 0:
+        raise Stop("a negative amount: a person has to look at this form")
+    rest = {**data, "boxes": {b: v for b, v in data["boxes"].items() if str(b).strip().lower() not in apart}}
+    if max(apart.values()) < 50:
+        return rest, None
+    sheet = SHEETS["distributions"]
+    return rest, {sheet.payer: data["payer"].strip(), sheet.person: data["recipient"], sheet.year: str(data["year"])} | {
+        sheet.columns[b]: amount_text(c) for b, c in apart.items() if c >= 50}
+
+
 def parts(data: dict, client: str) -> tuple:
     """(Form of the whole document, [(Sheet, column -> text)]): one row to type, or two for a 1099-INT with bond
     premium, and for a 1099-DIV with nondividend or liquidating distributions, which have a record of their own."""
@@ -236,24 +251,17 @@ def parts(data: dict, client: str) -> tuple:
     if premium:
         form, sheet, texts = load(data, client)
         return replace(form, amounts=whole), [(sheet, texts), (SHEETS["premium"], premium)]
-    boxes = clean_amounts(data["boxes"])
-    apart = {b: c for b, c in boxes.items() if b in RECORD_BOXES} if data.get("form") == "1099-DIV" else {}
-    if not apart:
-        form, sheet, texts = load(data, client)
-        return form, [(sheet, texts)]
-    if min(apart.values()) < 0:
-        raise Stop("a negative amount: a person has to look at this form")
-    rest, rows = {b: v for b, v in data["boxes"].items() if str(b).strip().lower() not in apart}, []
-    if clean_amounts(rest):
-        form, sheet, texts = load({**data, "boxes": rest}, client)
+    rest, record = without_distributions(data)
+    if record is None:
+        form, sheet, texts = load(rest, client)
+        return replace(form, amounts=whole), [(sheet, texts)]
+    rows = []
+    if clean_amounts(rest["boxes"]):
+        form, sheet, texts = load(rest, client)
         rows.append((sheet, texts))
     else:  # nothing but distributions: load() would find no amount, but its other checks count
         form, _, _ = load({**data, "boxes": {"1a": 1}}, client)
-    record = SHEETS["distributions"]
-    texts = {record.payer: data["payer"].strip(), record.person: data["recipient"], record.year: str(data["year"])}
-    texts.update({record.columns[b]: amount_text(c) for b, c in apart.items() if c >= 50})
-    rows.append((record, texts))
-    return replace(form, amounts=data["boxes"]), rows
+    return replace(form, amounts=whole), rows + [(SHEETS["distributions"], record)]
 
 
 def as_typed(form: Form, sheet: Sheet, texts: dict) -> Form:

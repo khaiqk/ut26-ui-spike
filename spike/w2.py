@@ -297,6 +297,12 @@ def _type(screen, entry, focus, report) -> None:
         report(f"  {entry.label}: typed")
 
 
+def partly(shown: str, text: str) -> bool:
+    """Whether a field shows only the beginning of what was typed."""
+    shown, text = shown.strip().casefold(), text.strip().casefold()
+    return len(shown) < len(text) and text.startswith(shown)
+
+
 def overrule_allowed(message: str, entries: dict, fields=TYPE_OVER) -> bool:
     """Whether UltraTax's Overrule notice is about a calculated box 3 to 6 or 16 that got the amount on the form."""
     told = re.match(r"You have overruled a Calculated field from '([^']+)' to '([^']+)'", message)
