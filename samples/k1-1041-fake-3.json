@@ -1,0 +1,29 @@
+{
+ "note": "Made up. The prefix 07 is not one the IRS assigns.",
+ "form": "K-1 1041",
+ "year": 2026,
+ "recipient": "T",
+ "ein": "07-9495969",
+ "name": "TRIAL FAMILY TRUST",
+ "address": "660 TRIAL ROAD",
+ "city": "CARY",
+ "address_state": "NC",
+ "zip": "27511",
+ "state": "NC",
+ "passive_code": 3,
+ "niit_code": 1,
+ "boxes": {
+  "1": 310,
+  "2a": 420,
+  "2b": 300,
+  "4a": 800,
+  "12A": 90,
+  "12B": -20,
+  "12D": 35,
+  "12G after 1986": 60,
+  "12J": 15
+ },
+ "qbi": {
+  "reit_dividends": 55
+ }
+}

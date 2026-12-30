@@ -28,7 +28,8 @@ in brackets is the column "State, if different".
 | K1TQBI | QBI | 14I | 9, 10, 11, 12 | ordinary, rental, other rental, section 1231 |
 | K1TQBI | QBI | 14I | 13, 16, 17, 8 | section 179, W-2 wages, UBIA, specified service business |
 
-`enter_k1.py` types box 4c into 39. Not typed, and refused: 12B to 12J, 13C and later, 14A (in the statement of interest),
+`enter_k1.py` types box 4c into 39. Boxes 12B to 12J are typed too; 12G must say `before 1987` or
+`after 1986`. Typed and read back so far: 12A, 12B, 12D, 12G after 1986, 12J and the REIT dividend. Refused: 13C and later, 14A (in the statement of interest),
 14B, grantor trusts, state amounts. Box 14E is only reported.
 
 - A click on the empty folder shows a blank K1T and creates nothing. The unit appears in the tree with the first data.
