@@ -163,7 +163,7 @@ def test_type_needs_approval(go):
 
 @pytest.mark.parametrize("changes, reason", [
     ({"boxes": {"1": 5, "14": 1}}, "box 14"), ({"boxes": {"1": -5}}, "negative"), ({"corrected": True}, "corrected"),
-    ({"state": ""}, "without a state"), ({"payer": "A{TAB}"}, "not typed"), ({"cusip": "1"}, "cusip"),
+    ({"state": ""}, "without a state"), ({"payer": "A{TAB}"}, "not typed"), ({"box14": "1"}, "box14"),
 ])
 def test_a_form_that_cannot_be_placed_is_refused_whole(changes, reason):
     with pytest.raises(Stop, match=reason):
@@ -479,3 +479,11 @@ def test_a_stop_on_either_line_can_be_resumed(go, stop_at):
     screen.type_into = real
     assert "is finished" in go(screen, "resume", PREMIUM)
     assert lines_of(screen) == [("PREMIUM BANK", "", "540"), ("PREMIUM BANK", "6", "40")]
+
+
+def test_marks_that_change_no_figure_are_told_and_not_typed():
+    data = {"form": "1099-INT", "year": 2026, "recipient": "T", "ein": "07-1112223", "payer": "BOND BANK",
+            "boxes": {"1": 50}, "cusip": "912828XX0", "fatca": True}
+    texts = payers.load(data, "TEST01")[2]
+    assert "912828XX0" not in texts.values()
+    assert {"cusip", "fatca"} <= {f.code for f in payers.check_boxes(data)}

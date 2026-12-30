@@ -83,7 +83,7 @@ SHEETS = {
 }
 FORMS = ("1099-INT", "1099-DIV", "1099-G")
 KNOWN_G = {"tax_year", "trade_or_business", "farm"}  # box 3, box 8, and the description of the unit in the folder Farm
-KNOWN = {"form", "year", "recipient", "ein", "payer", "account", "boxes", "state", "state_id", "corrected", "note",
+KNOWN = {"cusip", "fatca", "form", "year", "recipient", "ein", "payer", "account", "boxes", "state", "state_id", "corrected", "note",
          "person", "foreign_income", "foreign_country"}
 # Form -> (box of the foreign tax, {what `foreign_income` may name: its column}). These columns are hidden at first.
 FOREIGN_PARTS = {"1099-INT": ("6", {"interest": "Foreign Amt (If different)"}),
@@ -296,6 +296,10 @@ def check_boxes(data: dict) -> list:
         if cents.get("12"):
             ask("us-premium", "box 12 is subtracted on the federal return only: a person has to say whether the state "
                 "subtracts box 3 before or after it")
+    # They change no figure on the return, and the statement has no agreed column for them.
+    for key, name in (("cusip", "the CUSIP number of a bond (1099-INT box 14)"), ("fatca", "the FATCA mark (1099-DIV box 11)")):
+        if data.get(key):
+            ask(key, f"{name} is not typed")
     if data.get("foreign_country"):
         ask("country", f"the country {data['foreign_country']!r} is not typed: the screen has one field for all payers together")
     kinds = [sheet for sheet, _ in government(data)] if data["form"] == "1099-G" else []

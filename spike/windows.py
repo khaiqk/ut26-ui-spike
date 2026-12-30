@@ -194,3 +194,16 @@ def desktop_ready(seconds=600) -> bool:
             return False
         time.sleep(0.5)
     return True
+
+
+def click(point: tuple) -> None:
+    """A click that stops the script, instead of failing on it, when the session has no screen to click on."""
+    import pywintypes
+    from pywinauto import mouse
+
+    from spike.interest import Stop
+
+    try:
+        mouse.click(coords=point)
+    except pywintypes.error as error:
+        raise Stop("the screen is gone: the Remote Desktop window was minimized or closed") from error

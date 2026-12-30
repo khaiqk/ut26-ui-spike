@@ -168,7 +168,7 @@ class Screen:
         point, line = windows.menu_point(menu, place), windows.menu_point(menu, found - 1)
         if not point or not line or point[1] > line[1]:
             raise Stop("the place of a W-2 unit in the menu is not certain")
-        mouse.click(coords=point)
+        windows.click(point)
         time.sleep(1)
         return found
 
@@ -228,7 +228,7 @@ class Screen:
         point = left + TSJ_OFFSET[0], top + TSJ_OFFSET[1]
         if not any(i.automation_id == PANE_ID for i in windows.infos_at(*point)):
             raise Stop("something covers the field T, S")
-        mouse.click(coords=point)
+        windows.click(point)
         time.sleep(0.5)
         return self.focus()
 
@@ -264,7 +264,7 @@ class Screen:
         if not any(i.automation_id == PANE_ID for i in windows.infos_at(*point)):
             raise Stop("something covers the field, or it is out of view")
         trace("click a field")
-        mouse.click(coords=point)
+        windows.click(point)
         time.sleep(0.5)
 
     def type_text(self, field: int, text: str, over="") -> str:
@@ -326,7 +326,7 @@ class Screen:
         if reason:
             raise Stop(f"{name}: {reason}")
         trace(f"click {kind} {name if kind != 'TreeItem' or name in UNIT_FOLDERS else 'line'}")
-        mouse.click(coords=point)
+        windows.click(point)
         # UltraTax crashed three times while a screen was being replaced: leave it alone until that is done, instead
         # of asking Windows for its controls at once. Whether that was the cause is not known.
         time.sleep(1.6 if kind in ("TabItem", "TreeItem") else 0.8)
