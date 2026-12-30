@@ -1,0 +1,13 @@
+{
+ "note": "Made up. The prefix 07 is not one the IRS assigns.",
+ "form": "1099-G",
+ "year": 2026,
+ "recipient": "T",
+ "ein": "07-9990002",
+ "payer": "PRACTICE TAX DEPARTMENT",
+ "boxes": {
+  "2": 268
+ },
+ "tax_year": 2025,
+ "state": "VA"
+}

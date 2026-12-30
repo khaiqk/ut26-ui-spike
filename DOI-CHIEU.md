@@ -1,6 +1,6 @@
 # Bảng đối chiếu trên Form View
 
-Soạn 2026-12-30. Cộng từ các form giả đã nhập vào client thử (27 form, trừ SSA-1099 của S đã xóa). Đây là số **do các form giả đóng góp**, tính từ dữ liệu
+Soạn 2026-12-30. Cộng từ các form giả đã nhập vào client thử (28 form, trừ SSA-1099 của S đã xóa). Đây là số **do các form giả đóng góp**, tính từ dữ liệu
 nhập, chưa ai so với tờ khai. Client còn dữ liệu năm trước (Business, Rent & Royalty, IRA...), nên tổng của một dòng có
 thể lớn hơn. Khi lệch, so theo từng payer ở phần "Gồm".
 
@@ -73,7 +73,7 @@ Thu nhập đã trừ section 179. Chưa nhập basis và at-risk, nên UltraTax
 | [ ] | Schedule 1, excess deductions (1041 box 11 mã A) | 1,230 | 480 + 750 |
 | [ ] | Backup withholding từ trust | 75 | 1041 box 13 mã B |
 | [ ] | Dependent care benefits / tip | 2,000 / 100 | Box 10 và box 8 của TEST EMPLOYER ONE |
-| [ ] | State refund chịu thuế | tối đa 412 | Tùy tờ khai năm trước |
+| [ ] | State refund chịu thuế | tối đa 680 | SAMPLE REVENUE DEPT 412 + PRACTICE TAX DEPARTMENT 268. Tùy tờ khai năm trước |
 | [ ] | Form 8959 và 8960 | có xuất hiện | Thu nhập vượt 200,000 (Single) |
 
 ## E. Tiểu bang (chỉ từ form)
