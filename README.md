@@ -180,6 +180,14 @@ have a place are listed in `atlas/screens/k1-more.md` and `k1t.md`; any other bo
 under `person_handles`: then it is not typed, and the script says that a person has to. Boxes that are lines of a statement
 (other income, other deductions, recapture) need `details`: a description or a type code that a person gives.
 
+
+### Forms of the web portal
+
+`portal.py convert FILE` turns a form of the portal into the data the entry scripts read, in `sessions/portal/`. It lists what
+the portal does not say and what has no place; until both are settled the scripts refuse the result. What a person decides
+goes into a JSON file for `--answers`. `portal.py boxes FILE` shows box by box what the scripts would do. Neither touches
+UltraTax. The table for the ten test forms is in `BANG-PORTAL.md`. There is no script for a 1099-R yet.
+
 ## Whose form is it?
 
 Before `plan` and `type` open anything, all five scripts read General > 1040 and compare the recipient with the form data:

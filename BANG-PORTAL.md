@@ -1,0 +1,319 @@
+# File của web portal: từng box đi đâu
+
+Soạn 2026-12-31, sau bước 1 và 2. **Chưa gõ gì từ các file này vào UltraTax.** Làm lại bằng `python portal.py boxes FILE`.
+
+- **Có chỗ nhập:** quy tắc của script nhận box này khi các thông tin chung (T/S/J, mã passive...) đã có. Đây là kết quả tính
+  từ code, chưa phải kết quả trên màn hình.
+- **Đã gõ thử:** box này đã từng được gõ và đọc lại trên UltraTax với form giả khác. "Chưa" nghĩa là mới thử trên màn hình giả lập.
+- **Chỉ báo:** không gõ, script nhắc người, không chặn form.
+- **Cần người:** thiếu thông tin mà file không có.
+- **Bị từ chối:** cả form không được nhập, không chỉ riêng box đó.
+
+Cả 9 `plan` đều dừng khi đọc file, trước khi chạm UltraTax. SSN trong file cũng không khớp client thử, và chỗ này
+script không cho bỏ qua. Số trong bảng tổng hợp chỉ đếm box; các dòng như tsj hay tên nằm ở cuối mỗi bảng.
+
+| File | Có chỗ nhập | Chỉ báo | Cần người | Bị từ chối |
+|---|---|---|---|---|
+| w2_full | 16 | 0 | 0 | 4 |
+| 1099int_full | 12 | 3 | 1 | 1 |
+| 1099div_full | 16 | 4 | 1 | 0 |
+| 1099g_full | 3 | 0 | 3 | 4 |
+| 1099r_full | 0 | 0 | 0 | 20 |
+| 1099ssa_full | 4 | 0 | 0 | 0 |
+| consolidated_1099_full | 24 | 7 | 2 | 10 |
+| k1_1065_full | 26 | 1 | 2 | 4 |
+| k1_1120s_full | 20 | 1 | 2 | 2 |
+| k1_1041_full | 21 | 0 | 1 | 0 |
+
+
+### w2_full.json
+
+| Box | Kết quả | Lý do hoặc ghi chú | Đã gõ thử |
+|---|---|---|---|
+| 1 | có chỗ nhập |  | có |
+| 2 | có chỗ nhập |  | có |
+| 3 | có chỗ nhập |  | có |
+| 4 | có chỗ nhập |  | có |
+| 5 | có chỗ nhập |  | có |
+| 6 | có chỗ nhập |  | có |
+| 7 | có chỗ nhập |  | có |
+| 8 | có chỗ nhập |  | có |
+| 10 | có chỗ nhập |  | có |
+| 11 | có chỗ nhập |  | có |
+| 12 TEST 24 | bị từ chối | không phải mã box 12 (một hoặc hai chữ cái) |  |
+| 12 TEST 26 | bị từ chối | không phải mã box 12 (một hoặc hai chữ cái) |  |
+| 12 TEST 28 | bị từ chối | không phải mã box 12 (một hoặc hai chữ cái) |  |
+| 12 TEST 30 | bị từ chối | không phải mã box 12 (một hoặc hai chữ cái) |  |
+| 13 statutory | có chỗ nhập |  | có |
+| 13 retirement | có chỗ nhập |  | có |
+| 13 third_party_sick | có chỗ nhập |  | có |
+| 14 TEST 35 | có chỗ nhập |  | có |
+| state 1 | có chỗ nhập |  | có |
+| state 2 | có chỗ nhập |  | có |
+| tsj | cần người | T hay S | |
+| employer, control_number | có chỗ nhập |  | |
+| địa chỉ employee | không gõ, chỉ báo | UltraTax đã có địa chỉ client | |
+
+### 1099int_full.json
+
+| Box | Kết quả | Lý do hoặc ghi chú | Đã gõ thử |
+|---|---|---|---|
+| 1 | có chỗ nhập |  | có |
+| 2 | có chỗ nhập |  | có |
+| 3 | có chỗ nhập |  | có |
+| 4 | có chỗ nhập |  | có |
+| 5 | có chỗ nhập |  | chưa |
+| 6 | cần người | phần thu nhập nước ngoài là bao nhiêu |  |
+| 8 | có chỗ nhập | người điền phần thuộc bang của client | có |
+| 9 | có chỗ nhập | lớn hơn box tổng của nó: script hỏi lại | có |
+| 10 | có chỗ nhập | cộng vào tiền lãi; người xem có phần miễn thuế không | có |
+| 11 | có chỗ nhập | lớn hơn box tổng của nó: script hỏi lại; thành dòng thứ hai, mã 6; chưa xác nhận Schedule B trừ khoản này | có |
+| 12 | có chỗ nhập | lớn hơn box tổng của nó: script hỏi lại; thành dòng thứ hai, mã 6; chưa xác nhận Schedule B trừ khoản này; người quyết định cách tính cho bang | có |
+| 13 | bị từ chối | nhập được khi nhỏ hơn box 8; file này box 13 (3,222.19) lớn hơn box 8 (2,666.64) nên cả form bị từ chối |  |
+| 7 | không gõ, chỉ báo | tên quốc gia không gõ: màn hình chỉ có một ô chung |  |
+| 14 | không gõ, chỉ báo | số CUSIP không gõ |  |
+| fatca | không gõ, chỉ báo | dấu FATCA không gõ |  |
+| state 1 | có chỗ nhập |  | có |
+| state 2 | có chỗ nhập |  | có |
+| tsj | cần người | T, S hay J | |
+| recipient_name | cần người | file không có tên người nhận để so với client | |
+| state 1 và 2 cùng lúc | bị từ chối | một dòng của bảng chỉ có một bang | |
+
+### 1099div_full.json
+
+| Box | Kết quả | Lý do hoặc ghi chú | Đã gõ thử |
+|---|---|---|---|
+| 1a | có chỗ nhập |  | có |
+| 1b | có chỗ nhập | lớn hơn box tổng của nó: script hỏi lại | có |
+| 2a | có chỗ nhập |  | có |
+| 2b | có chỗ nhập | lớn hơn box tổng của nó: script hỏi lại | có |
+| 2c | có chỗ nhập | lớn hơn box tổng của nó: script hỏi lại | chưa |
+| 2d | có chỗ nhập | lớn hơn box tổng của nó: script hỏi lại | chưa |
+| 2e | không gõ, chỉ báo | cá nhân ở Mỹ không cần, theo hướng dẫn của UltraTax; không chặn form |  |
+| 2f | không gõ, chỉ báo | cá nhân ở Mỹ không cần, theo hướng dẫn của UltraTax; không chặn form |  |
+| 3 | có chỗ nhập | vào bảng ghi nhận, không tự lên tờ khai: người so với basis | có |
+| 4 | có chỗ nhập |  | có |
+| 5 | có chỗ nhập | lớn hơn box tổng của nó: script hỏi lại | có |
+| 6 | có chỗ nhập |  | chưa |
+| 7 | cần người | phần thu nhập nước ngoài là bao nhiêu |  |
+| 9 | có chỗ nhập | vào bảng ghi nhận, không tự lên tờ khai: người so với basis | có |
+| 10 | có chỗ nhập | vào bảng ghi nhận, không tự lên tờ khai: người so với basis | có |
+| 12 | có chỗ nhập | người điền phần thuộc bang của client | có |
+| 13 | có chỗ nhập | lớn hơn box tổng của nó: script hỏi lại | có |
+| 8 | không gõ, chỉ báo | tên quốc gia không gõ: màn hình chỉ có một ô chung |  |
+| 11 | không gõ, chỉ báo | dấu FATCA không gõ |  |
+| state 1 | có chỗ nhập |  | chưa |
+| state 2 | có chỗ nhập |  | chưa |
+| tsj | cần người | T, S hay J | |
+| recipient_name | cần người | file không có tên người nhận để so với client | |
+| state 1 và 2 cùng lúc | bị từ chối | một dòng của bảng chỉ có một bang | |
+
+### 1099g_full.json
+
+| Box | Kết quả | Lý do hoặc ghi chú | Đã gõ thử |
+|---|---|---|---|
+| 1 | có chỗ nhập |  | có |
+| 2 | bị từ chối | box 3 ghi 2026; màn hình Refunds chỉ nhận hoàn thuế của năm 2025 |  |
+| 4 | cần người | form có bốn khoản chi: box 4 khấu trừ từ khoản nào. Script chưa nhận câu trả lời này |  |
+| 5 | có chỗ nhập |  | có |
+| 6 | có chỗ nhập | vào other income; nếu là của business hoặc farm thì phải sang schedule đó | có |
+| 7 | cần người | thuộc farm nào |  |
+| 9 | cần người | thuộc farm nào |  |
+| 3 | bị từ chối | box 3 ghi 2026; màn hình Refunds chỉ nhận hoàn thuế của năm 2025 |  |
+| 8 | bị từ chối | box 3 ghi 2026; màn hình Refunds chỉ nhận hoàn thuế của năm 2025 |  |
+| state 1 | bị từ chối | bảng 1099-G không có cột State ID; ngoài ra phải biết thuế bang khấu trừ từ khoản nào |  |
+| tsj | cần người | T hay S | |
+| recipient_name | cần người | file không có tên người nhận để so với client | |
+
+### 1099r_full.json
+
+| Box | Kết quả | Lý do hoặc ghi chú | Đã gõ thử |
+|---|---|---|---|
+| 1 | bị từ chối | chưa có script |  |
+| 2a | bị từ chối | chưa có script |  |
+| 3 | bị từ chối | chưa có script |  |
+| 4 | bị từ chối | chưa có script |  |
+| 5 | bị từ chối | chưa có script |  |
+| 6 | bị từ chối | chưa có script |  |
+| 8 | bị từ chối | chưa có script |  |
+| 9b | bị từ chối | chưa có script |  |
+| 10 | bị từ chối | chưa có script |  |
+| 7 | bị từ chối | chưa có script |  |
+| 8_percent | bị từ chối | chưa có script |  |
+| 9a | bị từ chối | chưa có script |  |
+| 11 | bị từ chối | chưa có script |  |
+| 13 | bị từ chối | chưa có script |  |
+| 2b_not_determined | bị từ chối | chưa có script |  |
+| 2b_total_distribution | bị từ chối | chưa có script |  |
+| ira_sep_simple | bị từ chối | chưa có script |  |
+| 12_fatca | bị từ chối | chưa có script |  |
+| state 1 | bị từ chối | chưa có script |  |
+| state 2 | bị từ chối | chưa có script |  |
+| payer_*, account_number | bị từ chối | chưa có script | |
+| locals 1, 2 | bị từ chối | chưa có script | |
+
+### 1099ssa_full.json
+
+| Box | Kết quả | Lý do hoặc ghi chú | Đã gõ thử |
+|---|---|---|---|
+| 3 | có chỗ nhập |  | có |
+| 4 | có chỗ nhập |  | có |
+| 5 | có chỗ nhập |  | có |
+| 6 | có chỗ nhập |  | có |
+| tsj | cần người | T hay S | |
+| claim_number | không gõ, chỉ báo | script không có ô cho số này | |
+
+### consolidated_1099_full.json
+
+| Box | Kết quả | Lý do hoặc ghi chú | Đã gõ thử |
+|---|---|---|---|
+| 1099-DIV 1a | có chỗ nhập |  | có |
+| 1099-DIV 1b | có chỗ nhập | lớn hơn box tổng của nó: script hỏi lại | có |
+| 1099-DIV 2a | có chỗ nhập |  | có |
+| 1099-DIV 2b | có chỗ nhập | lớn hơn box tổng của nó: script hỏi lại | chưa |
+| 1099-DIV 2c | có chỗ nhập | lớn hơn box tổng của nó: script hỏi lại | chưa |
+| 1099-DIV 2d | có chỗ nhập | lớn hơn box tổng của nó: script hỏi lại | chưa |
+| 1099-DIV 2e | không gõ, chỉ báo | cá nhân ở Mỹ không cần, theo hướng dẫn của UltraTax; không chặn form |  |
+| 1099-DIV 2f | không gõ, chỉ báo | cá nhân ở Mỹ không cần, theo hướng dẫn của UltraTax; không chặn form |  |
+| 1099-DIV 3 | có chỗ nhập | vào bảng ghi nhận, không tự lên tờ khai: người so với basis | có |
+| 1099-DIV 4 | có chỗ nhập |  | có |
+| 1099-DIV 5 | có chỗ nhập | lớn hơn box tổng của nó: script hỏi lại | chưa |
+| 1099-DIV 6 | có chỗ nhập |  | chưa |
+| 1099-DIV 7 | cần người | phần thu nhập nước ngoài là bao nhiêu |  |
+| 1099-DIV 9 | có chỗ nhập | vào bảng ghi nhận, không tự lên tờ khai: người so với basis | có |
+| 1099-DIV 10 | có chỗ nhập | vào bảng ghi nhận, không tự lên tờ khai: người so với basis | có |
+| 1099-DIV 12 | có chỗ nhập | người điền phần thuộc bang của client | có |
+| 1099-DIV 13 | có chỗ nhập | lớn hơn box tổng của nó: script hỏi lại | có |
+| 1099-DIV 8 | không gõ, chỉ báo | tên quốc gia không gõ: màn hình chỉ có một ô chung |  |
+| 1099-DIV 11 | không gõ, chỉ báo | dấu FATCA không gõ |  |
+| 1099-DIV state 1 | bị từ chối | script chưa nhận thuế bang trên consolidated |  |
+| 1099-DIV state 2 | bị từ chối | script chưa nhận thuế bang trên consolidated |  |
+| 1099-INT 1 | có chỗ nhập |  | có |
+| 1099-INT 2 | có chỗ nhập |  | chưa |
+| 1099-INT 3 | có chỗ nhập |  | có |
+| 1099-INT 4 | có chỗ nhập |  | có |
+| 1099-INT 5 | có chỗ nhập |  | chưa |
+| 1099-INT 6 | cần người | phần thu nhập nước ngoài là bao nhiêu |  |
+| 1099-INT 8 | có chỗ nhập | người điền phần thuộc bang của client | có |
+| 1099-INT 9 | có chỗ nhập | lớn hơn box tổng của nó: script hỏi lại | có |
+| 1099-INT 10 | có chỗ nhập | cộng vào tiền lãi; người xem có phần miễn thuế không | chưa |
+| 1099-INT 11 | có chỗ nhập | lớn hơn box tổng của nó: script hỏi lại; thành dòng thứ hai, mã 6; chưa xác nhận Schedule B trừ khoản này | chưa |
+| 1099-INT 12 | có chỗ nhập | lớn hơn box tổng của nó: script hỏi lại; thành dòng thứ hai, mã 6; chưa xác nhận Schedule B trừ khoản này; người quyết định cách tính cho bang | chưa |
+| 1099-INT 13 | bị từ chối | box 13 lớn hơn box 8 nên cả form bị từ chối |  |
+| 1099-INT 7 | không gõ, chỉ báo | tên quốc gia không gõ: màn hình chỉ có một ô chung |  |
+| 1099-INT 14 | không gõ, chỉ báo | số CUSIP không gõ |  |
+| 1099-INT fatca | không gõ, chỉ báo | dấu FATCA không gõ |  |
+| 1099-INT state 1 | bị từ chối | script chưa nhận thuế bang trên consolidated |  |
+| 1099-INT state 2 | bị từ chối | script chưa nhận thuế bang trên consolidated |  |
+| sale 1 | bị từ chối | script chưa có chỗ cho market discount; script chưa có chỗ cho thuế bang của sale; thiếu ngày mua, ngày bán hoặc xác nhận đây là tổng nhóm |  |
+| sale 2 | bị từ chối | script chưa có chỗ cho market discount; script chưa có chỗ cho thuế bang của sale; thiếu ngày mua, ngày bán hoặc xác nhận đây là tổng nhóm |  |
+| sale 3 | bị từ chối | script chưa có chỗ cho market discount; script chưa có chỗ cho thuế bang của sale; thiếu ngày mua, ngày bán hoặc xác nhận đây là tổng nhóm |  |
+| sale 4 | bị từ chối | script chưa có chỗ cho market discount; script chưa có chỗ cho thuế bang của sale; thiếu ngày mua, ngày bán hoặc xác nhận đây là tổng nhóm |  |
+| sale 5 | bị từ chối | script chưa có chỗ cho market discount; script chưa có chỗ cho thuế bang của sale; thiếu ngày mua, ngày bán hoặc xác nhận đây là tổng nhóm; thiếu mã 8949; thiếu kỳ hạn |  |
+| tsj | cần người | T, S hay J | |
+| recipient_name | cần người | file không có tên người nhận để so với client | |
+
+### k1_1065_full.json
+
+| Box | Kết quả | Lý do hoặc ghi chú | Đã gõ thử |
+|---|---|---|---|
+| 1 | có chỗ nhập |  | có |
+| 2 | có chỗ nhập |  | có |
+| 3 | có chỗ nhập |  | chưa |
+| 4a | có chỗ nhập |  | có |
+| 4b | có chỗ nhập |  | chưa |
+| 4c | bị từ chối | chưa xác định được ô |  |
+| 5 | có chỗ nhập |  | có |
+| 6a | có chỗ nhập |  | có |
+| 6b | có chỗ nhập |  | có |
+| 6c | bị từ chối | chưa xác định được ô |  |
+| 7 | có chỗ nhập |  | chưa |
+| 8 | có chỗ nhập |  | có |
+| 9a | có chỗ nhập |  | có |
+| 9b | có chỗ nhập |  | chưa |
+| 9c | có chỗ nhập |  | chưa |
+| 10 | có chỗ nhập |  | có |
+| 12 | có chỗ nhập |  | có |
+| 11A | có chỗ nhập |  | chưa |
+| 11B | cần người | UltraTax tách ba ô: i, ii, iii |  |
+| 13A | có chỗ nhập |  | có |
+| 13B | có chỗ nhập |  | có |
+| 14A | có chỗ nhập |  | có |
+| 14B | có chỗ nhập |  | chưa |
+| 15A | bị từ chối | chưa xác định được ô |  |
+| 15B | bị từ chối | chưa xác định được ô |  |
+| 17A | có chỗ nhập |  | có |
+| 17B | cần người | UltraTax tách sáu ô: section 1231, section 1250, ordinary, short-term, long-term, 28% |  |
+| 18A | có chỗ nhập | người xem phần private activity bond và phần của bang | có |
+| 18B | có chỗ nhập |  | chưa |
+| 19A | có chỗ nhập |  | có |
+| 19B | có chỗ nhập |  | có |
+| 20A | không gõ, chỉ báo | UltraTax tự tính; người so lại |  |
+| 20B | có chỗ nhập |  | chưa |
+| tsj | cần người | T, S hay J | |
+| payer_name | bị từ chối | tên bị cắt, còn dấu "(" mà script không gõ | |
+| passive_code, niit_code, partner_type | cần người | file không có | |
+
+### k1_1120s_full.json
+
+| Box | Kết quả | Lý do hoặc ghi chú | Đã gõ thử |
+|---|---|---|---|
+| 1 | có chỗ nhập |  | có |
+| 2 | có chỗ nhập |  | có |
+| 3 | có chỗ nhập |  | chưa |
+| 4 | có chỗ nhập |  | có |
+| 5a | có chỗ nhập |  | có |
+| 5b | có chỗ nhập |  | có |
+| 6 | có chỗ nhập |  | chưa |
+| 7 | có chỗ nhập |  | có |
+| 8a | có chỗ nhập |  | có |
+| 8b | có chỗ nhập |  | chưa |
+| 8c | có chỗ nhập |  | chưa |
+| 9 | có chỗ nhập |  | có |
+| 11 | có chỗ nhập |  | có |
+| 10A | có chỗ nhập |  | chưa |
+| 10B | cần người | UltraTax tách ba ô: i, ii, iii |  |
+| 12A | có chỗ nhập |  | có |
+| 12B | có chỗ nhập |  | có |
+| 13A | bị từ chối | chưa xác định được ô |  |
+| 13B | bị từ chối | chưa xác định được ô |  |
+| 15A | có chỗ nhập |  | có |
+| 15B | cần người | UltraTax tách sáu ô: section 1231, section 1250, ordinary, short-term, long-term, 28% |  |
+| 16A | có chỗ nhập | người xem phần private activity bond và phần của bang | có |
+| 16B | có chỗ nhập |  | chưa |
+| 17A | không gõ, chỉ báo | UltraTax tự tính; người so lại |  |
+| 17B | có chỗ nhập |  | chưa |
+| tsj | cần người | T, S hay J | |
+| payer_name | bị từ chối | tên bị cắt, còn dấu "(" mà script không gõ | |
+| passive_code, niit_code | cần người | K-1 không ghi | |
+
+### k1_1041_full.json
+
+| Box | Kết quả | Lý do hoặc ghi chú | Đã gõ thử |
+|---|---|---|---|
+| 1 | có chỗ nhập |  | có |
+| 2a | có chỗ nhập |  | có |
+| 2b | có chỗ nhập |  | có |
+| 3 | có chỗ nhập |  | có |
+| 4a | có chỗ nhập |  | có |
+| 4b | có chỗ nhập |  | chưa |
+| 4c | có chỗ nhập |  | chưa |
+| 5 | có chỗ nhập |  | có |
+| 6 | có chỗ nhập |  | có |
+| 7 | có chỗ nhập |  | có |
+| 8 | có chỗ nhập |  | chưa |
+| 10 | có chỗ nhập |  | chưa |
+| 9A | có chỗ nhập |  | có |
+| 9B | có chỗ nhập |  | chưa |
+| 11A | có chỗ nhập |  | có |
+| 11B | có chỗ nhập |  | chưa |
+| 12A | có chỗ nhập |  | có |
+| 12B | có chỗ nhập |  | có |
+| 13A | có chỗ nhập |  | chưa |
+| 13B | có chỗ nhập |  | có |
+| 14A | có chỗ nhập | người xem phần private activity bond và phần của bang | có |
+| 14B | cần người | nước, loại thu nhập, ngày, tổng thu nhập nước ngoài |  |
+| tsj | cần người | T, S hay J | |
+| passive_code, niit_code | cần người | K-1 không ghi | |
+| final_k1 | có chỗ nhập |  | |
+| info (địa chỉ) | không gõ, chỉ báo | của beneficiary: client đã có; của fiduciary: chưa kiểm tra ô địa chỉ trên K1T là của ai | |
