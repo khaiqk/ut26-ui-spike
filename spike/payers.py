@@ -82,7 +82,8 @@ SHEETS = {
                   "", "", "", copies=("Taxable Amount", "Total Agriculture Payments")),
 }
 FORMS = ("1099-INT", "1099-DIV", "1099-G")
-KNOWN_G = {"tax_year", "trade_or_business", "farm"}  # box 3, box 8, and the description of the unit in the folder Farm
+KNOWN_G = {"tax_year", "trade_or_business", "farm", "withheld_from"}  # box 3, box 8, the description of the unit in the
+# folder Farm, and the box of the payment that box 4 and the state tax were withheld from
 KNOWN = {"cusip", "fatca", "form", "year", "recipient", "ein", "payer", "account", "boxes", "state", "state_id", "corrected", "note",
          "person", "foreign_income", "foreign_country"}
 # Form -> (box of the foreign tax, {what `foreign_income` may name: its column}). These columns are hidden at first.
@@ -129,10 +130,13 @@ def government(data: dict) -> list:
         raise Stop("boxes 7 and 9 belong to one farm: a person has to say which, as `farm`, and only for these boxes")
     rest = {b: c for b, c in boxes.items() if not any(b in taken for _, taken in income)}
     if set(rest) & {"4", "11"}:
-        holders = [taken for name, taken in income if "4" in SHEETS[name].columns]
-        if len(holders) != 1 or "farm" in kinds:
+        said = str(data.get("withheld_from") or "")
+        holders = [taken for name, taken in income if "4" in SHEETS[name].columns and (not said or said in taken)]
+        if len(holders) != 1 or "farm" in kinds and not said:
             raise Stop("box 4 or the state tax: a person has to say which of the payments it was withheld from")
         holders[0].update(rest)
+    elif data.get("withheld_from"):
+        raise Stop("withheld_from is about box 4 and the state tax, which are blank")
     elif rest:
         raise Stop(f"box {', '.join(sorted(rest))} has no agreed column yet, so the form is not entered at all")
     return [(SHEETS[name], taken) for name, taken in income]

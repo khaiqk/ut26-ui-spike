@@ -142,3 +142,21 @@ def test_a_sale_with_its_dates_is_complete():
     form = {**BASE, "form": "1099 Consolidated", "sections": {}, "sales": [{**SALE, "date_acquired": "VARIOUS", "date_sold": "03/02/2026"}]}
     made = portal.convert(form, WHO)
     assert not made.missing and made.data["sales"][0]["acquired"] == "VARIOUS"
+
+
+def test_a_k1_box_left_to_a_person_is_named_but_not_typed():
+    form = {"form": "K-1 1065", "tsj": "T", "tax_year": 2026, "payer_tin": "07-1112223", "payer_name": "SAMPLE LP",
+            "recipient_name": "PAT EXAMPLE", "recipient_ssn": "000-00-0001", "boxes": {"1": 500, "4c": 70}}
+    said = {"passive_code": "3", "niit_code": "2", "partner_type": "2", "person_handles": ["4c"]}
+    made = portal.convert(form, said)
+    assert made.data["boxes"] == {"1": "500"} and not made.missing and not made.unplaced
+    assert any("4C is NOT typed" in f.message for part in k1.load(made.data, "x") if isinstance(part, list)
+               for f in part if hasattr(f, "message"))
+
+
+def test_the_state_id_of_a_1099_g_is_only_told():
+    form = {"form": "1099-G", "tsj": "T", "tax_year": 2026, "payer_tin": "07-1112223", "payer_name": "SAMPLE STATE",
+            "recipient_name": "PAT EXAMPLE", "recipient_ssn": "000-00-0001", "boxes": {"1": 500, "4": 50},
+            "states": [{"state": "NC", "state_id": "1", "withholding": 20}]}
+    made = portal.convert(form)
+    assert "state_id" not in made.data and "state_id" in [g.box for g in made.left_out] and form["states"][0]["state_id"] == "1"

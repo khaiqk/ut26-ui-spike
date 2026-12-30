@@ -36,7 +36,7 @@ KNOWN = {
     **dict.fromkeys(k1.KINDS, HEAD - {"states", "account_number"} | {"codes", "info", "final_k1"})}
 # What a person may add to a form, under the names the scripts use, and two that are only for this conversion.
 ANSWERS = {"recipient", "foreign_income", "foreign", "passive_code", "niit_code", "partner_type", "farm", "details",
-           "person_handles", "basis", "at_risk", "qualified_tips", "person_name", "box_kinds"}
+           "person_handles", "withheld_from", "basis", "at_risk", "qualified_tips", "person_name", "box_kinds"}
 TICKS = {"statutory": "statutory", "retirement": "retirement", "third_party_sick": "sick_pay"}
 STATE_LINE = {"state": "state", "state_id": "id", "wages": "wages", "withholding": "tax", "local_wages": "local_wages",
               "local_withholding": "local_tax", "locality": "locality"}
@@ -161,9 +161,11 @@ def _simple(kind: str, portal: dict, made: Converted) -> None:
     made.data |= said
     if "7" in boxes and kind == "1099-G" or "9" in boxes and kind == "1099-G":
         made.missing.append(Gap("farm", "boxes 7 and 9: which farm of the client"))
-    states = portal.get("states") or []
+    states = [dict(line) for line in portal.get("states") or []]
     for line in states:
         _only(line, {"state", "state_id", "withholding"}, "states")
+        if kind == "1099-G" and line.pop("state_id", None):
+            made.left_out.append(Gap("state_id", "the statements of a 1099-G have no column for the state ID number"))
     if len(states) == 1:
         line = states[0]
         made.data |= {k: line[k] for k in ("state", "state_id") if line.get(k)}
@@ -250,6 +252,8 @@ def _k1(kind: str, portal: dict, answers: dict, made: Converted) -> None:
             kinds = [k for k in (*k1.BOXES[kind], *k1.LINES[kind]) if k.startswith(name + " ")]
             if kinds and name not in k1.BOXES[kind]:
                 made.missing.append(Gap(f"box {name}", f"which kind: {', '.join(k[len(name) + 1:] for k in kinds)}"))
+    by_hand = {str(b).strip().lower() for b in answers.get("person_handles") or ()}  # the script says that they are not typed
+    boxes = {b: v for b, v in boxes.items() if b not in by_hand}
     made.data |= {"ein": portal["payer_tin"], "name": portal["payer_name"], "boxes": boxes}
     if portal.get("final_k1"):
         made.data["final"] = True

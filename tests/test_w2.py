@@ -576,6 +576,44 @@ def test_a_click_that_reaches_another_field_stops():
         w2.enter(screen, entries, statements, lambda text: None)
 
 
+def test_a_click_that_lands_beside_once_is_measured_again():
+    """As on 2026-12-31: UltraTax scrolled after box 4 was typed over, and the click for box 5 reached box 11."""
+    _, entries, statements = w2.load(SAMPLE, "TEST01")
+    screen, clicks = FakeScreen(), []
+    good = screen.click_field
+
+    def click_field(point, field):
+        clicks.append(field)
+        return w2.Focus(20043, "") if len(clicks) == 2 else good(point, field)
+    screen.click_field = click_field
+    w2.enter(screen, entries, statements, lambda text: None)
+    assert clicks[1] == clicks[2]  # the same field, once more
+    assert [screen.values[f] for f in w2.FROM_BOX_1] == ["59000", "3720", "60000", "870"]
+
+
+def test_after_a_stop_only_ultratax_own_figure_in_box_5_is_typed_over():
+    """As on 2026-12-31: boxes 3 and 4 were typed over, and Tab then stopped on box 5."""
+    _, entries, statements = w2.load(SAMPLE, "TEST01")
+    typed = {f: entries[f].text for f in (20026, 20028, 20029)}
+    for shown, ok in ((typed[20028], True), ("12345", False)):
+        screen = FakeScreen()
+        screen.passes = False
+        screen.values = {**typed, 20030: shown}
+        if ok:
+            w2.enter(screen, entries, statements, lambda text: None)
+            assert screen.values[20030] == "60000"
+        else:
+            with pytest.raises(Stop, match="Box 5 already holds"):
+                w2.enter(screen, entries, statements, lambda text: None)
+
+
+def test_only_box_1_counts_as_ultratax_own_state_wages():
+    _, entries, _ = w2.load(SAMPLE, "TEST01")
+    for field in w2.STATE_WAGES:
+        assert w2._worked_out(field, f"{int(entries[20026].text):,}", entries)
+        assert not w2._worked_out(field, "777", entries)
+
+
 def test_no_amount_is_typed_when_tab_passes_by_the_employer(monkeypatch):
     _, entries, statements = w2.load(SAMPLE, "TEST01")
     monkeypatch.setitem(globals(), "ORDER", [f for f in ORDER if f != 20002])

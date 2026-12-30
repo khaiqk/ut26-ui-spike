@@ -64,6 +64,7 @@ Chỉ hiện khi điều kiện đúng. Câu trả lời ghi vào file answers.
 | 1099-INT có box 6 | Bao nhiêu tiền lãi là từ nước ngoài? | `"foreign_income": "all"` hoặc `{"interest": 150}` |
 | 1099-DIV có box 7 | Bao nhiêu cổ tức là từ nước ngoài? | `"foreign_income": "all"` hoặc `{"ordinary": 120, "qualified": 120, "capital_gain": 0}` |
 | Consolidated có thuế nước ngoài | Như trên, tách INT và DIV | `"foreign_income": {"int": "all", "div": {"ordinary": 120}}` |
+| 1099-G có box 4 hoặc thuế bang, và có nhiều khoản chi | Tiền được khấu trừ từ khoản nào? | `"withheld_from": "1"` (số box của khoản đó: 1, 5 hoặc 6) |
 | 1099-G có box 7 hoặc 9 | Thuộc farm nào? | `"farm": "tên farm đúng như trong UltraTax"` |
 | W-2 box 12 có mã TP | Bao nhiêu tip đủ điều kiện, nghề nào? | `"qualified_tips": [{"ttoc": "102", "amount": 2600}]` |
 | Mọi K-1 | Hoạt động có passive không? | `"passive_code"`, xem dưới |
@@ -81,7 +82,6 @@ nên không có gì báo lỗi về sau.
 
 | Form | Cần xem |
 |---|---|
-| 1099-G có nhiều khoản chi cùng box 4 hoặc thuế bang | Tiền được khấu trừ từ khoản nào. Hiện script dừng ở đây |
 | 1099-R đánh dấu "taxable amount not determined", hoặc box 2a trống | Số chịu thuế là bao nhiêu |
 | 1099-R của IRA | Có basis (Form 8606) không |
 | 1099-R có bang | Khoản này thuộc tờ khai bang nào |
@@ -123,7 +123,7 @@ nên không có gì báo lỗi về sau.
 - **Box 3:** năm thuế của khoản hoàn, dạng `"2025"`. Bắt buộc khi có box 2, và phải là năm ngay trước `tax_year`.
 - **Box 8:** `true` hoặc `false`; chỉ dùng cùng box 2.
 - **Box 2** cần có `state`.
-- **Không gửi `state_id`:** màn hình không có cột này, và hiện script từ chối form nếu có.
+- **`state_id`** chỉ được báo, không gõ: màn hình không có cột này.
 - **Bị từ chối:** box 10 của mẫu tháng 12/2026 (family leave).
 
 ### 1099-R — `"form": "1099-R"` — [mẫu](portal_examples/1099r.json)
@@ -203,10 +203,9 @@ Với mọi K-1, chạy `portal.py boxes FILE` để xem từng mã trong một 
 1. Gửi tên người nhận trên 1099-INT, DIV, G, R và consolidated.
 2. Gửi tên đầy đủ của partnership và corporation trên K-1.
 3. Gửi ngày mua và ngày bán của từng giao dịch.
-4. Bỏ `state_id` trên 1099-G.
-5. Thêm các câu hỏi ở mục 3 và ghi câu trả lời vào file answers.
-6. Chạy `portal.py convert` ngay khi nhận form, để hỏi lại người dùng khi còn thiếu.
-7. Dùng mã và số hợp lý trong dữ liệu thử: W-2 box 12 với mã thật, INT box 13 không lớn hơn box 8, 1099-G box 3 là 2025.
+4. Thêm các câu hỏi ở mục 3 và ghi câu trả lời vào file answers.
+5. Chạy `portal.py convert` ngay khi nhận form, để hỏi lại người dùng khi còn thiếu.
+6. Dùng mã và số hợp lý trong dữ liệu thử: W-2 box 12 với mã thật, INT box 13 không lớn hơn box 8, 1099-G box 3 là 2025.
 
 ## 6. Giới hạn hiện tại
 

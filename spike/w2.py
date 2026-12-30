@@ -6,6 +6,7 @@ overwritten and nothing is corrected: on anything unexpected the entry stops for
 """
 import re
 from dataclasses import dataclass
+from decimal import Decimal
 
 from spike import ein as ein_check
 from spike.entries import Form, clean_amounts
@@ -385,31 +386,50 @@ def _passed_by_statements(screen, statements: dict, report, carried=False) -> No
     _passed_by(screen, statements, compare)
 
 
+def _to_anchor(screen, anchor: int) -> None:
+    """Walk with Tab from the top to a field that the others are measured from."""
+    for _ in range(2):  # a Tab that is answered too late looks like the end of the W-2: then once more
+        screen.go_to_top()
+        focus = _to_ein(screen) if screen.focus().field == TSJ else screen.focus()
+        for _ in range(MAX_TABS):
+            if focus.field == anchor:
+                return
+            last, focus = focus.field, screen.forward()
+            if focus.field and focus.field == last:
+                break
+        if focus.field == anchor:
+            return
+    raise Stop(f"field {anchor} cannot be reached")
+
+
 def _passed_by(screen, pending: dict, handle, table=None) -> None:
     """Visit the fields that Tab passed by, with a click, and call handle(entry, focus) on each."""
     for anchor, beside in (table or BESIDE).items():
-        fields = [f for f in beside if f in pending]
-        if not fields:
-            continue
-        for _ in range(2):  # a Tab that is answered too late looks like the end of the W-2: then once more
-            screen.go_to_top()
-            focus = _to_ein(screen) if screen.focus().field == TSJ else screen.focus()
-            for _ in range(MAX_TABS):
-                if focus.field == anchor:
+        moved = 0
+        while fields := [f for f in beside if f in pending]:
+            _to_anchor(screen, anchor)
+            points = screen.places({f: beside[f] for f in fields})
+            for field in fields:
+                focus = (screen.click_statement if field in STATEMENTS else screen.click_field)(points[field], field)
+                if focus.field != field:
+                    moved += 1  # UltraTax may scroll after a field is typed over: measure again, twice at most
+                    if field in STATEMENTS or moved > 2:
+                        raise Stop(f"a click for field {field} reached {focus.field}")
                     break
-                last, focus = focus.field, screen.forward()
-                if focus.field and focus.field == last:
-                    break
-            if focus.field == anchor:
-                break
-        if focus.field != anchor:
-            raise Stop(f"field {anchor} cannot be reached")
-        points = screen.places({f: beside[f] for f in fields})
-        for field in fields:
-            focus = (screen.click_statement if field in STATEMENTS else screen.click_field)(points[field], field)
-            if focus.field != field:
-                raise Stop(f"a click for field {field} reached {focus.field}")
-            handle(pending.pop(field), focus)
+                handle(pending.pop(field), focus)
+
+
+def _worked_out(field: int, shown: str, entries: dict) -> bool:
+    """Is `shown` the figure that UltraTax works out itself? State wages and box 3 follow box 1, box 5
+    follows box 3 or 1, box 4 is 6.2% of box 3 and box 6 is 1.45% of box 5. After a stop Tab no longer passes
+    all of them by, so a figure of UltraTax's own can be met on the way (2026-12-31)."""
+    box = dict.fromkeys(STATE_WAGES, (1, "1"))
+    box |= zip(FROM_BOX_1, ((1, "1"), (Decimal("0.062"), "1 3"), (1, "1 3"), (Decimal("0.0145"), "1 3 5")))
+    if field not in box or not re.fullmatch(r"[\d,]+", shown.strip()):
+        return False
+    rate, sources = box[field]
+    amounts = [Decimal(entries[BOXES[b]].text) for b in sources.split() if BOXES[b] in entries]
+    return any(abs(Decimal(shown.replace(",", "")) - rate * amount) <= 1 for amount in amounts)
 
 
 def enter(screen, entries: dict, statements: dict, report=print, settled=None) -> None:
@@ -441,9 +461,10 @@ def enter(screen, entries: dict, statements: dict, report=print, settled=None) -
             seen.append(field)
             if field >= BOXES["1"] and any(f in pending for f in IDENTITY):
                 raise Stop(f"Tab passed by the employer or T, S; order: {seen}")
-            if carried and field in TYPE_OVER and field in pending and focus.value.strip() \
-                    and not matches(pending[field], focus.value):
-                pass  # worked out from box 1 a moment ago, since read_carried found it blank: settled below
+            if field in TYPE_OVER and field in pending and focus.value.strip() \
+                    and not matches(pending[field], focus.value) \
+                    and (carried or _worked_out(field, focus.value, entries)):
+                pass  # UltraTax's own figure: carried, since read_carried found it blank; settled below
             elif field in pending:
                 _type(screen, pending.pop(field), focus, report)
             elif field in (EIN, *BOXES.values()) and field not in entries and focus.value.strip():

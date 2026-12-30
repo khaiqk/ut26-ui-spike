@@ -487,3 +487,16 @@ def test_marks_that_change_no_figure_are_told_and_not_typed():
     texts = payers.load(data, "TEST01")[2]
     assert "912828XX0" not in texts.values()
     assert {"cusip", "fatca"} <= {f.code for f in payers.check_boxes(data)}
+
+
+def test_a_person_says_which_payment_of_a_1099_g_the_tax_was_withheld_from():
+    boxes = {"1": 500, "6": 300, "7": 200, "4": 40, "11": 10}
+    said = {**G, "boxes": boxes, "farm": "A"}
+    rows = dict((sheet.line or sheet.screen, taken) for sheet, taken in payers.government({**said, "withheld_from": "1"}))
+    held = [taken for taken in rows.values() if "4" in taken]
+    assert len(held) == 1 and "1" in held[0] and "11" in held[0]
+    for wrong in ("2", "7", "4"):
+        with pytest.raises(Stop, match="withheld from"):
+            payers.government({**said, "withheld_from": wrong})
+    with pytest.raises(Stop, match="which are blank"):
+        payers.government({**G, "boxes": {"1": 500}, "withheld_from": "1"})
