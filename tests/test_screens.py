@@ -12,6 +12,7 @@ from spike.interest import Stop
 from spike.w2 import Focus
 
 SSA = json.loads(Path("samples/ssa1099-fake.json").read_text(encoding="utf-8"))
+SPOUSE = json.loads(Path("samples/ssa1099-fake-2.json").read_text(encoding="utf-8"))
 
 
 class FakeScreen:
@@ -20,11 +21,29 @@ class FakeScreen:
     def __init__(self, order, fills=None, shows=lambda field, text: text):
         self.order, self.fills, self.shows = order, fills or {}, shows
         self.values, self.at, self.typed, self.accepted = {}, order[0], [], 0
+        self.all = [self.values]
 
-    def open(self):
+    def go_to_top(self):
         self.at = self.order[0]
 
-    go_to_top = open
+    def open(self):  # UltraTax comes back to the first unit
+        self.show_unit(0, len(self.all))
+
+    def units(self, entries=()):
+        found = []
+        for place in range(len(self.all)):
+            self.show_unit(place, len(self.all))
+            found.append(screens.read(self, forms.SSA_1099, dict(entries)))
+        return found
+
+    def show_unit(self, place, count):
+        assert count == len(self.all)
+        self.values = self.all[place]
+        self.go_to_top()
+
+    def add_unit(self):
+        self.all.append({})
+        self.show_unit(len(self.all) - 1, len(self.all))
 
     def focus(self):
         return Focus(self.at, self.values.get(self.at, ""))
@@ -86,7 +105,7 @@ def test_ssa_goes_in_whole_and_only_once(go, fills):
 
 
 def test_a_screen_with_other_data_stops_before_typing(go):
-    for field, value, reason in ((20004, "9", "Box 3 holds '9'"), (20015, "7", "field 20015 holds"), (20000, "S", "T, S holds")):
+    for field, value, reason in ((20004, "9", "Box 3 holds '9'"), (20015, "7", "field 20015 holds")):
         screen = ssa_screen()
         screen.values[field] = value
         with pytest.raises(Stop, match=reason):
@@ -96,9 +115,38 @@ def test_a_screen_with_other_data_stops_before_typing(go):
 
 def test_the_same_form_typed_by_a_person_is_recognised(go):
     screen = ssa_screen()
-    screen.values = {f: e.text for f, e in forms.load(SSA, "TEST01")[2].items()}
+    screen.values.update({f: e.text for f, e in forms.load(SSA, "TEST01")[2].items()})
     with pytest.raises(Stop, match="already holds this form"):
         go(screen, "type")
+
+
+def test_the_spouse_gets_a_unit_of_their_own(go):
+    screen = ssa_screen(fills={20005: {20006: "18,300"}})
+    go(screen, "type")
+    first = dict(screen.all[0])
+    assert "To add: a new one" in go(screen, "plan", SPOUSE) and len(screen.all) == 1
+    assert "is finished" in go(screen, "type", SPOUSE)
+    assert screen.all[0] == first and len(screen.all) == 2
+    entries = forms.load(SPOUSE, "TEST01")[2]
+    assert all(screens.matches(e, screen.all[1][f]) for f, e in entries.items())
+
+
+def test_a_second_form_of_the_same_person_is_left_to_a_person(go):
+    screen = ssa_screen()
+    go(screen, "type")
+    with pytest.raises(Stop, match="unit 1 does not agree"):
+        go(screen, "type", {**SSA, "boxes": {"3": 9000}})
+    assert len(screen.all) == 1
+
+
+def test_resume_finds_the_new_unit(go):
+    screen = ssa_screen()
+    go(screen, "type")
+    screen.shows = lambda field, text: "1" if field == 20007 else text
+    with pytest.raises(Stop, match="medicare: typed"):
+        go(screen, "type", SPOUSE)
+    screen.shows, screen.all[1][20007] = (lambda field, text: text), ""
+    assert "is finished" in go(screen, "resume", SPOUSE) and len(screen.all) == 2
 
 
 def test_a_wrong_field_stops_and_resume_goes_on(go):
@@ -129,3 +177,17 @@ def test_a_form_that_cannot_be_placed_is_refused_whole(changes, reason):
 def test_box_5_is_checked():
     assert forms.load(SSA, "TEST01")[3] == []
     assert "box 5" in forms.load({**SSA, "boxes": {"3": 10, "5": 9}}, "TEST01")[3][0].message
+
+
+def test_a_lost_click_to_the_top_is_repeated(go):
+    """As seen on 2026-12-30: the keyboard stayed on the last field, so nothing beside the first one was reached."""
+    screen, real, calls = ssa_screen(), FakeScreen.go_to_top, []
+
+    def go_to_top():
+        at_end = screen.at == screen.order[-1]
+        if not at_end or calls and calls[-1] == "lost":
+            calls.append("done")
+            return real(screen)
+        calls.append("lost")
+    screen.go_to_top = go_to_top
+    assert "is finished" in go(screen, "type") and "lost" in calls

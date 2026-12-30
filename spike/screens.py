@@ -27,14 +27,25 @@ class Layout:
     ignore: tuple = ()
 
 
+def _to_top(screen) -> Focus:
+    """Go to the top. Now and then that click is lost and the keyboard stays where it was: then click once more."""
+    try:
+        before = screen.focus().field
+    except Stop:  # not in a field yet, for instance still in the tree: the click leads there
+        before = None
+    screen.go_to_top()
+    if screen.focus().field == before:
+        screen.go_to_top()
+    return screen.focus()
+
+
 def visit(screen, layout: Layout, wanted, handle) -> set:
     """Walk through the screen from its top with Tab and call handle(focus) on every field, then click the ones
     of `wanted` that Tab passed by. handle returns True when it moved on by itself. Returns what was not reached."""
     left = set(wanted)
     clicked = {f for beside in layout.beside.values() for f in beside}
     for _ in range(2):  # UltraTax can answer a Tab so late that the walk seems to be at its end: then once more
-        screen.go_to_top()
-        focus, buttons = screen.focus(), 0
+        focus, buttons = _to_top(screen), 0
         for _ in range(MAX_TABS):
             moved = False
             if focus.field:
@@ -57,8 +68,7 @@ def visit(screen, layout: Layout, wanted, handle) -> set:
                 if handle(focus) or beside[target][1] > STILL or screen.focus() != focus:
                     points = None
                 continue
-            screen.go_to_top()
-            focus = screen.focus()
+            focus = _to_top(screen)
             at_top = focus.field == anchor
             for _ in range(MAX_TABS):
                 if focus.field == anchor:

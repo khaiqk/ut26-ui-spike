@@ -29,26 +29,14 @@ from spike.interest import Stop
 class Screen(enter_form.Screen):
     """The screen Broker, its units and its statements."""
 
-    unit_tab = "Broker"
-
     def __init__(self, process: str, client: str, year: int):
         super().__init__(process, client, year, broker.LAYOUT)
 
     def units(self) -> list:
         """field -> value of every unit. With a single one there may be no menu: then it is the one shown."""
-        found, count = [], None
-        while count is None or len(found) < count:
-            count = self.open_unit(len(found), count, len(found) - 1 if found else None)
-            values = screens.read(self, self.layout, {})
-            # Tab passes by a total that is not blank.
-            found.append(values | {s.field: "filled" for s in broker.SHEETS.values() if s.field not in values})
-            if count is None:
-                break
-        return found
-
-    def show_unit(self, place: int, count: int) -> None:
-        if count > 1:
-            self.open_unit(place, count)
+        # Tab passes by a total that is not blank.
+        return [values | {s.field: "filled" for s in broker.SHEETS.values() if s.field not in values}
+                for values in super().units()]
 
     def open_part(self, part: str) -> None:
         """Go to the field of a statement and open it: with Tab, or with a click when it shows a total."""

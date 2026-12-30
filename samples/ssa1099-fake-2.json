@@ -1,0 +1,14 @@
+{
+ "note": "Made up. The spouse's.",
+ "form": "SSA-1099",
+ "year": 2026,
+ "recipient": "S",
+ "boxes": {
+  "3": "18600",
+  "4": "300",
+  "5": "18300",
+  "medicare": "2100",
+  "part_d": "360",
+  "6": "1300"
+ }
+}

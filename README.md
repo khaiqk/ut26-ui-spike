@@ -152,7 +152,7 @@ row of the payer or adds one, presses Done, opens the statement again and reads 
 DIV 1a, 1b, 2a to 2d, 4, 5, 6, 16; G 1, 4, 11 or 2. A form with any other box is refused whole. Amounts are typed in whole
 dollars, since UltraTax keeps no cents. `resume` goes on in a row that a stop left half-typed.
 
-`enter_form.py` enters a form that is one screen of plain fields, so far the SSA-1099, which has no units.
+`enter_form.py` enters a form that is one screen of plain fields, so far the SSA-1099. Every person gets a unit; a second form of the same person is left to a person.
 
 `enter_broker.py` enters a consolidated 1099 as one unit of Income > Broker: EIN, payer, account and person, the interest
 and dividend statements (boxes as above), margin interest, and **every sale as its own row**. It compares the gain and the

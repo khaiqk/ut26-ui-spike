@@ -2,11 +2,12 @@
 from spike import ein as ein_check
 from spike.entries import Form, clean_amounts
 from spike.interest import Stop, amount_text
-from spike.screens import Layout
+from spike.screens import Layout, compare
 from spike.w2 import TEXT, Entry
 
 # An SSA-1099 shows no EIN of its payer. The ledger wants nine digits, so these stand for the SSA.
 SSA = "00-0000000"
+PERSON = 20000  # T, S
 SSA_1099 = Layout(name="SSA-1099", folder="Retirement", tab="SSA-1099", top="SSA1099",
                   # Tab passes box 5 by once UltraTax has worked it out.
                   beside={20002: {20000: (-4, -43)}, 20005: {20006: (646, 0)}, 20007: {20006: (813, -80)}},
@@ -21,6 +22,25 @@ def load(data: dict, client: str) -> tuple:
     if data.get("form") == "SSA-1099":
         return _ssa(data, client)
     raise Stop(f"not a form this program knows: {data.get('form')}")
+
+
+def find_unit(layout: Layout, entries: dict, units: list):
+    """The place of the unit this form goes into, None for a new one. A unit of the other person is left alone.
+    Raises Stop when a unit of the same person, or of nobody, holds something else, or holds this very form."""
+    places = []
+    for place, values in enumerate(units):
+        person = values.get(PERSON, "")
+        if person and person != entries[PERSON].text:
+            continue
+        settled, wrong = compare(layout, entries, values)
+        if wrong:
+            raise Stop(f"unit {place + 1} does not agree with the form: " + "; ".join(wrong))
+        if settled == set(entries):
+            raise Stop(f"UltraTax already holds this form, in unit {place + 1}")
+        places.append(place)
+    if len(places) > 1:
+        raise Stop(f"{len(places)} units could take this form: a person has to look")
+    return places[0] if places else None
 
 
 def boxes(data: dict, fields: dict, known: set) -> dict:
@@ -46,7 +66,7 @@ def text(field: int, label: str, value: str, kind="text") -> dict:
 def _ssa(data: dict, client: str) -> tuple:
     if data["recipient"] not in ("T", "S"):
         raise Stop("an SSA-1099 belongs to T or S")
-    entries = {**text(20000, "T, S", data["recipient"]), **text(20002, "State", data.get("state")),
+    entries = {**text(PERSON, "T, S", data["recipient"]), **text(20002, "State", data.get("state")),
                **boxes(data, SSA_BOXES, {"state"})}
     cents, findings = clean_amounts(data["boxes"]), []
     if cents.get("5", 0) != cents.get("3", 0) - cents.get("4", 0):

@@ -36,7 +36,7 @@ class FakeScreen:
         self.field = ORDER[0]
 
     def focus(self):
-        return Focus(self.field, self.unit["fields"][self.field], False)
+        return Focus(self.field, self.unit["fields"].get(self.field, ""), False)
 
     def forward(self):
         self.field = ORDER[min(ORDER.index(self.field) + 1, len(ORDER) - 1)]

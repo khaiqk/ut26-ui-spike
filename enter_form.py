@@ -32,6 +32,7 @@ class Screen(enter_w2.Screen):
     def __init__(self, process: str, client: str, year: int, layout: screens.Layout):
         super().__init__(process, client, year)
         self.layout, self.name, self.type_over = layout, layout.name, layout.type_over
+        self.unit_tab = layout.tab
 
     def open(self) -> None:
         """Go to the screen through another folder, so that UltraTax shows it anew."""
@@ -49,6 +50,20 @@ class Screen(enter_w2.Screen):
     def go_to_top(self) -> None:
         self._click("TabItem", self.layout.top)
 
+    def units(self, entries=()) -> list:
+        """field -> value of every unit. Raises Stop when a field of `entries` cannot be reached. With a single one there may be no menu: then it is the one shown."""
+        found, count = [], None
+        while count is None or len(found) < count:
+            count = self.open_unit(len(found), count, len(found) - 1 if found else None)
+            found.append(screens.read(self, self.layout, dict(entries)))
+            if count is None:
+                break
+        return found
+
+    def show_unit(self, place: int, count: int) -> None:
+        if count > 1:
+            self.open_unit(place, count)
+
 
 def run(args, data, screen, ledger, report=print) -> int:
     form, layout, entries, findings = forms.load(data, args.client)
@@ -62,8 +77,14 @@ def run(args, data, screen, ledger, report=print) -> int:
             if not args.approved_by.strip():
                 raise Stop("a person has to look at the screen first: --approved-by")
             screen.accept_overrule(entries)
-            screen.open()
-            screens.enter(screen, layout, entries, _begun(layout, entries, screens.read(screen, layout, entries)), report)
+        screen.open()
+        units = [_begun(layout, entries, v) for v in screen.units(entries)]
+        ours = [i for i, v in enumerate(units) if not screens.compare(layout, entries, v)[1]]
+        if len(ours) != 1:
+            raise Stop(f"{len(ours)} units look like the one that was begun, expected one")
+        screen.show_unit(ours[0], len(units))
+        if args.command == "resume":
+            screens.enter(screen, layout, entries, units[ours[0]], report)
         _finish(screen, ledger, entry, layout, entries, report)
         return 0
 
@@ -75,22 +96,26 @@ def run(args, data, screen, ledger, report=print) -> int:
     if args.command == "type" and not args.approved_by.strip():
         raise Stop("a person has to approve the points above: --approved-by")
     screen.open()
-    values = screens.read(screen, layout, entries)
-    settled, wrong = screens.compare(layout, entries, values)
-    report("Already there: " + (", ".join(entries[f].label for f in sorted(settled)) or "nothing"))
-    if wrong:
-        raise Stop("the screen does not agree with the form: " + "; ".join(wrong))
-    if set(settled) == set(entries):
-        raise Stop("UltraTax already holds this form")
+    units = screen.units(entries)
+    place = forms.find_unit(layout, entries, units)
+    report(f"{len(units)} unit(s) in UltraTax. " + ("To add: a new one" if place is None else f"To fill in: unit {place + 1}"))
     if args.command == "plan":
         report("Nothing was typed.")
         return 0
     entry = ledger.begin(form, [], approved_by=args.approved_by)
     report(f"Entry {entry} started.")
     try:
+        if place is None:
+            place, count = len(units), len(units) + 1
+            screen.add_unit()
+            values = screens.read(screen, layout, entries)
+        else:
+            count, values = len(units), units[place]
+            screen.show_unit(place, count)
         screens.enter(screen, layout, entries, values, report)
         report("Leaving the screen and coming back:")
         screen.open()
+        screen.show_unit(place, count)
         _finish(screen, ledger, entry, layout, entries, report)
     except BaseException:
         report(f"STOPPED. Entry {entry} stays open: a person has to look at the screen before anything else.")
