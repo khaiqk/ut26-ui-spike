@@ -651,3 +651,22 @@ def test_code_tp_needs_a_person_to_say_what_qualifies():
     with pytest.raises(Stop, match="qualified_tips"):
         w2.load({k: v for k, v in SEVEN.items() if k != "qualified_tips"}, "TEST01")
     assert w2.schedule_1a({**SEVEN, "qualified_tips": []}) == [{"kind": "overtime", "amount": "850"}]
+
+
+@pytest.mark.parametrize("answers, folded", [(["A"], 0), (["", "A"], 1), ([Stop("the click would land on Pane"), "A"], 1),
+                                             (["", "", ""], 2)])
+def test_units_that_push_the_next_folder_away_are_folded(answers, folded):
+    screen, way, folds = script.Screen.__new__(script.Screen), iter(answers), []
+
+    def click(kind, name):
+        screen.answer = next(way)
+        if isinstance(screen.answer, Stop):
+            raise screen.answer
+    screen._click, screen._wait_for_screen = click, lambda seconds: screen.answer
+    screen._fold_units = lambda: folds.append(1)
+    if answers[-1] == "A":
+        screen.go_elsewhere()
+    else:
+        with pytest.raises(Stop, match="did not open"):
+            screen.go_elsewhere()
+    assert len(folds) == folded

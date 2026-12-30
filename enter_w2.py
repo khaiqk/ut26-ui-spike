@@ -39,6 +39,9 @@ class Statement(enter_1099_int.Screen):
     needed, title, typeable = w2.STATEMENT_COLUMNS, "W-2", w2.TEXT
 
 
+UNIT_FOLDERS = ("K1 1041", "K1 1065, 1120S", "Farm")
+
+
 class Screen:
     """The W2 input screen of a running UltraTax."""
 
@@ -269,6 +272,21 @@ class Screen:
         return now.value
 
     def _click(self, kind: str, name: str, statement=False) -> None:
+        """Click the one control of this kind and name. Move the pointer away when something lies over the line,
+        such as the tooltip that UltraTax shows on a folder. Nothing is clicked until the line itself is on top."""
+        for attempt in range(4):
+            try:
+                return self._click_once(kind, name, statement)
+            except Stop as reason:
+                if statement or attempt == 3 or "the click would land on" not in str(reason):
+                    raise
+                from pywinauto import mouse
+
+                _, pane = self._pane()
+                mouse.move(coords=(pane.left + 30, pane.top + 30))  # UltraTax's tooltip goes when the pointer leaves
+                time.sleep(1.5)
+
+    def _click_once(self, kind: str, name: str, statement=False) -> None:
         """Click the one control of this kind and name, after making sure it is what lies there."""
         from pywinauto import Desktop, mouse
 
@@ -295,11 +313,46 @@ class Screen:
 
     # Opening things
 
+    def _tree(self) -> list:
+        """(name, left edge) of every line of the tree."""
+        from pywinauto import Desktop
+
+        _, handle = self.check()
+        main = Desktop(backend="uia").window(handle=handle).wrapper_object()
+        return [(" ".join((e.element_info.name or "").split()), e.rectangle().left)
+                for e in main.descendants(control_type="TreeItem")]
+
+    def go_elsewhere(self) -> None:
+        """Open Itemized Deductions, so that the screen wanted next is shown anew. Many units above it can push its line
+        to the edge of the tree, where UltraTax's tooltip covers it or the screen opens without the keyboard."""
+        for attempt in range(3):
+            try:
+                self._click("TreeItem", "Itemized Deductions")
+                if self._wait_for_screen(seconds=5) == "A":
+                    return
+                reason = "Itemized Deductions did not open"
+            except Stop as stop:
+                reason = str(stop)
+            if attempt < 2:
+                self._fold_units()
+        raise Stop(reason)
+
+    def _fold_units(self) -> None:
+        """Close the folders of the tree that show their units. Types nothing."""
+        from pywinauto import mouse
+
+        _, pane = self._pane()
+        mouse.move(coords=(pane.left + 30, pane.top + 30))  # the tooltip goes when the pointer leaves
+        time.sleep(1.5)
+        for folder in UNIT_FOLDERS:
+            lines = self._tree()
+            if any(name == folder and below[1] > left for (name, left), below in zip(lines, lines[1:])):
+                self._click("TreeItem", folder)
+                time.sleep(1)
+
     def open_w2(self) -> None:
         """Go to Income > W2. Leaving for another folder first makes UltraTax show the screen anew."""
-        self._click("TreeItem", "Itemized Deductions")
-        if self._wait_for_screen() != "A":
-            raise Stop("Itemized Deductions did not open")
+        self.go_elsewhere()
         self._click("TreeItem", "Income")
         if self._wait_for_screen(other_than="A") != "W2":
             self._click("TabItem", "W2")
@@ -339,15 +392,15 @@ class Screen:
         if self.click_ein().field != w2.EIN or self.go_to_tsj().field != w2.TSJ:
             raise Stop("the top of the W-2 cannot be reached: open this unit by hand, then run verify")
 
-    def accept_overrule(self, entries: dict, leave=False, statement=False) -> bool:
-        """Press OK on UltraTax's Overrule notice, only if it tells of an amount in `entries`. With `leave`, go
-        out of the field first, which is when the notice comes. False when there is none."""
+    def accept_overrule(self, entries: dict, leave=False, statement=False, allowed=None) -> bool:
+        """Press OK on UltraTax's Overrule notice, only if it tells of an amount in `entries`, or if `allowed`
+        says yes to its text. With `leave`, go out of the field first, which is when the notice comes. False when there is none."""
         from pywinauto import Desktop
         from pywinauto.keyboard import send_keys
 
         if leave:
             send_keys("{TAB}")
-        for _ in range(12 if leave else 1):
+        for _ in range(12 if leave or allowed else 1):
             shown = [w for w in windows.visible_windows(windows.process_ids(self._process)) if w[2] == "Overrule"]
             if shown:
                 break
@@ -358,7 +411,7 @@ class Screen:
         inside = dialog.descendants()
         texts = [" ".join((e.element_info.name or "").split()) for e in inside]
         buttons = [e for e in inside if e.element_info.automation_id == "button_OK"]
-        if len(shown) != 1 or len(buttons) != 1 or not any(w2.overrule_allowed(t, entries, self.type_over) for t in texts):
+        if len(shown) != 1 or len(buttons) != 1 or not any(allowed(t) if allowed else w2.overrule_allowed(t, entries, self.type_over) for t in texts):
             raise Stop("an Overrule notice about something else than an amount of this form: a person has to read it")
         buttons[0].invoke()
         time.sleep(0.8)
@@ -421,9 +474,7 @@ class General(Screen):
     name = "1040"
 
     def read(self) -> person.Return:
-        self._click("TreeItem", "Itemized Deductions")
-        if self._wait_for_screen() != "A":
-            raise Stop("Itemized Deductions did not open")
+        self.go_elsewhere()
         self._click("TreeItem", "General")
         if self._wait_for_screen(other_than="A") != self.name:
             self._click("TabItem", self.name)

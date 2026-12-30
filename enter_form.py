@@ -36,9 +36,7 @@ class Screen(enter_w2.Screen):
 
     def open(self) -> None:
         """Go to the screen through another folder, so that UltraTax shows it anew."""
-        self._click("TreeItem", "Itemized Deductions")
-        if self._wait_for_screen() != "A":
-            raise Stop("Itemized Deductions did not open")
+        self.go_elsewhere()
         self._click("TreeItem", self.layout.folder)
         if self._wait_for_screen(other_than="A") != self.name:
             self._click("TabItem", self.layout.tab)

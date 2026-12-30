@@ -105,9 +105,7 @@ class Screen(enter_w2.Screen):
         from pywinauto.keyboard import send_keys
 
         self._sheet.needed = sheet.needed
-        self._click("TreeItem", "Itemized Deductions")
-        if self._wait_for_screen() != "A":
-            raise Stop("Itemized Deductions did not open")
+        self.go_elsewhere()
         self._click("TreeItem", "1040 Adjustments")
         if self._wait_for_screen(other_than="A") != self.name:
             self._click("TabItem", self.name)

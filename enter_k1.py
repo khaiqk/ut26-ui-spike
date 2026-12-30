@@ -34,30 +34,6 @@ class Screen(enter_form.Screen):
         super().__init__(process, client, year, kind.pages[0])
         self.kind = kind
 
-    def _click(self, kind: str, name: str, statement=False) -> None:
-        """As before, but move the pointer away when something lies over the line, such as the tooltip that
-        UltraTax shows on a folder. Nothing is clicked until the line itself is on top."""
-        for attempt in range(4):
-            try:
-                return super()._click(kind, name, statement)
-            except Stop as reason:
-                if attempt == 3 or "the click would land on" not in str(reason):
-                    raise
-                from pywinauto import mouse
-
-                _, pane = self._pane()
-                mouse.move(coords=(pane.left + 30, pane.top + 30))  # UltraTax's tooltip goes when the pointer leaves
-                time.sleep(1.5)
-
-    def _tree(self) -> list:
-        """(name, left edge) of every line of the tree."""
-        from pywinauto import Desktop
-
-        _, handle = self.check()
-        main = Desktop(backend="uia").window(handle=handle).wrapper_object()
-        return [(" ".join((e.element_info.name or "").split()), e.rectangle().left)
-                for e in main.descendants(control_type="TreeItem")]
-
     def unit_names(self) -> list:
         """The units below the folder, as the tree shows them. A click on the folder opens or closes it in turn."""
         for attempt in range(3):
