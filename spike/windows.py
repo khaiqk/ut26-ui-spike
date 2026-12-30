@@ -41,6 +41,7 @@ def focused_info():
 def focus_within(pids: set, seconds: float = 20):
     """The focused element, after waiting while none of `pids` has the keyboard: Windows shows no focus for a
     moment when the Remote Desktop picture stops. Only waits, never brings it back. Returns the last one seen."""
+    desktop_ready()
     until = time.time() + seconds
     while True:
         try:
@@ -180,8 +181,8 @@ def _menu(handle: int):
     return user32, user32.SendMessageW(handle, 0x1E1, None, None)  # MN_GETHMENU
 
 
-def desktop_ready(seconds=20) -> bool:
-    """Whether Windows draws this desktop, waiting a little for it. It stops while Remote Desktop is minimized:
+def desktop_ready(seconds=600) -> bool:
+    """Whether Windows draws this desktop, waiting up to ten minutes for it. It stops while Remote Desktop is minimized:
     nothing can be clicked, typed or photographed then."""
     import ctypes
     import time

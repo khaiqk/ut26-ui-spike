@@ -8,7 +8,7 @@ from spike.w2 import TEXT, Entry
 # An SSA-1099 shows no EIN of its payer. The ledger wants nine digits, so these stand for the SSA.
 SSA = "00-0000000"
 SSA_1099 = Layout(name="SSA-1099", folder="Retirement", tab="SSA-1099", top="SSA1099",
-                  beside={20002: {20001: (-4, -43)}}, type_over=(20006,))
+                  beside={20002: {20000: (-4, -43)}}, type_over=(20006,))
 SSA_BOXES = {"3": 20004, "4": 20005, "5": 20006, "medicare": 20007, "part_d": 20008, "6": 20010, "state_tax": 20020}
 
 
@@ -44,7 +44,7 @@ def text(field: int, label: str, value: str, kind="text") -> dict:
 def _ssa(data: dict, client: str) -> tuple:
     if data["recipient"] not in ("T", "S"):
         raise Stop("an SSA-1099 belongs to T or S")
-    entries = {**text(20001, "T, S", data["recipient"]), **text(20002, "State", data.get("state")),
+    entries = {**text(20000, "T, S", data["recipient"]), **text(20002, "State", data.get("state")),
                **boxes(data, SSA_BOXES, {"state"})}
     cents, findings = clean_amounts(data["boxes"]), []
     if cents.get("5", 0) != cents.get("3", 0) - cents.get("4", 0):

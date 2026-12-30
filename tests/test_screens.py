@@ -86,7 +86,7 @@ def test_ssa_goes_in_whole_and_only_once(go, fills):
 
 
 def test_a_screen_with_other_data_stops_before_typing(go):
-    for field, value, reason in ((20004, "9", "Box 3 holds '9'"), (20015, "7", "field 20015 holds"), (20001, "S", "T, S holds")):
+    for field, value, reason in ((20004, "9", "Box 3 holds '9'"), (20015, "7", "field 20015 holds"), (20000, "S", "T, S holds")):
         screen = ssa_screen()
         screen.values[field] = value
         with pytest.raises(Stop, match=reason):

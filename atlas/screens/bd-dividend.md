@@ -61,3 +61,9 @@ Ids 18 and 25 to 33 are not shown. **No EIN column.**
   Probably a space: strip before comparing.
 - Cell ids differ from the interest statement for the same column (Fed W/H is 10 there, 16 here). Use the column name.
 - The blank row seems not to be kept after leaving: see the end of [bd-sales.md](bd-sales.md).
+
+## Seen while typing (2026-12-30, `enter_1099.py`, one made-up form)
+
+- Payer, TSJ, boxes 1a, 1b, 2a, 2b, 4 and 5 went into the blank row 1 and were there after Done and opening the statement again.
+- **A field whose statement holds lines opens it on a click, and that can take more than 3 seconds.** Ctrl+E sent meanwhile opened it
+  a second time after Done. Wait before trying another way.
