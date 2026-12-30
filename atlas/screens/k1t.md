@@ -29,8 +29,10 @@ in brackets is the column "State, if different".
 | K1TQBI | QBI | 14I | 13, 16, 17, 8 | section 179, W-2 wages, UBIA, specified service business |
 
 `enter_k1.py` types box 4c into 39. Boxes 12B to 12J are typed too; 12G must say `before 1987` or
-`after 1986`. Typed and read back so far: 12A, 12B, 12D, 12G after 1986, 12J and the REIT dividend. Refused: 13C and later, 14A (in the statement of interest),
-14B, grantor trusts, state amounts. Box 14E is only reported.
+`after 1986`. Typed and read back so far: 12A, 12B, 12D, 12G after 1986, 12J and the REIT dividend. On K1T-3: 13C 12;
+13P clean renewable, new clean renewable, energy conservation, zone academy, school construction, build america 19 to 24;
+13R housing 25. Lines of a statement (k1-more.md): 14A with box 1, credits 13D, 13H, 13J, 13L, 13O, and 13R other. Refused:
+the other letters of 13, 14B, grantor trusts, state amounts. Box 14E is only reported.
 
 - A click on the empty folder shows a blank K1T and creates nothing. The unit appears in the tree with the first data.
 - While the EIN is blank the screen opens on it, afterwards on the unit number.
@@ -38,3 +40,5 @@ in brackets is the column "State, if different".
 - K1T-3 opens on a button, which names no screen; the selected tab tells which screen is open.
 - Tried on 2026-12-30 with two made-up K-1s: the first went into the blank unit, after UltraTax had crashed once before the
   first amount and `resume`; the second into a new unit in one run. Both were read back after leaving the unit.
+- The vendor's page sends 14H to the screen ACA Tax ("Other modifications to investment income"), while the script types it
+  on K1T-2, field 57, where UltraTax prints 14H. A person should look at the Form 8960 of such a return.

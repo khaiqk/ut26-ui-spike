@@ -1,0 +1,46 @@
+{
+ "note": "Made up. The prefix 07 is not one the IRS assigns. person_handles are boxes that the script does not type and only tells.",
+ "form": "K-1 1120S",
+ "year": 2026,
+ "recipient": "T",
+ "ein": "07-7272729",
+ "name": "TRIAL CREDIT CORP",
+ "address": "72 SAMPLE STREET",
+ "city": "RALEIGH",
+ "address_state": "NC",
+ "zip": "27601",
+ "state": "NC",
+ "passive_code": 4,
+ "niit_code": 2,
+ "boxes": {
+  "1": 6200,
+  "4": 130,
+  "16A": 70,
+  "10B ii": -90,
+  "10S 28%": 65,
+  "10ZZ schedule E": 240,
+  "12M": 150,
+  "12Z real estate taxes": 85,
+  "12ZZ other": 110,
+  "13C": 48,
+  "13AH": 125,
+  "13BA": 275,
+  "17H": 60,
+  "17L prior years": 44
+ },
+ "details": {
+  "10ZZ schedule E": {
+   "description": "OTHER INCOME"
+  },
+  "12ZZ other": {
+   "description": "OTHER DEDUCTION",
+   "type_code": ""
+  },
+  "17H": {
+   "type_code": "2"
+  }
+ },
+ "person_handles": [
+  "17AC"
+ ]
+}

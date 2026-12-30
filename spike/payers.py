@@ -408,7 +408,7 @@ def matches(column: str, text: str, shown: str) -> bool:
         return ein_check.company_key(text) == ein_check.company_key(shown)
     if re.fullmatch(r"\d\d/\d\d/\d\d(\d\d)?", text):
         return day(shown) == day(text)
-    if re.fullmatch(r"\d+(\.\d+)?", text) and column != "State ID No.":
+    if re.fullmatch(r"-?\d+(\.\d+)?", text) and column != "State ID No.":
         try:
             return clean_amounts({"x": shown}) == clean_amounts({"x": text})
         except ValueError:

@@ -2,6 +2,7 @@
 import copy
 import json
 from argparse import Namespace
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -9,7 +10,7 @@ import pytest
 import enter_k1 as script
 from spike import k1
 from spike.entries import Ledger
-from spike.interest import Stop
+from spike.interest import Cell, Stop
 from spike.person import Person, Return
 from spike.w2 import Focus
 
@@ -22,6 +23,8 @@ def fields_of(kind):
     for form, boxes in k1.BOXES.items():
         for page, field in boxes.values() if k1.KINDS[form] is kind else ():
             found[page].add(field)
+    for part in kind.parts.values():
+        found[part.page].add(part.sheet.field or k1.UNIT)
     found[0] |= set(kind.head.values())
     for page, field in (kind.passive, kind.niit, kind.reit, (kind.qbi_page, kind.sstb), *((kind.qbi_page, f) for f in kind.qbi.values())):
         found[page].add(field)
@@ -45,7 +48,7 @@ class FakeScreen:
     def __init__(self, *units, breaks=None, kind=k1.PASS):
         self.kind, self.fields = kind, fields_of(kind)
         self.table, self.at, self.page, self.field, self.breaks, self.typed = list(units), 0, 0, k1.UNIT, breaks, []
-        self.list_open, self.late = False, None
+        self.list_open, self.late, self.part, self.rows_of, self.breaks_in = False, None, None, {}, None
 
     values = property(lambda self: self.table[self.at][self.page])
 
@@ -104,6 +107,40 @@ class FakeScreen:
         self.list_open = field == TSJ and self.page == 0
         self.values[field] = f"{int(text):,}" if (self.page or field > 20027 and self.kind is k1.TRUST) and text.lstrip("-").isdigit() else text
         return self.values[field]
+
+
+    def statement_is_open(self):
+        return self.part is not None
+
+    def _press_done(self):
+        self.part = None
+
+    def open_part(self, part):
+        assert self.part is None and self.kind.parts[part].page == self.page
+        self.part = part
+        self.rows_of.setdefault((self.at, part), [])
+
+    def all_rows(self):
+        return [dict(r) for r in self.rows_of[self.at, self.part]]
+
+    rows = all_rows
+
+    def activate(self, number):
+        pass
+
+    def add_row(self):
+        self.rows_of[self.at, self.part].append({c: Cell(c, "1", "", (0, 0, 9, 9), False) for c in self.kind.parts[self.part].sheet.needed})
+
+    def type_into(self, cell, text):
+        if self.breaks_in == (self.part, cell.column):
+            raise Stop("the keyboard left")
+        rows, sheet = self.rows_of[self.at, self.part], self.kind.parts[self.part].sheet
+        row = next(r for r in rows if r[cell.column] is cell)
+        self.typed.append((self.part, cell.column, text))
+        row[cell.column] = replace(cell, value=f"{int(text):,}" if cell.column in sheet.columns.values() else text)
+        if sheet.field:  # the field beside the button shows the total
+            total = sum(int(r[c].value.replace(",", "") or 0) for r in rows for c in sheet.columns.values() if c != "Tax Exempt Amount")
+            self.values[sheet.field] = f"{total:,}" if total else ""
 
 
 @pytest.fixture
@@ -208,7 +245,7 @@ def test_what_cannot_be_placed_refuses_the_whole_form(data):
 def test_every_field_belongs_to_one_box():
     for kind, boxes in k1.BOXES.items():
         shared = [p for p in boxes.values() if list(boxes.values()).count(p) > 1]
-        assert set(shared) <= {(k1.OTHER, 20011)}, kind  # recapture of the housing credit has two codes
+        assert set(shared) <= {(k1.OTHER, 20011), (k1.SELF, 20021)}, kind  # the housing credit and its recapture have two codes
 
 
 @pytest.mark.parametrize("base, boxes, match", (
@@ -226,6 +263,85 @@ def test_the_reit_dividends_go_to_a_screen_of_their_own():
 
 
 def test_box_20a_is_told_but_not_typed():
-    _, _, pages, findings = k1.load(P, "TEST01")
+    _, _, pages, _, findings = k1.load(P, "TEST01")
     assert any("20A" in f.message for f in findings)
     assert not any("20A" in e.label for entries in pages.values() for e in entries.values())
+
+
+P5, S4, T4 = (json.loads(Path(f"samples/k1-{n}.json").read_text(encoding="utf-8")) for n in ("1065-fake-5", "1120s-fake-4", "1041-fake-4"))
+
+
+@pytest.mark.parametrize("data", (P5, S4, T4))
+def test_boxes_that_are_lines_of_a_statement(go, data):
+    kind = k1.KINDS[data["form"]]
+    screen = FakeScreen(kind=kind)
+    said = go(screen, "type", data)
+    assert "is finished" in said and "NOT typed" in said
+    assert {p for _, p in screen.rows_of} == set(k1.load(data, "TEST01")[3])
+    with pytest.raises(Stop, match="STOP above"):
+        go(screen, "type", data)
+
+
+@pytest.mark.parametrize("breaks", (("interest", "Tax Exempt Amount"), ("other deductions", "Amount"), ("credits", "Credit Form"),
+                                    ("recapture", "Amount")))
+def test_resume_goes_on_in_a_half_typed_statement(go, breaks):
+    screen = FakeScreen()
+    screen.breaks_in = breaks
+    with pytest.raises(Stop, match="keyboard left"):
+        go(screen, "type", P5)
+    screen.breaks_in = None
+    assert "is finished" in go(screen, "resume", P5)
+    assert len(screen.typed) == len(set(screen.typed))
+
+
+def test_a_changed_line_and_a_foreign_line_are_found(go):
+    screen = FakeScreen(breaks=(k1.QBI, 20020))
+    data = changed(P5, qbi={"ordinary": 5, "ubia": 7})
+    with pytest.raises(Stop):
+        go(screen, "type", data)
+    screen.breaks = None
+    row = screen.rows_of[0, "credits"][0]
+    row["Amount"] = replace(row["Amount"], value="9")
+    with pytest.raises(Stop, match="look like the one that was begun"):
+        go(screen, "resume", data)
+
+
+def test_a_unit_with_a_statement_total_is_not_filled_in(go):
+    made = unit(_20001="T", _20002=P5["ein"], _20007=P5["name"])
+    made[k1.ACTIVITY][20064] = "12"
+    screen = FakeScreen(made)
+    with pytest.raises(Stop, match="does not agree"):
+        go(screen, "type", P5)
+    assert not screen.typed
+
+
+def test_exempt_interest_shares_the_line_of_the_taxable_interest():
+    _, _, pages, lines, _ = k1.load(changed(P, boxes={"5": 90, "18A": 40}), "TEST01")
+    assert lines["interest"] == [{"Payer": P["name"], "Interest Income": "90", "Tax Exempt Amount": "40"}]
+    assert 20026 not in pages[k1.ACTIVITY]
+    assert k1.load(changed(P, boxes={"5": 90}), "TEST01")[2][k1.ACTIVITY][20026].text == "90"
+
+
+def test_the_statements_do_not_share_a_box_with_the_fields():
+    for kind in k1.KINDS:
+        assert not set(k1.LINES[kind]) & set(k1.BOXES[kind]) and set(k1.LINES[kind].values()) <= set(k1.KINDS[kind].parts)
+
+
+@pytest.mark.parametrize("base, more, match", (
+    (P, dict(boxes={"13V": 5}), "has to give description, type_code"),
+    (P, dict(boxes={"13V": 5}, details={"13V": {"description": "X", "type_code": "9"}}), "not one that is known"),
+    (P, dict(boxes={"11F": 5}, details={"11F": {"description": "(X)"}}), "description that can be typed"),
+    (P, dict(boxes={"11ZZ": 5}), "11zz schedule 1, 11zz schedule e"), (P, dict(boxes={"11E": -5}), "negative"),
+    (P, dict(boxes={"15J": -5}), "negative"), (P, dict(boxes={"18A": -5}), "negative"),
+    (P, dict(boxes={"15C": 5, "15D": 5}), "same field"), (P, dict(boxes={"20H": 5}), "no agreed field"),
+    (P, dict(boxes={"1": 5}, details={"1": {"description": "X"}}), "need none"),
+    (P, dict(boxes={"1": 5}, person_handles=["15J"]), "belongs under boxes"),
+    (T, dict(boxes={"13E": 5}), "no agreed field"), (T, dict(boxes={"13R other": 5}, details={"13R other": {"type_code": "1"}}), "not one")))
+def test_a_line_that_is_not_clear_refuses_the_form(base, more, match):
+    with pytest.raises(Stop, match=match):
+        k1.load(changed(base, **more), "TEST01")
+
+
+def test_a_loss_can_be_a_line():
+    data = changed(P, boxes={"11ZZ schedule E": -1500}, details={"11ZZ schedule E": {"description": "OTHER LOSS"}})
+    assert k1.load(data, "TEST01")[3]["other income"] == [{"Description": "OTHER LOSS", "Amount": "-1500"}]

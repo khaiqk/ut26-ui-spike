@@ -1,0 +1,34 @@
+{
+ "note": "Made up. The prefix 07 is not one the IRS assigns. person_handles are boxes that the script does not type and only tells.",
+ "form": "K-1 1041",
+ "year": 2026,
+ "recipient": "T",
+ "ein": "07-8383836",
+ "name": "TRIAL CREDIT TRUST",
+ "address": "83 SAMPLE STREET",
+ "city": "RALEIGH",
+ "address_state": "NC",
+ "zip": "27601",
+ "state": "NC",
+ "passive_code": 4,
+ "niit_code": 2,
+ "boxes": {
+  "1": 140,
+  "14A": 80,
+  "5": 300,
+  "13C": 52,
+  "13D": 115,
+  "13L": 95,
+  "13P clean renewable": 36,
+  "13R housing": 28,
+  "13R other": 41
+ },
+ "details": {
+  "13R other": {
+   "type_code": "6"
+  }
+ },
+ "person_handles": [
+  "14B"
+ ]
+}

@@ -18,11 +18,12 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
+import enter_1099
 import enter_1099_int
 import enter_form
 import enter_w2
 from explore import load_policy
-from spike import ein, guard, k1, screens
+from spike import broker, ein, guard, k1, screens, windows
 from spike.entries import Ledger, LedgerError, NotCleared
 from spike.interest import Stop
 
@@ -87,6 +88,35 @@ class Screen(enter_form.Screen):
                     time.sleep(0.3)
             raise Stop(f"the screen {self.name} did not open")
 
+    def open_part(self, part: str) -> None:
+        """Open a statement of the open screen: from its field with Tab, with a click once Tab passes it by, or from
+        its button."""
+        place = self.kind.parts[part]
+        field, target = place.sheet.field, None
+        self._statement = enter_1099.Statement(self._process, self._client, self._year, place.sheet, part)
+        for name in ("rows", "all_rows", "activate", "add_row", "type_into"):
+            setattr(self, name, getattr(self._statement, name))
+
+        def reached(target):
+            if self.focus().field != target:
+                return False
+            label = re.sub(r"data is .*", "", windows.focused_info().name or "") if not target else ""
+            return bool(target) or place.button in label
+
+        for target in (field, place.anchor) if field else (0, 0):
+            self.go_to_top()
+            for _ in range(90):
+                if reached(target):
+                    if target == field:
+                        self.open_statement(field)
+                    else:
+                        self.click_statement(self.places({field: place.way})[field], field)
+                    return
+                if field and target == field and self.focus().field > field:
+                    break
+                self.forward()
+        raise Stop(f"the statement {part} was not reached")
+
     def open_folder(self) -> None:
         self.layout = self.kind.pages[0]
         self.name = self.layout.name
@@ -125,7 +155,7 @@ class Screen(enter_form.Screen):
 
 
 def run(args, data, screen, ledger, report=print) -> int:
-    form, kind, pages, findings = k1.load(data, args.client)
+    form, kind, pages, lines, findings = k1.load(data, args.client)
     if args.command == "abandon":
         ledger.abandon(ledger.open_entry(form))
         report("Abandoned. This was not checked in UltraTax: a person must have removed what was typed.")
@@ -134,14 +164,16 @@ def run(args, data, screen, ledger, report=print) -> int:
         entry = ledger.open_entry(form)
         if args.command == "resume" and not args.approved_by.strip():
             raise Stop("a person has to look at the unit first: --approved-by")
+        if screen.statement_is_open():
+            screen._press_done()
         names, heads = screen.units()
         ours = [n for n, h in zip(names, heads) if k1.is_ours(kind, h, pages[0], begun=True)]
         if len(ours) != 1:
             raise Stop(f"{len(ours)} units look like the one that was begun, expected one")
         screen.open_unit_named(ours[0])
         if args.command == "resume":
-            return _enter(screen, ledger, entry, kind, pages, report)
-        _finish(screen, ledger, entry, kind, pages, report)
+            return _enter(screen, ledger, entry, form, kind, pages, lines, report, begun=True)
+        _finish(screen, ledger, entry, kind, pages, lines, report)
         return 0
 
     findings = ein.check_source(form.ein, form.name) + findings + ledger.check(form)
@@ -149,6 +181,9 @@ def run(args, data, screen, ledger, report=print) -> int:
     for page, entries in pages.items():
         for item in entries.values():
             report(f"  {kind.pages[page].name} {item.label}: {item.text}")
+    for part, rows in lines.items():
+        for texts in rows:
+            report(f"  {part}: " + ", ".join(f"{c} {t}" for c, t in texts.items()))
     enter_w2._show(findings, report)
     if args.command == "type" and not args.approved_by.strip():
         raise Stop("a person has to approve the points above: --approved-by")
@@ -175,31 +210,51 @@ def run(args, data, screen, ledger, report=print) -> int:
         screen.show(0)
         if names:  # without any unit the folder shows a blank one
             screen.add_unit()
-    return _enter(screen, ledger, entry, kind, pages, report, readings)
+    return _enter(screen, ledger, entry, form, kind, pages, lines, report, readings)
 
 
-def _enter(screen, ledger, entry, kind, pages, report, readings=None) -> int:
+def _by_page(kind, pages, lines) -> list:
+    """(page, its entries, names of its statements to fill)."""
+    parts = {}
+    for part in lines:
+        parts.setdefault(kind.parts[part].page, []).append(part)
+    return [(p, pages.get(p, {}), parts.get(p, [])) for p in sorted({*pages, *parts})]
+
+
+def _enter(screen, ledger, entry, form, kind, pages, lines, report, readings=None, begun=False) -> int:
     try:
-        for page, entries in pages.items():
+        for page, entries, parts in _by_page(kind, pages, lines):
             screen.show(page)
-            values = (readings or {}).get(page) or screens.read(screen, kind.pages[page], entries)
-            screens.enter(screen, kind.pages[page], entries, values, report)
+            if entries:
+                values = dict((readings or {}).get(page) or screens.read(screen, kind.pages[page], entries))
+                for part in parts:  # shows a total once lines are typed; the lines themselves are compared below
+                    values.pop(kind.parts[part].sheet.field, None)
+                screens.enter(screen, kind.pages[page], entries, values, report)
+            for part in parts:
+                screen.open_part(part)
+                broker.enter_part(screen, part, lines[part], form, report, begun, kind.parts[part].sheet)
+                screen._press_done()
         report("Leaving the unit and coming back:")
         ours = screen.come_back(pages[0][kind.head["name"]].text)  # its EIN and person are read back below
         if len(ours) != 1:
             raise Stop(f"{len(ours)} units have the name of this entity, expected one: verify looks at every unit")
         screen.open_unit_named(ours[0])
-        _finish(screen, ledger, entry, kind, pages, report)
+        _finish(screen, ledger, entry, kind, pages, lines, report)
     except BaseException:
         report(f"STOPPED. Entry {entry} stays open: a person has to look at the unit before anything else.")
         raise
     return 0
 
 
-def _finish(screen, ledger, entry, kind, pages, report) -> None:
-    for page, entries in pages.items():
+def _finish(screen, ledger, entry, kind, pages, lines, report) -> None:
+    for page, entries, parts in _by_page(kind, pages, lines):
         screen.show(page)
-        extra = screens.verify(screen, kind.pages[page], entries, report)
+        totals = {kind.parts[part].sheet.field for part in parts}
+        extra = [f for f in screens.verify(screen, kind.pages[page], entries, report) if f not in totals] if entries else []
+        for part in parts:
+            screen.open_part(part)
+            broker.verify_part(screen, part, lines[part], report, kind.parts[part].sheet)
+            screen._press_done()
         if extra:
             report(f"  REVIEW: {kind.pages[page].name}: filled although nothing was typed there: {', '.join(map(str, extra))}")
     ledger.finish(entry)
@@ -221,7 +276,7 @@ def main() -> int:
         if args.client not in policy.allowed_clients:
             raise Stop("this client is not listed in explore.json")
         data = json.loads(Path(args.form).read_text(encoding="utf-8"))
-        _, kind, _, _ = k1.load(data, args.client)
+        _, kind, *_ = k1.load(data, args.client)
         ledger = Ledger(enter_1099_int.LEDGER, os.environ.get("UT26_LEDGER_KEY", ""))
         return run(args, data, Screen(policy.process, args.client, data["year"], kind), ledger,
                    lambda text: print(guard.mask(text), flush=True))

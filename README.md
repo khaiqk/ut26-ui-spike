@@ -174,7 +174,9 @@ A sale takes about a minute, so a statement with hundreds of sales is not practi
 person of every unit, fills in the one of this entity that has no amounts, or adds one. The data must hold `passive_code`
 and `niit_code`, which are not on a K-1: a person decides them. Investment income (box 20A, 17A or 14E) is worked out by
 UltraTax and only reported. Not entered: basis, at-risk limits, shares of profit and capital, state amounts. Boxes that
-have a field are listed in `atlas/screens/k1-more.md` and `k1t.md`; any other box refuses the form.
+have a place are listed in `atlas/screens/k1-more.md` and `k1t.md`; any other box refuses the form, unless the data name it
+under `person_handles`: then it is not typed, and the script says that a person has to. Boxes that are lines of a statement
+(other income, other deductions, recapture) need `details`: a description or a type code that a person gives.
 
 ## Whose form is it?
 

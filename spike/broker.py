@@ -179,9 +179,9 @@ def match_rows(sheet, rows: list, wanted: list) -> tuple:
     return found, free
 
 
-def enter_part(screen, part: str, wanted: list, form: Form, report=print, begun=False) -> None:
+def enter_part(screen, part: str, wanted: list, form: Form, report=print, begun=False, sheet=None) -> None:
     """Type the rows of one open statement that are not there yet, one after the other."""
-    sheet = SHEETS[part]
+    sheet = sheet or SHEETS[part]
     found, other = match_rows(sheet, screen.all_rows(), wanted)
     for number, texts in enumerate(wanted):
         if found[number] is not None:
@@ -206,8 +206,8 @@ def enter_part(screen, part: str, wanted: list, form: Form, report=print, begun=
         report(f"  {part} {number + 1}: typed")
 
 
-def verify_part(screen, part: str, wanted: list, report=print) -> None:
-    sheet, rows = SHEETS[part], screen.all_rows()
+def verify_part(screen, part: str, wanted: list, report=print, sheet=None) -> None:
+    sheet, rows = sheet or SHEETS[part], screen.all_rows()
     found, other = match_rows(sheet, rows, wanted)
     if None in found or other:
         raise Stop(f"{part}: {found.count(None)} rows of the form are not in the statement, {len(other)} are not on the form")

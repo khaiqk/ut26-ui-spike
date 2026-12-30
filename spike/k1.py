@@ -3,16 +3,29 @@
 No UltraTax in here. What is on each screen is typed and compared by screens.py. Losses are typed with a minus sign.
 Whether the activity is passive and whether it counts for the net investment income tax is not on a K-1: a person has
 to put both into the data. Basis and at-risk limits are not entered at all.
+Some boxes are lines of a statement instead of fields: PARTS and LINES.
 """
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 
 from spike import ein as ein_check
+from spike import payers
 from spike.entries import Form, clean_amounts
 from spike.interest import Stop, amount_text
 from spike.screens import Layout, compare
 from spike.w2 import TEXT, Entry
 
 UNIT = 20000
+
+
+@dataclass(frozen=True)
+class Part:
+    """A statement on one of the screens. Tab passes by its field once it shows a total: then it is clicked from
+    `anchor`, `way` pixels from its middle at 125% scaling. One without a field is a button, known by its label."""
+    page: int
+    sheet: payers.Sheet
+    anchor: int = 0
+    way: tuple = ()
+    button: str = ""
 
 
 @dataclass(frozen=True)
@@ -27,6 +40,7 @@ class Kind:
     qbi: dict        # figure of the section 199A statement -> field
     sstb: int        # field on the same page
     reit: tuple      # place of the section 199A REIT dividends
+    parts: dict = field(default_factory=dict)  # name -> Part
 
     @property
     def telling(self) -> tuple:
@@ -45,6 +59,16 @@ _TRUST_HEAD = {20001: (-7, 40), 20002: (-988, 40), 20003: (-728, 81), 20004: (-1
                20007: (-489, 242), 20008: (-247, 242), 20009: (-72, 242), 20017: (-7, 484), 20021: (4, 605)}
 _P, _T = "K1 1065, 1120S", "K1 1041"
 
+
+def _sheet(number, payer, columns, *others):
+    return payers.Sheet(number, columns, others, payer=payer, person="", state_id="", state="")
+
+
+_INTEREST = _sheet(20026, "Payer", {"interest": "Interest Income", "exempt": "Tax Exempt Amount"},
+                   "AMT Int Income (PAB)", "US Ob ($ or %)", "In-State Muni ($ or %)", "In-State Source %")
+_CREDITS = _sheet(0, "Credit Form", {"amount": "Amount"})  # UltraTax fills in the description of the credit
+_RECAPTURE = _sheet(20013, "Type Code", {"amount": "Amount"})  # and that of the recapture
+
 PASS = Kind(_P, (
     _page(_P, "K1", "General Info",
           beside={UNIT: _PASS_HEAD, 20032: {20031: (444, -80)}, 20033: {20031: (89, -80)}}),
@@ -56,7 +80,12 @@ PASS = Kind(_P, (
      "city": 20021, "address_state": 20022, "zip": 20023, "partner_type": 20031},
     passive=(1, 20007), niit=(1, 20009), qbi_page=6,
     qbi={"ordinary": 20009, "rental": 20010, "other_rental": 20011, "royalty": 20012, "section_1231": 20013,
-         "section_179": 20016, "w2_wages": 20019, "ubia": 20020}, sstb=20008, reit=(7, 20006))
+         "section_179": 20016, "w2_wages": 20019, "ubia": 20020}, sstb=20008, reit=(7, 20006), parts={
+        "interest": Part(1, _INTEREST, 20027, (0, -40)),
+        "other income": Part(1, _sheet(20064, "Description", {"amount": "Amount"}), 20066, (10, -40)),
+        "other deductions": Part(2, _sheet(20074, "Description", {"amount": "Amount"}, "Type Code"), 20072, (10, 40)),
+        "credits": Part(3, _CREDITS, button="Credits"),
+        "recapture": Part(5, _RECAPTURE, 20012, (0, 81))})
 _, ACTIVITY, DEDUCT, SELF, BASIS, OTHER, QBI, REIT = range(8)
 
 TRUST = Kind(_T, (
@@ -68,7 +97,10 @@ TRUST = Kind(_T, (
      "address_state": 20008, "zip": 20009},
     passive=(2, 20033), niit=(0, 20017), qbi_page=3,
     qbi={"ordinary": 20009, "rental": 20010, "other_rental": 20011, "section_1231": 20012, "section_179": 20013,
-         "w2_wages": 20016, "ubia": 20017}, sstb=20008, reit=(2, 20031))
+         "w2_wages": 20016, "ubia": 20017}, sstb=20008, reit=(2, 20031), parts={
+        "interest": Part(0, replace(_INTEREST, field=20028), 20029, (0, -40)),
+        "credits": Part(2, _CREDITS, button="Credits"),
+        "recapture": Part(2, replace(_RECAPTURE, field=20027), 20026, (0, 81))})
 KINDS = {"K-1 1065": PASS, "K-1 1120S": PASS, "K-1 1041": TRUST}
 
 # box -> (page, field). A box that is not here refuses the whole form.
@@ -114,7 +146,15 @@ _ALSO = (
         ("f contracts", 20031), ("f farm", 20033))),
     ("19b", "", BASIS, 20048), ("20f", "17e", OTHER, 20011), ("20g", "17f", OTHER, 20011),
     ("13k", "", OTHER, 20046), ("20ae", "17aa", OTHER, 20048), ("20af", "17ab", OTHER, 20050),
-    ("20n ordinary", "", OTHER, 20044), ("20n rental", "", OTHER, 20052))
+    ("20n ordinary", "", OTHER, 20044), ("20n rental", "", OTHER, 20052),
+    ("11b i", "10b i", ACTIVITY, 20043), ("11b ii", "10b ii", ACTIVITY, 20045), ("11b iii", "10b iii", ACTIVITY, 20047),
+    ("11c", "10c", ACTIVITY, 20049), ("11e", "", ACTIVITY, 20051), ("11r", "", ACTIVITY, 20056),
+    ("11s short-term", "10s short-term", ACTIVITY, 20058), ("11s long-term", "10s long-term", ACTIVITY, 20060),
+    ("11s 28%", "10s 28%", ACTIVITY, 20062), ("11zz schedule 1", "10zz schedule 1", ACTIVITY, 20066),
+    ("13p", "12m", DEDUCT, 20062), ("13z real estate taxes", "12z real estate taxes", DEDUCT, 20068),
+    ("13zz form 4684", "12zz form 4684", DEDUCT, 20072),
+    ("15c", "13c", SELF, 20021), ("15d", "13d", SELF, 20021),
+    ("20m prior years", "17l prior years", OTHER, 20022), ("20m recomputed", "17l recomputed", OTHER, 20024))
 for _partner, _holder, *_place in _ALSO:
     for _kind, _box in (("K-1 1065", _partner), ("K-1 1120S", _holder)):
         if _box:
@@ -122,6 +162,31 @@ for _partner, _holder, *_place in _ALSO:
 BOXES["K-1 1041"].update({
     f"12{c}": (1, f) for c, f in (("b", 20022), ("c", 20024), ("d", 20026), ("e", 20028), ("f", 20030), ("g before 1987", 20032),
                                   ("g after 1986", 20034), ("h", 20036), ("i", 20038), ("j", 20040))})
+BOXES["K-1 1041"].update({
+    "13c": (2, 20012), "13p clean renewable": (2, 20019), "13p new clean renewable": (2, 20020),
+    "13p energy conservation": (2, 20021), "13p zone academy": (2, 20022), "13p school construction": (2, 20023),
+    "13p build america": (2, 20024), "13r housing": (2, 20025)})
+
+# box -> statement of which it is a line. What a line needs besides its amount stands under "details" in the data.
+LINES = {
+    "K-1 1065": {"11f": "other income", "11zz schedule e": "other income", "13n": "other deductions",
+                 "13v": "other deductions", "13zz other": "other deductions", "20i": "recapture"},
+    "K-1 1120S": {"10zz schedule e": "other income", "12zz other": "other deductions", "17h": "recapture"},
+    "K-1 1041": {"13r other": "recapture"}}
+# Letter of a business credit -> form that UltraTax knows it by, after the IRS instructions for 2025 (1041: 2026).
+# The letters are the same in box 15 of a 1065 and box 13 of an 1120S.
+_LETTERS = {"i": "6478", "j": "5884", "k": "8826", "l": "8844", "m": "6765", "n": "8846", "v": "7207", "x": "7218",
+            "z": "8820", "aa": "8830", "ab": "8835", "ac": "8864", "ad": "8874", "ae": "8881", "af": "881A",
+            "ag": "881B", "ah": "8882", "ai": "8896", "aj": "8900", "ak": "8904", "al": "8906", "am": "8908",
+            "ao": "8911", "av": "8932", "aw": "8933", "ay": "8936", "az": "893A", "ba": "8941", "bb": "8994"}
+CREDITS = {"K-1 1065": {f"15{c}": f for c, f in _LETTERS.items()}, "K-1 1120S": {f"13{c}": f for c, f in _LETTERS.items()},
+           "K-1 1041": {"13d": "7207", "13h": "6478", "13j": "8835", "13l": "7218", "13o": "8864"}}
+for _kind, _credits in CREDITS.items():
+    LINES[_kind] |= dict.fromkeys(_credits, "credits")
+# Tax-exempt interest is a column of the interest statement, on the line that then also holds the taxable interest.
+EXEMPT = {"K-1 1065": ("18a", "5"), "K-1 1120S": ("16a", "4"), "K-1 1041": ("14a", "1")}
+SE_CODES = ("", "1", "2", "3")     # Type Code of Other Deductions: whether it reduces self-employment income and QBI
+RECAPTURE_CODES = ("2", "3", "6")  # child care, new markets, alternative fuel refueling
 # Investment income: UltraTax adds it up itself, so it is only told to the person.
 WORKED_OUT = {"K-1 1065": "20a", "K-1 1120S": "17a", "K-1 1041": "14e"}
 LOSSES = {"K-1 1065": {"1", "2", "3", "7", "8", "9a", "9b", "10", "11a", "14a"},
@@ -129,15 +194,20 @@ LOSSES = {"K-1 1065": {"1", "2", "3", "7", "8", "9a", "9b", "10", "11a", "14a"},
 LOSSES["K-1 1065"] |= {b for b in BOXES["K-1 1065"] if b.startswith("17")}
 LOSSES["K-1 1120S"] |= {b for b in BOXES["K-1 1120S"] if b.startswith("15")}
 LOSSES["K-1 1041"] |= {b for b in BOXES["K-1 1041"] if b.startswith("12")}
+LOSSES["K-1 1065"] |= {b for b in (*BOXES["K-1 1065"], *LINES["K-1 1065"]) if b.startswith("11") and b != "11e"}
+LOSSES["K-1 1120S"] |= {b for b in (*BOXES["K-1 1120S"], *LINES["K-1 1120S"]) if b.startswith("10")}
 GIFTS = {f"{n}{c}" for n in ("13", "12") for c in "cdef"}  # property, of a 1065 or 1120S: may need a Form 8283
+DEDUCTED = {"13p", "12m"}
 QBI_LOSSES = {"ordinary", "rental", "other_rental", "royalty", "section_1231"}
 ENTITY = {"K-1 1065": "1", "K-1 1120S": "2"}  # an estate or trust has a folder of its own
 KNOWN = {"form", "year", "recipient", "ein", "name", "address", "city", "address_state", "zip", "state", "partner_type",
-         "passive_code", "niit_code", "final", "amended", "boxes", "qbi", "sstb", "note", "corrected", "person"}
+         "passive_code", "niit_code", "final", "amended", "boxes", "qbi", "sstb", "note", "corrected", "person",
+         "details", "person_handles"}
 
 
 def load(data: dict, client: str) -> tuple:
-    """(Form, Kind, {page: {field: Entry}}, findings). Refuses anything it cannot place."""
+    """(Form, Kind, {page: {field: Entry}}, {part: rows, each column -> text}, findings). Refuses anything it cannot
+    place, except the boxes that the data leave to a person by name: those are only told."""
     kind, unknown = data.get("form"), set(data) - KNOWN
     if kind not in KINDS or unknown:
         raise Stop(f"nothing is agreed for: {', '.join(sorted(unknown)) or kind}")
@@ -157,9 +227,14 @@ def load(data: dict, client: str) -> tuple:
         findings.append(ein_check.Finding(ein_check.REVIEW, "worked-out", f"box {WORKED_OUT[kind].upper()} is not typed: "
                                           f"compare {amount_text(told)} with what UltraTax works out"))
     reit = qbi.pop("reit_dividends", 0)
+    findings += _left_to_person(kind, data.get("person_handles") or [], set(boxes))
+    if DEDUCTED & set(boxes):
+        findings.append(ein_check.Finding(ein_check.REVIEW, "expensing", "reforestation costs: a person has to look at the election"))
+    lines, boxes, told = _lines(kind, boxes, data)
+    findings += told
     missing = set(boxes) - set(BOXES[kind]) | set(qbi) - set(place.qbi)
     if missing:
-        kinds = sorted(k for k in BOXES[kind] if k.split(" ")[0] in missing)
+        kinds = sorted(k for k in (*BOXES[kind], *LINES[kind]) if " " in k and k.split(" ")[0] in missing)
         raise Stop(f"no agreed field for {', '.join(sorted(missing))}, so the form is not entered at all"
                    + (f"; say which kind: {', '.join(kinds)}" if kinds else ""))
     places = [BOXES[kind][b] for b, c in boxes.items() if abs(c) >= 50]
@@ -214,7 +289,61 @@ def load(data: dict, client: str) -> tuple:
         findings.append(ein_check.Finding(ein_check.REVIEW, "interest", "investment interest goes to Schedule A, not Schedule E"))
     form = Form(client=client, year=data["year"], form=kind, ein=data["ein"], recipient=data["recipient"],
                 amounts={**data["boxes"], **{f"qbi {k}": v for k, v in (data.get("qbi") or {}).items()}}, name=data["name"])
-    return form, place, dict(sorted(pages.items())), findings
+    return form, place, dict(sorted(pages.items())), lines, findings
+
+
+def _left_to_person(kind: str, names: list, filled: set) -> list:
+    """Findings about the boxes that a person takes care of. One that has its place here cannot be left out this way."""
+    names = [str(n).strip().lower() for n in names]
+    wrong = [n for n in names if not TEXT.fullmatch(n) or n in filled | set(BOXES[kind]) | set(LINES[kind]) | {EXEMPT[kind][0]}]
+    if wrong:
+        raise Stop(f"person_handles: {', '.join(wrong)} is entered here, so it belongs under boxes")
+    return [ein_check.Finding(ein_check.REVIEW, "by-hand", f"box {n.upper()} is NOT typed: a person has to enter it") for n in names]
+
+
+def _lines(kind: str, boxes: dict, data: dict) -> tuple:
+    """({part: rows}, the boxes that are left for fields, findings)."""
+    details = {str(b).strip().lower(): d for b, d in (data.get("details") or {}).items()}
+    lines, rest, findings = {}, {}, []
+    exempt, taxable = EXEMPT[kind]
+    if abs(boxes.get(exempt, 0)) >= 50:
+        if boxes[exempt] < 0 or boxes.get(taxable, 0) < 0:
+            raise Stop("a negative amount of interest: a person has to look at this form")
+        row = {"Payer": str(data["name"]).strip()}
+        if boxes.get(taxable, 0) >= 50:
+            row["Interest Income"] = amount_text(boxes[taxable])
+        lines["interest"] = [row | {"Tax Exempt Amount": amount_text(boxes[exempt])}]
+        findings.append(ein_check.Finding(ein_check.REVIEW, "exempt", f"box {exempt.upper()}: a person has to say whether some of it "
+                                          "is from private activity bonds or from the own state; that is not typed"))
+        boxes = {b: c for b, c in boxes.items() if b not in (exempt, taxable)}
+    else:
+        boxes = {b: c for b, c in boxes.items() if b != exempt}
+    for box, cents in boxes.items():
+        part = LINES[kind].get(box)
+        if not part:
+            rest[box] = cents
+            continue
+        if abs(cents) < 50:
+            continue
+        if cents < 0 and box not in LOSSES[kind]:
+            raise Stop(f"a negative amount in {box}: a person has to look at this form")
+        amount, detail = {"Amount": amount_text(cents)}, details.pop(box, {})
+        wanted = {"other income": {"description"}, "other deductions": {"description", "type_code"},
+                  "recapture": {"type_code"}, "credits": set()}[part]
+        if set(detail) != wanted:
+            raise Stop(f"details of box {box.upper()}: a person has to give {', '.join(sorted(wanted)) or 'none'}")
+        text, code = str(detail.get("description", "")).strip(), str(detail.get("type_code", "")).strip()
+        if "description" in wanted and not TEXT.fullmatch(text):
+            raise Stop(f"details of box {box.upper()}: no description that can be typed")
+        if "type_code" in wanted and code not in (SE_CODES if part == "other deductions" else RECAPTURE_CODES):
+            raise Stop(f"details of box {box.upper()}: type_code {code!r} is not one that is known")
+        row = {"other income": {"Description": text}, "credits": {"Credit Form": CREDITS[kind].get(box, "")},
+               "other deductions": ({"Type Code": code} if code else {}) | {"Description": text},
+               "recapture": {"Type Code": code}}[part]
+        lines.setdefault(part, []).append(row | amount)
+    if details:
+        raise Stop(f"details of boxes that need none: {', '.join(sorted(details))}")
+    return lines, rest, findings
 
 
 def is_ours(kind: Kind, head: dict, entries: dict, begun=False) -> bool:

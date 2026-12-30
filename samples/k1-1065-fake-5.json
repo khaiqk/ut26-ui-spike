@@ -1,0 +1,63 @@
+{
+ "note": "Made up. The prefix 07 is not one the IRS assigns. person_handles are boxes that the script does not type and only tells.",
+ "form": "K-1 1065",
+ "year": 2026,
+ "recipient": "T",
+ "ein": "07-6161618",
+ "name": "TRIAL CREDIT PARTNERS",
+ "address": "61 SAMPLE STREET",
+ "city": "RALEIGH",
+ "address_state": "NC",
+ "zip": "27601",
+ "state": "NC",
+ "partner_type": 2,
+ "passive_code": 4,
+ "niit_code": 2,
+ "boxes": {
+  "1": 7000,
+  "5": 210,
+  "18A": 95,
+  "11B i": 120,
+  "11C": -340,
+  "11E": 180,
+  "11F": 260,
+  "11S short-term": 75,
+  "11S long-term": 145,
+  "11ZZ schedule 1": 55,
+  "11ZZ schedule E": -130,
+  "13N": 90,
+  "13V": 310,
+  "13ZZ other": 45,
+  "15D": 64,
+  "15J": 210,
+  "15M": 380,
+  "20I": 85,
+  "20M recomputed": 33
+ },
+ "details": {
+  "11F": {
+   "description": "SEC 743B POSITIVE ADJ"
+  },
+  "11ZZ schedule E": {
+   "description": "OTHER LOSS"
+  },
+  "13N": {
+   "description": "EDUCATION BENEFITS",
+   "type_code": "1"
+  },
+  "13V": {
+   "description": "SEC 743B NEGATIVE ADJ",
+   "type_code": ""
+  },
+  "13ZZ other": {
+   "description": "OTHER DEDUCTION",
+   "type_code": "3"
+  },
+  "20I": {
+   "type_code": "3"
+  }
+ },
+ "person_handles": [
+  "20AG"
+ ]
+}

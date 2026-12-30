@@ -20,7 +20,7 @@ box of the 1065 comes first. "-" means that the form has no such box.
 | K1-4 | 14A, 14B, 14C | - | 7 [8], 9, 11 | self-employment: net, gross farming, gross nonfarm |
 | K1-4 | 15O | 13O | 32 | tax withheld |
 | K1-5 | 17A to 17F | 15A to 15F | 7 to 39 | AMT items |
-| K1-5 | 18A | 16A | none | typed in the statement of interest on K1-2 |
+| K1-2 | 18A | 16A | none | typed in the statement of interest on K1-2 |
 | K1-5 | 18B, 18C | 16B, 16C | 42, 44 | other tax-exempt income, nondeductible expenses |
 | K1-5 | 19A, 19B | - | 46, 48 | cash distributions, section 737 |
 | K1-5 | 19C | 16D | 50 | other property (1065), distributions (1120S) |
@@ -50,9 +50,38 @@ More boxes, added on 2026-12-30. UltraTax prints the box beside each of these fi
 | K1-6 | 13K; 20N ordinary, 20N rental | - | 46; 44, 52 |
 | K1-6 | 20AE, 20AF | 17AA, 17AB | 48, 50 |
 
-Any other box refuses the whole form, among them 13P, 13Z and 13ZZ, the credits of box 15, 15C and 15D, box 16 (K-3), 18A
-and most codes of box 20, with their matches on the 1120S. A box that UltraTax splits must name its kind.
-Typed and read back on UltraTax so far: 1065 13B, 13C, 13I, 13L, 13AB, 15O, 17A, 17B section 1231, 17C, 19B, 20AE, 20AF;
+Codes added later the same day:
+
+| Screen | Box 1065 | Box 1120S | Field |
+|---|---|---|---|
+| K1-2 | 11B i, ii, iii (Form 4684 line 34(b)) | 10B, the same | 43, 45, 47 |
+| K1-2 | 11C; 11E; 11R | 10C; -; - | 49; 51; 56 |
+| K1-2 | 11S short-term, long-term, 28% | 10S, the same | 58, 60, 62 |
+| K1-2 | 11ZZ schedule 1 | 10ZZ schedule 1 | 66 |
+| K1-3 | 13P; 13Z real estate taxes; 13ZZ form 4684 | 12M; 12Z; 12ZZ, the same | 62; 68; 72 |
+| K1-4 | 15C or 15D | 13C or 13D | 21, one field for both |
+| K1-6 | 20M prior years, recomputed | 17L, the same | 22, 24 |
+
+Lines of a statement (columns found by name). A person gives what the K-1 does not say, under `details` in the data:
+
+| Statement | Opened from | Box 1065 / 1120S / 1041 | Columns typed |
+|---|---|---|---|
+| Interest Income | K1-2 26, K1T 28 | 18A / 16A / 14A, together with 5 / 4 / 1 | Payer (the entity), Interest Income, Tax Exempt Amount |
+| Other Income and Losses | K1-2 64 | 11F, 11ZZ schedule E / 10ZZ schedule E / - | Description, Amount |
+| Other Deductions | K1-3 74 | 13N, 13V, 13ZZ other / 12ZZ other / - | Type Code, Description, Amount |
+| Pass Through Credits | button on K1-4 and K1T-3 | 15 / 13 / 13, see `CREDITS` in spike/k1.py | Credit Form, Amount; UltraTax writes the description |
+| Recapture of Other Credits | K1-6 13, K1T-3 27 | 20I / 17H / 13R other | Type Code, Amount |
+
+Type Code of Other Deductions: blank = does not reduce self-employment income, counts for QBI; 1 = reduces both; 2 = reduces
+self-employment income, not QBI; 3 = neither. Type Code of the recapture: 2 child care, 3 new markets, 6 alternative fuel
+refueling. The letters of the credits are those of the IRS instructions for 2025 (1041: 2026): **check them against the 2026
+instructions of 1065 and 1120S once they are out.**
+
+Any other box refuses the whole form, among them box 16 (K-3), 15E and 15P to 15U (screen 3468), 13G, 13R, 16E, 20H (needs
+the columns of a Form 4255), 20L, 20T and most codes of box 20, with their matches on the 1120S. A box that UltraTax splits
+must name its kind. A box named under `person_handles` does not refuse the form: it is not typed, and the script says so.
+Typed and read back on UltraTax so far: 1065 13B, 13C, 13I, 13L, 13AB, 15O, 17A, 17B section 1231, 17C, 19B, 20AE, 20AF, 11B i, 11C, 11E, 11F, 11S short-term
+and long-term, 11ZZ, 13N, 13V, 13ZZ other, 15D, 15J, 15M, 18A, 20I, 20M recomputed;
 1120S 12B, 13O, 15A, 15F depreciation, 17AB, 17AN; REIT dividends on both. The rest is tested only on the imitation screen.
 
 - On a blank new unit UltraTax wants data on K1 first: "Data must be entered on input screen K1 before proceeding."
