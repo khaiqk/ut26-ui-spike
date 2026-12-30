@@ -23,7 +23,7 @@ def fields_of(kind):
         for page, field in boxes.values() if k1.KINDS[form] is kind else ():
             found[page].add(field)
     found[0] |= set(kind.head.values())
-    for page, field in (kind.passive, kind.niit, (kind.qbi_page, kind.sstb), *((kind.qbi_page, f) for f in kind.qbi.values())):
+    for page, field in (kind.passive, kind.niit, kind.reit, (kind.qbi_page, kind.sstb), *((kind.qbi_page, f) for f in kind.qbi.values())):
         found[page].add(field)
     return {i: sorted(f) for i, f in found.items()}
 
@@ -203,6 +203,26 @@ def test_verify_finds_a_changed_figure(go):
 def test_what_cannot_be_placed_refuses_the_whole_form(data):
     with pytest.raises(Stop):
         k1.load(data, "TEST01")
+
+
+def test_every_field_belongs_to_one_box():
+    for kind, boxes in k1.BOXES.items():
+        shared = [p for p in boxes.values() if list(boxes.values()).count(p) > 1]
+        assert set(shared) <= {(k1.OTHER, 20011)}, kind  # recapture of the housing credit has two codes
+
+
+@pytest.mark.parametrize("base, boxes, match", (
+    (P, {"17B": 5}, "17b ordinary"), (P, {"20F": 5, "20G": 5}, "same field"), (S, {"19B": 5}, "no agreed field"),
+    (T, {"12G": 5}, "12g after 1986"), (P, {"13B": -5}, "negative")))
+def test_a_split_or_shared_box_is_not_guessed(base, boxes, match):
+    with pytest.raises(Stop, match=match):
+        k1.load(changed(base, boxes=boxes), "TEST01")
+
+
+def test_the_reit_dividends_go_to_a_screen_of_their_own():
+    for data, place in ((P, (k1.REIT, 20006)), (S, (k1.REIT, 20006)), (T, (2, 20031))):
+        pages = k1.load(changed(data, qbi={"reit_dividends": 70}), "TEST01")[2]
+        assert pages[place[0]][place[1]].text == "70"
 
 
 def test_box_20a_is_told_but_not_typed():

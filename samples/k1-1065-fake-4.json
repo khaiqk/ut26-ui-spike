@@ -1,0 +1,37 @@
+{
+ "note": "Made up. The prefix 07 is not one the IRS assigns.",
+ "form": "K-1 1065",
+ "year": 2026,
+ "recipient": "T",
+ "ein": "07-9293949",
+ "name": "TRIAL ENERGY PARTNERS",
+ "address": "640 TRIAL ROAD",
+ "city": "CARY",
+ "address_state": "NC",
+ "zip": "27511",
+ "state": "NC",
+ "partner_type": 2,
+ "passive_code": 1,
+ "niit_code": 1,
+ "boxes": {
+  "2": 4200,
+  "5": 110,
+  "13B": 130,
+  "13C": 240,
+  "13I": 60,
+  "13L": 45,
+  "13AB": 15,
+  "15O": 95,
+  "17A": -320,
+  "17B section 1231": 75,
+  "17C": 40,
+  "19A": 900,
+  "19B": 350,
+  "20AE": 500,
+  "20AF": 210
+ },
+ "qbi": {
+  "rental": 4200,
+  "reit_dividends": 85
+ }
+}

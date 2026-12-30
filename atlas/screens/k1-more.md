@@ -31,7 +31,29 @@ box of the 1065 comes first. "-" means that the form has no such box.
 | K1QBI | 20Z | 17V | 13, 16, 19, 20 | section 1231, section 179, W-2 wages, UBIA |
 | K1QBI | | | 8 | specified service business |
 
-Everything else on these screens is mapped in the readings only and refuses the whole form.
+More boxes, added on 2026-12-30. UltraTax prints the box beside each of these fields.
+
+| Screen | Box 1065 | Box 1120S | Field |
+|---|---|---|---|
+| K1-3 | 13B, 13C, 13D, 13E, 13F | 12B to 12F | 15, 17, 19, 21, 23 |
+| K1-3 | 13I, 13L, 13S, 13AB | 12I, 12L, 12O, 12AB | 33, 49, 66, 70 |
+| K1-3 | 13J drilling, dry wells, circulation, mining | 12J, the same | 36, 39, 41, 43 |
+| K1-3 | 13M, 13O | - | 52, 60 |
+| K1-4 | 20AQ | - | 13 |
+| K1-4 | - | 17AN | 9 |
+| K1-4 | 15AP to 15AU | 13AP to 13AU | 23 to 28 |
+| K1-4 | 15H | 13H | 31 |
+| K1-5 | 17A, 17C, 17D, 17E | 15A, 15C, 15D, 15E | 7, 21, 23, 25 |
+| K1-5 | 17B section 1231, section 1250, ordinary, short-term, long-term, 28% | 15B, the same | 9, 11, 13, 15, 17, 19 |
+| K1-5 | 17F depreciation, contracts, farm | 15F, the same | 29, 31, 33 |
+| K1-6 | 20F or 20G | 17E or 17F | 11, one field for both |
+| K1-6 | 13K; 20N ordinary, 20N rental | - | 46; 44, 52 |
+| K1-6 | 20AE, 20AF | 17AA, 17AB | 48, 50 |
+
+Any other box refuses the whole form, among them 13P, 13Z and 13ZZ, the credits of box 15, 15C and 15D, box 16 (K-3), 18A
+and most codes of box 20, with their matches on the 1120S. A box that UltraTax splits must name its kind.
+Typed and read back on UltraTax so far: 1065 13B, 13C, 13I, 13L, 13AB, 15O, 17A, 17B section 1231, 17C, 19B, 20AE, 20AF;
+1120S 12B, 13O, 15A, 15F depreciation, 17AB, 17AN; REIT dividends on both. The rest is tested only on the imitation screen.
 
 - On a blank new unit UltraTax wants data on K1 first: "Data must be entered on input screen K1 before proceeding."
 - A click on the tab of the screen that is open drops down the menu of units.

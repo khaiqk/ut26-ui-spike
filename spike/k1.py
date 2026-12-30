@@ -26,6 +26,7 @@ class Kind:
     qbi_page: int
     qbi: dict        # figure of the section 199A statement -> field
     sstb: int        # field on the same page
+    reit: tuple      # place of the section 199A REIT dividends
 
     @property
     def telling(self) -> tuple:
@@ -49,13 +50,14 @@ PASS = Kind(_P, (
           beside={UNIT: _PASS_HEAD, 20032: {20031: (444, -80)}, 20033: {20031: (89, -80)}}),
     _page(_P, "K1-2", "Activity Info", beside={UNIT: {20007: (-7, 242), 20009: (-7, 323)}}),
     _page(_P, "K1-3", "Deductions"), _page(_P, "K1-4", "SE Earnings"), _page(_P, "K1-5", "AMT"),
-    _page(_P, "K1-6", "Other Info"), _page(_P, "K1QBI", "QBI Info", ignore=(UNIT, 20001, 20002))),
+    _page(_P, "K1-6", "Other Info"), _page(_P, "K1QBI", "QBI Info", ignore=(UNIT, 20001, 20002)),
+    _page(_P, "K1-7", "QBID")),
     {"person": 20001, "ein": 20002, "name": 20007, "state": 20013, "entity": 20015, "final": 20016, "address": 20020,
      "city": 20021, "address_state": 20022, "zip": 20023, "partner_type": 20031},
     passive=(1, 20007), niit=(1, 20009), qbi_page=6,
     qbi={"ordinary": 20009, "rental": 20010, "other_rental": 20011, "royalty": 20012, "section_1231": 20013,
-         "section_179": 20016, "w2_wages": 20019, "ubia": 20020}, sstb=20008)
-_, ACTIVITY, DEDUCT, SELF, BASIS, OTHER, QBI = range(7)
+         "section_179": 20016, "w2_wages": 20019, "ubia": 20020}, sstb=20008, reit=(7, 20006))
+_, ACTIVITY, DEDUCT, SELF, BASIS, OTHER, QBI, REIT = range(8)
 
 TRUST = Kind(_T, (
     _page(_T, "K1T", "General Info", beside={UNIT: _TRUST_HEAD, 20002: {  # it opens on the EIN while that is blank
@@ -66,7 +68,7 @@ TRUST = Kind(_T, (
      "address_state": 20008, "zip": 20009},
     passive=(2, 20033), niit=(0, 20017), qbi_page=3,
     qbi={"ordinary": 20009, "rental": 20010, "other_rental": 20011, "section_1231": 20012, "section_179": 20013,
-         "w2_wages": 20016, "ubia": 20017}, sstb=20008)
+         "w2_wages": 20016, "ubia": 20017}, sstb=20008, reit=(2, 20031))
 KINDS = {"K-1 1065": PASS, "K-1 1120S": PASS, "K-1 1041": TRUST}
 
 # box -> (page, field). A box that is not here refuses the whole form.
@@ -94,10 +96,40 @@ BOXES = {
         "11e": (1, 20016), "11f": (1, 20018), "12a": (1, 20020), "13a": (1, 20042), "13b": (1, 20045),
         "14f": (1, 20054), "14h": (1, 20057)},
 }
+# The same on both forms of the folder, as UltraTax prints it beside the fields (atlas/screens/k1-more.md).
+# (box of the 1065 or "", box of the 1120S or "", page, field). A box that UltraTax splits needs the kind after it.
+_ALSO = (
+    ("13b", "12b", DEDUCT, 20015), ("13c", "12c", DEDUCT, 20017), ("13d", "12d", DEDUCT, 20019),
+    ("13e", "12e", DEDUCT, 20021), ("13f", "12f", DEDUCT, 20023), ("13i", "12i", DEDUCT, 20033),
+    ("13j drilling", "12j drilling", DEDUCT, 20036), ("13j dry wells", "12j dry wells", DEDUCT, 20039),
+    ("13j circulation", "12j circulation", DEDUCT, 20041), ("13j mining", "12j mining", DEDUCT, 20043),
+    ("13l", "12l", DEDUCT, 20049), ("13m", "", DEDUCT, 20052), ("13o", "", DEDUCT, 20060),
+    ("13s", "12o", DEDUCT, 20066), ("13ab", "12ab", DEDUCT, 20070),
+    ("", "17an", SELF, 20009), ("20aq", "", SELF, 20013),
+    *((f"15{c}", f"13{c}", SELF, f) for c, f in zip(("ap", "aq", "ar", "as", "at", "au"), range(20023, 20029))),
+    ("15h", "13h", SELF, 20031), ("15o", "13o", SELF, 20032),
+    *((f"17{c}", f"15{c}", BASIS, f) for c, f in (
+        ("a", 20007), ("b section 1231", 20009), ("b section 1250", 20011), ("b ordinary", 20013), ("b short-term", 20015),
+        ("b long-term", 20017), ("b 28%", 20019), ("c", 20021), ("d", 20023), ("e", 20025), ("f depreciation", 20029),
+        ("f contracts", 20031), ("f farm", 20033))),
+    ("19b", "", BASIS, 20048), ("20f", "17e", OTHER, 20011), ("20g", "17f", OTHER, 20011),
+    ("13k", "", OTHER, 20046), ("20ae", "17aa", OTHER, 20048), ("20af", "17ab", OTHER, 20050),
+    ("20n ordinary", "", OTHER, 20044), ("20n rental", "", OTHER, 20052))
+for _partner, _holder, *_place in _ALSO:
+    for _kind, _box in (("K-1 1065", _partner), ("K-1 1120S", _holder)):
+        if _box:
+            BOXES[_kind][_box] = tuple(_place)
+BOXES["K-1 1041"].update({
+    f"12{c}": (1, f) for c, f in (("b", 20022), ("c", 20024), ("d", 20026), ("e", 20028), ("f", 20030), ("g before 1987", 20032),
+                                  ("g after 1986", 20034), ("h", 20036), ("i", 20038), ("j", 20040))})
 # Investment income: UltraTax adds it up itself, so it is only told to the person.
 WORKED_OUT = {"K-1 1065": "20a", "K-1 1120S": "17a", "K-1 1041": "14e"}
 LOSSES = {"K-1 1065": {"1", "2", "3", "7", "8", "9a", "9b", "10", "11a", "14a"},
           "K-1 1120S": {"1", "2", "3", "6", "7", "8a", "8b", "9", "10a"}, "K-1 1041": {"12a", "14h"}}
+LOSSES["K-1 1065"] |= {b for b in BOXES["K-1 1065"] if b.startswith("17")}
+LOSSES["K-1 1120S"] |= {b for b in BOXES["K-1 1120S"] if b.startswith("15")}
+LOSSES["K-1 1041"] |= {b for b in BOXES["K-1 1041"] if b.startswith("12")}
+GIFTS = {f"{n}{c}" for n in ("13", "12") for c in "cdef"}  # property, of a 1065 or 1120S: may need a Form 8283
 QBI_LOSSES = {"ordinary", "rental", "other_rental", "royalty", "section_1231"}
 ENTITY = {"K-1 1065": "1", "K-1 1120S": "2"}  # an estate or trust has a folder of its own
 KNOWN = {"form", "year", "recipient", "ein", "name", "address", "city", "address_state", "zip", "state", "partner_type",
@@ -124,10 +156,16 @@ def load(data: dict, client: str) -> tuple:
     if told is not None:
         findings.append(ein_check.Finding(ein_check.REVIEW, "worked-out", f"box {WORKED_OUT[kind].upper()} is not typed: "
                                           f"compare {amount_text(told)} with what UltraTax works out"))
+    reit = qbi.pop("reit_dividends", 0)
     missing = set(boxes) - set(BOXES[kind]) | set(qbi) - set(place.qbi)
     if missing:
-        raise Stop(f"no agreed field for {', '.join(sorted(missing))}, so the form is not entered at all")
-    below = {b for b, c in boxes.items() if c < 0} - LOSSES[kind] | {b for b, c in qbi.items() if c < 0} - QBI_LOSSES
+        kinds = sorted(k for k in BOXES[kind] if k.split(" ")[0] in missing)
+        raise Stop(f"no agreed field for {', '.join(sorted(missing))}, so the form is not entered at all"
+                   + (f"; say which kind: {', '.join(kinds)}" if kinds else ""))
+    places = [BOXES[kind][b] for b, c in boxes.items() if abs(c) >= 50]
+    if len(set(places)) != len(places):
+        raise Stop("two boxes go into the same field: a person has to add them up")
+    below = {b for b, c in boxes.items() if c < 0} - LOSSES[kind] | {b for b, c in qbi.items() if c < 0} - QBI_LOSSES | ({"reit_dividends"} if reit < 0 else set())
     if below:
         raise Stop(f"a negative amount in {', '.join(sorted(below))}: a person has to look at this form")
 
@@ -166,6 +204,10 @@ def load(data: dict, client: str) -> tuple:
     for name, cents in qbi.items():
         if abs(cents) >= 50:
             add(place.qbi_page, place.qbi[name], f"QBI {name}", amount_text(cents), "amount")
+    if reit >= 50:
+        add(*place.reit, "Section 199A REIT dividends", amount_text(reit), "amount")
+    if kind in ENTITY and GIFTS & set(boxes):
+        findings.append(ein_check.Finding(ein_check.REVIEW, "gift", "gifts of property: a person has to look whether a Form 8283 is needed"))
     if data.get("sstb"):
         add(place.qbi_page, place.sstb, "Specified service business", "X", "tick")
     if kind in ENTITY and ("13h" in boxes or "12h" in boxes):
