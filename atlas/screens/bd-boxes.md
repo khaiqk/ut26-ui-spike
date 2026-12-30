@@ -12,6 +12,8 @@ From Thomson Reuters' own tables, read on 2026-12-30, and tried the same day wit
 |---|---|---|
 | INT 1 and 3 | Interest Income | the sum of both |
 | INT 3 | US Ob ($ or %) | again, whole dollars without a decimal point: shown as `215$`. With a decimal point it would be a percentage |
+| INT 10 | Interest Income | added to boxes 1 and 3 |
+| INT 11 and 12 | a second line of the payer: Type Code 6, Interest Income | the sum of both, as a positive amount |
 | INT 8, less 13 | Tax Exempt | includes box 9 |
 | INT 9 | AMT Int Income (PAB) | again |
 | INT 6 | Foreign Tax Paid | hidden column |
@@ -19,6 +21,15 @@ From Thomson Reuters' own tables, read on 2026-12-30, and tried the same day wit
 | DIV 13 | AMT Exempt Div (PAB) | again |
 | DIV 7 | Foreign Tax Paid | hidden column |
 | DIV 3, 9, 10 | General > Info, Record of nondividend & liquidating distributions | a record; the taxable part is a sale that a person enters |
+
+## Bond premium
+
+- From the [help](https://www.thomsonreuters.com/en-us/help/ultratax-cs/1040/interest-and-dividends/nominee-oid-abp-interest-adjustments.html): a second line,
+  the code, the adjustment as a positive amount; UltraTax "calculates a subtotal for each code and reports it on Schedule B".
+- **Open: does the return subtract it?** The total beside Interest income on B&D adds the line like any other (5,574 with it on
+  2026-12-30). Only Schedule B can tell, and Form View is refused to `explore.py`.
+- US Ob keeps the whole box 3. The help does not say whether box 12 lowers it. Reported for a person.
+- The line is typed code first: after a stop, a line with the payer alone would look like the one for the interest.
 
 ## Foreign income
 
@@ -36,6 +47,5 @@ Do Not Proforma. On Info the keyboard starts on the first S button; the third on
 
 ## Not entered
 
-- INT 10 to 12: market discount counts only by election, and bond premium is a second line with Type Code 6. Such a form is refused.
 - In-State Muni: how much tax-exempt income is from the client's own state. Left blank and reported.
 - DIV 2e and 2f: not needed for US individuals, says the table. Left out and reported.

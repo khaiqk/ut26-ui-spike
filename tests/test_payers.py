@@ -156,7 +156,7 @@ def test_type_needs_approval(go):
 
 
 @pytest.mark.parametrize("changes, reason", [
-    ({"boxes": {"1": 5, "10": 1}}, "box 10"), ({"boxes": {"1": -5}}, "negative"), ({"corrected": True}, "corrected"),
+    ({"boxes": {"1": 5, "14": 1}}, "box 14"), ({"boxes": {"1": -5}}, "negative"), ({"corrected": True}, "corrected"),
     ({"state": ""}, "without a state"), ({"payer": "A{TAB}"}, "not typed"), ({"cusip": "1"}, "cusip"),
 ])
 def test_a_form_that_cannot_be_placed_is_refused_whole(changes, reason):
@@ -316,3 +316,43 @@ def test_what_a_person_has_to_say_first(data, changes, reason):
 
 def test_a_percentage_is_not_an_amount():
     assert payers.matches("US Ob ($ or %)", "200", "200$") and not payers.matches("US Ob ($ or %)", "100", "100.000")
+
+
+PREMIUM = {**INT, "payer": "PREMIUM BANK", "boxes": {"1": 300, "3": 200, "10": 40, "11": 25, "12": 15, "4": 9}, "state": "",
+           "state_id": ""}
+
+
+def lines_of(screen):
+    return [(r["Payer"].value, r["Type Code"].value, r["Interest Income"].value) for r in screen.table]
+
+
+def test_bond_premium_is_a_second_line_with_code_6(go):
+    screen = FakeScreen(row(payer="OTHER", tsj="T", b1="5"))
+    out = go(screen, "type", PREMIUM)
+    assert lines_of(screen) == [("OTHER", "", "5"), ("PREMIUM BANK", "", "540"), ("PREMIUM BANK", "6", "40")]
+    assert "is finished" in out and "before or after" in out
+    with pytest.raises(Stop, match="STOP above"):
+        go(screen, "type", PREMIUM)
+
+
+def test_equal_amounts_on_both_lines_are_told_apart(go):
+    screen = FakeScreen()
+    assert "is finished" in go(screen, "type", {**PREMIUM, "boxes": {"1": 25, "11": 25}})
+    assert lines_of(screen) == [("PREMIUM BANK", "", "25"), ("PREMIUM BANK", "6", "25")]
+
+
+@pytest.mark.parametrize("stop_at", [("Interest Income", "540"), ("Interest Income", "40"), ("Type Code", "6")])
+def test_a_stop_on_either_line_can_be_resumed(go, stop_at):
+    screen = FakeScreen()
+    real = screen.type_into
+
+    def type_into(cell, text):
+        if (cell.column, text) == stop_at:
+            raise Stop("the keyboard left")
+        real(cell, text)
+    screen.type_into = type_into
+    with pytest.raises(Stop, match="keyboard"):
+        go(screen, "type", PREMIUM)
+    screen.type_into = real
+    assert "is finished" in go(screen, "resume", PREMIUM)
+    assert lines_of(screen) == [("PREMIUM BANK", "", "540"), ("PREMIUM BANK", "6", "40")]

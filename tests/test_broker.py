@@ -82,6 +82,8 @@ class FakeScreen:
     def open_part(self, part):
         assert self.part is None
         self.part, self.active = part, 0
+        if part == "int premium":  # another line of the same statement
+            self.unit[part] = self.unit["int"]
 
     def done(self, part):
         assert self.part == part
@@ -210,7 +212,7 @@ def test_last_years_unit_is_filled_in(go):
     (sale(acquired="VARIOUS"), "Various"), (sale(term="L"), "term"), (sale(sold="06/15/2025"), "outside the year"),
     (sale(adjustment="5"), "code"), (sale(code="W"), "code"), (sale(covered=None), "basis"), (sale(cusip="1"), "cusip"),
     (sale(acquired="02/10/1969"), "1970"), (sale(desc=""), "description"), (sale(cost="-1"), "negative"), (changed(misc={"3": 1}), "misc"),
-    (changed(corrected=True), "corrected"), (changed(int={"1": 5, "10": 5}), "box 10"), (changed(div={"1a": 5, "3": 5}), "box 3"),
+    (changed(corrected=True), "corrected"), (changed(int={"1": 5, "14": 5}), "box 14"), (changed(div={"1a": 5, "3": 5}), "box 3"),
     (changed(div={"1a": 5, "7": 1}), "how much of the income is foreign"), (changed(foreign_income="all"), "int and div apart"), (changed(int=None, div=None, sales=None), "without"),
     (changed(ein="123"), "EIN"),
 ])
@@ -242,3 +244,9 @@ def test_foreign_tax_of_a_consolidated_form(go):
     row = screen.unit["div foreign"][0]
     assert (row["Foreign Tax Paid"].value, row["Foreign Ord Div"].value, row["X if Foreign"].value) == ("12", "300", "X")
     assert not screen.unit["div"] and row["Tax Exempt Amount"].value == "40"
+
+
+def test_bond_premium_of_a_consolidated_form_is_a_second_line(go):
+    screen, data = FakeScreen(), changed(int={"1": 400, "11": 25})
+    assert "is finished" in go(screen, "type", data)
+    assert [(r["Interest Income"].value, r["Type Code"].value) for r in screen.unit["int"]] == [("400", ""), ("25", "6")]

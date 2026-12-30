@@ -1,0 +1,15 @@
+{
+ "note": "Made up. The prefix 07 is not one the IRS assigns.",
+ "form": "1099-INT",
+ "year": 2026,
+ "recipient": "T",
+ "ein": "07-4445556",
+ "payer": "TRIAL PREMIUM TRUST",
+ "boxes": {
+  "1": 720,
+  "3": 310,
+  "10": 45,
+  "11": 38,
+  "12": 22
+ }
+}

@@ -218,7 +218,7 @@ def run(args, data, screen, ledger, report=print) -> int:
         for sheet, texts in parts:
             screen.use(sheet, form.form)
             screen.open_sheet()
-            _read_back(screen, form, sheet, texts, report)
+            _read_back(screen, form, sheet, texts, parts, report)
         _finished(ledger, entry, report)
         return 0
 
@@ -226,7 +226,8 @@ def run(args, data, screen, ledger, report=print) -> int:
     report(f"{form.form}, to type:")
     for sheet, texts in parts:
         for column, text in texts.items():
-            report(f"  {column}: {text}" if sheet is parts[0][0] else f"  {sheet.screen}, {column}: {text}")
+            report(f"  {column}: {text}" if sheet is parts[0][0] else
+                   f"  {'second line' if sheet.premium else sheet.screen}, {column}: {text}")
     enter_w2._show(findings, report)
     if args.command == "type" and not args.approved_by.strip():
         raise Stop("a person has to approve the points above: --approved-by")
@@ -272,13 +273,16 @@ def _enter(screen, ledger, entry, form, parts, plans, report) -> int:
                 rows = screen.all_rows()
                 place = (payers.find_begun(form, sheet, rows, texts) if payers.names_payer(form, sheet, rows)
                          else payers.find_place(form, sheet, rows, texts))
+            elif number:  # the part before may have added a row to the same statement
+                rows = screen.all_rows()
+                place = payers.find_place(form, sheet, rows, texts)
             else:
                 rows, place = plans[number]
             payers.enter(screen, sheet, rows, place, texts, report, begun)
             screen.done()
             report("Done pressed. Opening the statement again:")
             screen.reopen()
-            _read_back(screen, form, sheet, texts, report)
+            _read_back(screen, form, sheet, texts, parts, report)
         _finished(ledger, entry, report)
     except BaseException:
         report(f"STOPPED. Entry {entry} stays open: a person has to look at the statement before anything else.")
@@ -286,10 +290,10 @@ def _enter(screen, ledger, entry, form, parts, plans, report) -> int:
     return 0
 
 
-def _read_back(screen, form, sheet, texts, report) -> None:
+def _read_back(screen, form, sheet, texts, parts, report) -> None:
     row = payers.find_entered(form, sheet, screen.all_rows(), texts)
     screen.done()
-    report(f"Row {row + 1} holds {'the whole form' if sheet.screen != 'Info' else 'the distributions'}.")
+    report(f"Row {row + 1} holds {'the bond premium' if sheet.premium else 'the distributions' if sheet.screen == 'Info' else 'the whole form' if len(parts) == 1 else 'the income'}.")
 
 
 def _finished(ledger, entry, report) -> None:

@@ -25,12 +25,14 @@ class Sheet:
     state_id: str = "State ID No."
     state: str = "State"
     year: str = ""        # the column that says which year a row is about, if there is one
+    code: str = ""        # the column of the Type Code, where a payer can have a line of its own for bond premium
+    premium: bool = False  # whether this is that line
     foreign: bool = False  # whether the columns for foreign income have to be shown first
 
     @property
     def needed(self) -> frozenset:
         return frozenset({self.payer, *self.columns.values(), *self.others, FOREIGN if self.foreign else ""}
-                         | {self.person, self.state_id, self.state, self.year}) - {""}
+                         | {self.person, self.state_id, self.state, self.year, self.code}) - {""}
 
 
 FOREIGN = "X if Foreign"
@@ -38,10 +40,16 @@ FOREIGN = "X if Foreign"
 
 SHEETS = {
     # After UltraTax's own table (atlas/screens/bd-boxes.md): Interest Income is box 1 plus box 3, Tax Exempt is box 8
-    # less box 13 and includes box 9. Not agreed: 10 to 12 (an election, and a second line with a Type Code).
+    # less box 13 and includes box 9. Box 10 is added to Interest Income; 11 and 12 go to the sheet "premium".
     "1099-INT": Sheet(20000, {"1": "Interest Income", "2": "Early W/D Penalty", "4": "Fed W/H", "5": "Inv Exp",
                               "17": "State W/H", "3": "US Ob ($ or %)", "8": "Tax Exempt", "9": "AMT Int Income (PAB)"},
-                      ("In-State Muni ($ or %)", "In-State Source %")),
+                      ("In-State Muni ($ or %)", "In-State Source %"), code="Type Code"),
+    # A second line of the same payer with Type Code 6 and a positive amount, as the help asks. Not seen
+    # yet: that Schedule B subtracts it. The total on B&D adds it.
+    "premium": Sheet(20000, {"11 and 12": "Interest Income"},
+                     ("Early W/D Penalty", "Fed W/H", "Inv Exp", "State W/H", "US Ob ($ or %)", "Tax Exempt",
+                      "AMT Int Income (PAB)", "In-State Muni ($ or %)", "In-State Source %"), state_id="", state="",
+                     code="Type Code", premium=True),
     # Box 12 includes box 13. Boxes 3, 9 and 10 go to the sheet "distributions".
     "1099-DIV": Sheet(20002, {"1a": "Ordinary Dividend", "1b": "Qualified Dividend", "2a": "Total Cap Gain",
                               "2b": "Sec. 1250", "2c": "Sec. 1202", "2d": "28% Cap Gain", "4": "Fed W/H",
@@ -67,6 +75,7 @@ KNOWN = {"form", "year", "recipient", "ein", "payer", "account", "boxes", "state
 FOREIGN_PARTS = {"1099-INT": ("6", {"interest": "Foreign Amt (If different)"}),
                  "1099-DIV": ("7", {"ordinary": "Foreign Ord Div", "qualified": "Foreign Qual Div",
                                     "capital_gain": "Foreign Cap Gain"})}
+PREMIUM_BOXES, PREMIUM_CODE = ("11", "12"), "6"  # of a 1099-INT
 RECORD_BOXES = ("3", "9", "10")       # of a 1099-DIV
 NOT_FOR_INDIVIDUALS = ("2e", "2f")    # of a 1099-DIV: UltraTax's table says they are not needed for US individuals
 
@@ -110,7 +119,7 @@ def load(data: dict, client: str, sheet=None) -> tuple:
     amounts.update(_foreign(data, sheet))
     if data["form"] == "1099-INT" and "13" in amounts:
         amounts["8"] = amounts.get("8", 0) - amounts.pop("13")
-    lost = sorted(set(amounts) - set(sheet.columns))
+    lost = sorted(set(amounts) - set(sheet.columns) - ({"10"} if data["form"] == "1099-INT" else set()))
     if lost:
         raise Stop(f"box {', '.join(lost)} has no agreed column yet, so the form is not entered at all")
     if amounts and min(amounts.values()) < 0:
@@ -122,8 +131,8 @@ def load(data: dict, client: str, sheet=None) -> tuple:
         raise Stop("this statement has no column for a state ID number")
     form = Form(client=client, year=data["year"], form=data["form"], ein=data["ein"], recipient=data["recipient"],
                 amounts=data["boxes"], account=data.get("account", ""), name=data["payer"])
-    if data["form"] == "1099-INT" and "3" in amounts:
-        amounts["1"] = amounts.get("1", 0) + amounts["3"]
+    if data["form"] == "1099-INT" and {"3", "10"} & set(amounts):
+        amounts["1"] = amounts.get("1", 0) + amounts.get("3", 0) + amounts.pop("10", 0)
     texts = {sheet.payer: data["payer"].strip()} | ({sheet.person: data["recipient"]} if sheet.person else {})
     texts.update({column: amount_text(amounts[box]) for box, column in sheet.columns.items()
                   if amounts.get(box, 0) >= 50})
@@ -151,9 +160,29 @@ def _foreign(data: dict, sheet: Sheet) -> dict:
     return clean_amounts(said)
 
 
+def without_premium(data: dict) -> tuple:
+    """(the data without boxes 11 and 12, column -> text of the line for bond premium or None)."""
+    premium = {b: c for b, c in clean_amounts(data["boxes"]).items() if b in PREMIUM_BOXES}
+    if data.get("form") != "1099-INT" or not premium:
+        return data, None
+    if min(premium.values()) < 0:
+        raise Stop("a negative amount: a person has to look at this form")
+    rest = {**data, "boxes": {b: v for b, v in data["boxes"].items() if str(b).strip().lower() not in premium}}
+    if sum(premium.values()) < 50:
+        return rest, None
+    sheet = SHEETS["premium"]
+    # The code first: a line that a stop left with the payer alone could not be told from the one for the interest.
+    return rest, {sheet.code: PREMIUM_CODE, sheet.payer: data["payer"].strip(), sheet.person: data["recipient"],
+                  sheet.columns["11 and 12"]: amount_text(sum(premium.values()))}
+
+
 def parts(data: dict, client: str) -> tuple:
-    """(Form of the whole document, [(Sheet, column -> text)]): one row to type, or two for a 1099-DIV with
-    nondividend or liquidating distributions, which UltraTax keeps on a record of their own."""
+    """(Form of the whole document, [(Sheet, column -> text)]): one row to type, or two for a 1099-INT with bond
+    premium, and for a 1099-DIV with nondividend or liquidating distributions, which have a record of their own."""
+    whole, (data, premium) = data["boxes"], without_premium(data)
+    if premium:
+        form, sheet, texts = load(data, client)
+        return replace(form, amounts=whole), [(sheet, texts), (SHEETS["premium"], premium)]
     boxes = clean_amounts(data["boxes"])
     apart = {b: c for b, c in boxes.items() if b in RECORD_BOXES} if data.get("form") == "1099-DIV" else {}
     if not apart:
@@ -186,7 +215,7 @@ def check_boxes(data: dict) -> list:
         found.append(ein_check.Finding(ein_check.REVIEW, code, message))
 
     pairs = {"1099-DIV": (("1b", "1a"), ("5", "1a"), ("2b", "2a"), ("2c", "2a"), ("2d", "2a"), ("13", "12")),
-             "1099-INT": (("9", "8"),)}.get(data["form"], ())
+             "1099-INT": (("9", "8"), ("11", "1"), ("12", "3"))}.get(data["form"], ())
     for part, whole in pairs:
         if cents.get(part, 0) > cents.get(whole, 0):
             ask("sum", f"box {part} is more than box {whole}")
@@ -198,6 +227,14 @@ def check_boxes(data: dict) -> list:
                 "them with the basis, and what is above it is a capital gain")
         if set(cents) & set(NOT_FOR_INDIVIDUALS):
             ask("897", "boxes 2e and 2f are not typed: they are not needed for US individuals")
+    if data["form"] == "1099-INT":
+        if cents.get("11") or cents.get("12"):
+            ask("premium", "boxes 11 and 12 are a second line with Type Code 6: look on Schedule B whether it is subtracted")
+        if cents.get("10"):
+            ask("discount", "box 10, market discount, is added to the interest: is it all from taxable bonds?")
+        if cents.get("12"):
+            ask("us-premium", "box 12 is subtracted on the federal return only: a person has to say whether the state "
+                "subtracts box 3 before or after it")
     if data.get("foreign_country"):
         ask("country", f"the country {data['foreign_country']!r} is not typed: the screen has one field for all payers together")
     if sheet_of(data).screen == "Refunds":
@@ -213,6 +250,13 @@ def amounts_of(row: dict, sheet: Sheet) -> dict:
     return found
 
 
+def of_other_kind(row: dict, sheet: Sheet) -> bool:
+    """Whether the row is a line for bond premium while the sheet is about the interest itself, or the reverse."""
+    if not sheet.code or not row[sheet.payer].value:
+        return False
+    return (row[sheet.code].value.split()[:1] == [PREMIUM_CODE]) != sheet.premium
+
+
 def is_blank(row: dict, sheet: Sheet) -> bool:
     return not row[sheet.payer].value and not amounts_of(row, sheet)
 
@@ -224,14 +268,15 @@ def as_units(rows: list, sheet: Sheet, skip=None, year=None) -> list:
         return bool(sheet.year and year) and row[sheet.year].value not in ("", str(year))
     return [{"name": r[sheet.payer].value, "amounts": amounts_of(r, sheet)}
             | ({"recipient": r[sheet.person].value} if sheet.person else {})
-            if i != skip and not is_blank(r, sheet) and not other_year(r) else {"ein": "99-9999999"} for i, r in enumerate(rows)]
+            if i != skip and not is_blank(r, sheet) and not other_year(r)
+            and not of_other_kind(r, sheet) else {"ein": "99-9999999"} for i, r in enumerate(rows)]
 
 
 def find_place(form: Form, sheet: Sheet, rows: list, texts: dict) -> int:
     """The row to type into: last year's row of this payer and person, a blank one, or len(rows) for a new one."""
     company = ein_check.company_key(form.name)
     same = [i for i, r in enumerate(rows) if ein_check.company_key(r[sheet.payer].value) == company
-            and not amounts_of(r, sheet) and (not sheet.person or r[sheet.person].value in ("", form.recipient))]
+            and not amounts_of(r, sheet) and not of_other_kind(r, sheet) and (not sheet.person or r[sheet.person].value in ("", form.recipient))]
     if len(same) > 1:
         raise Stop(f"{len(same)} rows of this payer have no amounts: a person has to choose")
     if same:
@@ -247,7 +292,8 @@ def find_place(form: Form, sheet: Sheet, rows: list, texts: dict) -> int:
 def names_payer(form: Form, sheet: Sheet, rows: list) -> bool:
     """Whether a row of this payer is there, for the year of the form where the sheet has years."""
     return any(ein_check.company_key(r[sheet.payer].value) == ein_check.company_key(form.name)
-               and (not sheet.year or r[sheet.year].value in ("", str(form.year))) for r in rows)
+               and (not sheet.year or r[sheet.year].value in ("", str(form.year)))
+               and not of_other_kind(r, sheet) for r in rows)
 
 
 def find_begun(form: Form, sheet: Sheet, rows: list, texts: dict) -> int:
@@ -255,7 +301,7 @@ def find_begun(form: Form, sheet: Sheet, rows: list, texts: dict) -> int:
     found = []
     for index, row in enumerate(rows):
         columns = [c for c in (*texts, *sheet.columns.values(), *sheet.others) if row[c].value]
-        if row[sheet.payer].value and all(c in texts and matches(c, texts[c], row[c].value) for c in columns):
+        if row[sheet.payer].value and not of_other_kind(row, sheet) and all(c in texts and matches(c, texts[c], row[c].value) for c in columns):
             found.append(index)
     if len(found) != 1:
         raise Stop(f"{len(found)} rows look like the one that was begun, expected one")
@@ -343,7 +389,8 @@ def find_entered(form: Form, sheet: Sheet, rows: list, texts: dict) -> int:
             check_row(row, sheet, texts)
         except Stop:
             continue
-        found.append(index)
+        if not of_other_kind(row, sheet):
+            found.append(index)
     if len(found) != 1:
         raise Stop(f"{len(found)} rows hold this form, expected one")
     return found[0]

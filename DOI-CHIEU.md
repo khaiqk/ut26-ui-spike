@@ -1,6 +1,6 @@
 # Bảng đối chiếu trên Form View
 
-Soạn 2026-12-30. Cộng từ các form giả đã nhập vào client thử (31 form, trừ SSA-1099 của S đã xóa). Đây là số **do các form giả đóng góp**, tính từ dữ liệu
+Soạn 2026-12-30. Cộng từ các form giả đã nhập vào client thử (32 form, trừ SSA-1099 của S đã xóa). Đây là số **do các form giả đóng góp**, tính từ dữ liệu
 nhập, chưa ai so với tờ khai. Client còn dữ liệu năm trước (Business, Rent & Royalty, IRA...), nên tổng của một dòng có
 thể lớn hơn. Khi lệch, so theo từng payer ở phần "Gồm".
 
@@ -20,7 +20,7 @@ Tên dòng theo mẫu 2025; mẫu 2026 có thể đổi số dòng, nên tìm th
 | [ ] | Schedule C, statutory employee | **55,000** | TEST EMPLOYER ONE: form giả đánh dấu Statutory employee, nên thường không vào dòng wages. Nếu wages là 356,500 (đã xóa unit 3) thì UltraTax đã đưa cả số này vào đó |
 | [ ] | 1040, thuế khấu trừ từ W-2 (25a) | **38,000** | 7,100 + 6,000 + 5,200 + 9,100 + 2,900 + 4,100 + 3,600 |
 | [ ] | 1040, thuế khấu trừ từ 1099 (25b) | **4,031** | INT 207 + 60; DIV 348; 1099-G 520 + 315; consolidated 181; SSA của T 2,400. Nếu tính cả SSA của S: 5,331 |
-| [ ] | Schedule B, interest (2b) | **6,207** | TRIAL BOND BANK 855 (gồm 215 trái phiếu chính phủ); TRIAL BROKERAGE TWO 255 (gồm 160); Ngân hàng có sẵn 1,234; SAMPLE SAVINGS BANK 842; DEMO CREDIT UNION 1,508; SAMPLE BROKERAGE ONE 310 + 75 + 128; K-1 1065 210 + 35 + 90; K-1 1120S 95 + 60; K-1 1041 420 + 90 |
+| [ ] | Schedule B, interest (2b) | **7,222** | TRIAL PREMIUM TRUST 1,075 - 60 bond premium (**nếu tổng là 7,342 thì UltraTax đã cộng 60 thay vì trừ: báo lại**); TRIAL BOND BANK 855 (gồm 215 trái phiếu chính phủ); TRIAL BROKERAGE TWO 255 (gồm 160); Ngân hàng có sẵn 1,234; SAMPLE SAVINGS BANK 842; DEMO CREDIT UNION 1,508; SAMPLE BROKERAGE ONE 310 + 75 + 128; K-1 1065 210 + 35 + 90; K-1 1120S 95 + 60; K-1 1041 420 + 90 |
 | [ ] | Schedule B, ordinary dividends (3b) | **11,360** | TRIAL WORLD FUND 1,450; TRIAL BROKERAGE TWO 780; SAMPLE INDEX FUND 2,500; DEMO EQUITY FUND 980; SAMPLE BROKERAGE ONE 1,500 + 640 + 910; K-1 1065 400 + 260; K-1 1120S 160 + 220; K-1 1041 1,300 + 260 |
 | [ ] | 1040, qualified dividends (3a) | **8,670** | 1,100; 640; 1,800 + 980; 900 + 500 + 700; 300 + 180; 120 + 150; 1,100 + 200 |
 | [ ] | 1040, tax-exempt interest (2a) | **1,115** | TRIAL BOND BANK 500 (530 - 30 premium); TRIAL WORLD FUND 260; TRIAL BROKERAGE TWO 210 + 145 |
@@ -70,7 +70,7 @@ Thu nhập đã trừ section 179. Chưa nhập basis và at-risk, nên UltraTax
 | [ ] | Form 8995 / 8995-A, QBI | khoảng 84,200 | Từ 6 K-1 có QBI, đã trừ 179; còn trừ phần self-employment. Thêm 160 section 199A dividends |
 | [ ] | Schedule 3, foreign tax credit (hoặc Form 1116) | 107 | 18 + 62 + 27; thu nhập nước ngoài trên form 1116: 120 + 870 + 110 + 410 |
 | [ ] | Form 6251, private activity bond | 175 | 75 + 45 + 35 + 20 |
-| [ ] | Tờ khai bang: trừ lãi trái phiếu chính phủ | 375 | 215 + 160 |
+| [ ] | Tờ khai bang: trừ lãi trái phiếu chính phủ | 685 | 215 + 160 + 310; có thể là 663 nếu bang trừ bond premium 22 trước |
 | [ ] | Schedule A, charity | 1,025 | 350 + 220 + 275 + 180 |
 | [ ] | Schedule A, medical (trước giới hạn) | 2,700 | Medicare và Part D của T |
 | [ ] | Form 4952, margin interest | 45 | SAMPLE BROKERAGE ONE, TEST-9001 |
