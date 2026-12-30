@@ -1,0 +1,14 @@
+{
+ "note": "Made up. The prefix 07 is not one the IRS assigns.",
+ "form": "1099-G",
+ "year": 2026,
+ "recipient": "T",
+ "ein": "07-4445551",
+ "payer": "PRACTICE JOBLESS BENEFITS",
+ "boxes": {
+  "1": 3150,
+  "4": 315,
+  "11": 95
+ },
+ "state": "VA"
+}

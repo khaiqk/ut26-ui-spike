@@ -84,7 +84,7 @@ Một form **đạt** khi đủ cả sáu điều:
 | W-2 | 6 unit mới, 1 unit năm trước | 2 |
 | 1099-INT | 3 | có |
 | 1099-DIV | 2 | có |
-| 1099-G | 2 (box 1 và box 2) | có |
+| 1099-G | 3 (box 1 hai form, box 2 một form) | có |
 | SSA-1099 | 2 (T và S) | 1 |
 | 1099 consolidated | 3 (3, 1 và 2 giao dịch) | 1 |
 | K-1 1065 | 3 | 2 |

@@ -1,6 +1,6 @@
 # Bảng đối chiếu trên Form View
 
-Soạn 2026-12-30. Cộng từ các form giả đã nhập vào client thử (26 form, trừ SSA-1099 của S đã xóa). Đây là số **do các form giả đóng góp**, tính từ dữ liệu
+Soạn 2026-12-30. Cộng từ các form giả đã nhập vào client thử (27 form, trừ SSA-1099 của S đã xóa). Đây là số **do các form giả đóng góp**, tính từ dữ liệu
 nhập, chưa ai so với tờ khai. Client còn dữ liệu năm trước (Business, Rent & Royalty, IRA...), nên tổng của một dòng có
 thể lớn hơn. Khi lệch, so theo từng payer ở phần "Gồm".
 
@@ -19,12 +19,12 @@ Tên dòng theo mẫu 2025; mẫu 2026 có thể đổi số dòng, nên tìm th
 | [ ] | 1040, wages (1a) | **301,500** | W-2: unit 1 63,000; SAMPLE WORKS TWO 47,000; DEMO TRADING THREE 80,000; TRIAL SERVICES FOUR 31,000; MOCKUP FOODS FIVE 42,000; PRACTICE GOODS SIX 38,500 |
 | [ ] | Schedule C, statutory employee | **55,000** | TEST EMPLOYER ONE: form giả đánh dấu Statutory employee, nên thường không vào dòng wages. Nếu wages là 356,500 (đã xóa unit 3) thì UltraTax đã đưa cả số này vào đó |
 | [ ] | 1040, thuế khấu trừ từ W-2 (25a) | **38,000** | 7,100 + 6,000 + 5,200 + 9,100 + 2,900 + 4,100 + 3,600 |
-| [ ] | 1040, thuế khấu trừ từ 1099 (25b) | **3,656** | INT 207; DIV 348; 1099-G 520; consolidated 181; SSA của T 2,400. Nếu tính cả SSA của S: 4,956 |
+| [ ] | 1040, thuế khấu trừ từ 1099 (25b) | **3,971** | INT 207; DIV 348; 1099-G 520 + 315; consolidated 181; SSA của T 2,400. Nếu tính cả SSA của S: 5,271 |
 | [ ] | Schedule B, interest (2b) | **5,097** | Ngân hàng có sẵn 1,234; SAMPLE SAVINGS BANK 842; DEMO CREDIT UNION 1,508; SAMPLE BROKERAGE ONE 310 + 75 + 128; K-1 1065 210 + 35 + 90; K-1 1120S 95 + 60; K-1 1041 420 + 90 |
 | [ ] | Schedule B, ordinary dividends (3b) | **9,130** | SAMPLE INDEX FUND 2,500; DEMO EQUITY FUND 980; SAMPLE BROKERAGE ONE 1,500 + 640 + 910; K-1 1065 400 + 260; K-1 1120S 160 + 220; K-1 1041 1,300 + 260 |
 | [ ] | 1040, qualified dividends (3a) | **6,930** | 1,800 + 980; 900 + 500 + 700; 300 + 180; 120 + 150; 1,100 + 200 |
 | [ ] | 1040, social security (6a) | **23,400** | Của T. Nếu tính cả S: 41,700 |
-| [ ] | Schedule 1, unemployment | **5,200** | SAMPLE UNEMPLOYMENT OFFICE |
+| [ ] | Schedule 1, unemployment | **8,350** | SAMPLE UNEMPLOYMENT OFFICE 5,200; PRACTICE JOBLESS BENEFITS 3,150 |
 | [ ] | Schedule 1, early withdrawal penalty | **37** | 12 + 25 |
 
 ## B. Schedule D và Form 8949
@@ -81,7 +81,7 @@ Thu nhập đã trừ section 179. Chưa nhập basis và at-risk, nên UltraTax
 | Xong | Bang | Wages | Thuế khấu trừ |
 |---|---|---|---|
 | [ ] | NC | 264,500 | **11,003**: W-2 10,790; 1099-INT 33; 1099-G 180 |
-| [ ] | VA | 92,000 | **4,400** |
+| [ ] | VA | 92,000 | **4,495**: W-2 4,400; 1099-G 95 |
 
 ## Kết quả
 
