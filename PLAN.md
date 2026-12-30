@@ -90,6 +90,6 @@ Một form **đạt** khi đủ cả sáu điều:
 | 1099 consolidated | 5 (3, 1, 2, 0 và 0 giao dịch; form thứ tư có thuế nước ngoài và lãi miễn thuế, form cuối có DIV box 3, 9, 10) | 2 |
 | K-1 1065 | 6 (form cuối có thuế nước ngoài và basis) | 3 |
 | K-1 1120S | 4 | 3 |
-| K-1 1041 | 4 | 2 |
+| K-1 1041 | 5 (form cuối có thuế nước ngoài) | 3 |
 
 Chưa form nào được người đối chiếu trên Form View. Người nhận là S mới thử với SSA-1099, trên client Single.

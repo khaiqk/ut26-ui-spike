@@ -143,16 +143,21 @@ class Screen(enter_form.Screen):
         self.open()
 
     def head(self) -> dict:
-        """field -> value of the few fields that tell units apart: read by clicks, which is faster than Tab."""
-        for _ in range(3):  # now and then the click to the top is lost
-            self.go_to_top()
-            now, values = self.focus(), {}
-            ways = {now.field: (0, 0)} | self.layout.beside.get(now.field, {})
-            lost = any(f not in ways or ways[f][1] > screens.STILL for f in self.kind.telling)
-            if not lost:
-                break
-            time.sleep(0.5)
-        if lost:
+        """field -> value of the few fields that tell units apart: read by clicks, which is faster than Tab. Nothing is
+        typed, so a click that was lost, or that the screen moved away from, is repeated from the top."""
+        for last in (False, False, True):
+            try:
+                return self._head_once()
+            except Stop:
+                if last:
+                    raise
+                time.sleep(0.5)
+
+    def _head_once(self) -> dict:
+        self.go_to_top()
+        now, values = self.focus(), {}
+        ways = {now.field: (0, 0)} | self.layout.beside.get(now.field, {})
+        if any(f not in ways or ways[f][1] > screens.STILL for f in self.kind.telling):
             raise Stop(f"the screen opened on field {now.field}, from which a unit cannot be told")
         points = self.places(ways)
         for field in self.kind.telling:

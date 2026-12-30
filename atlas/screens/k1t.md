@@ -33,7 +33,7 @@ in brackets is the column "State, if different".
 13L, 13P clean renewable, 13R housing, 13R other and 14A. On K1T-3: 13C 12;
 13P clean renewable, new clean renewable, energy conservation, zone academy, school construction, build america 19 to 24;
 13R housing 25. Lines of a statement (k1-more.md): 14A with box 1, credits 13D, 13H, 13J, 13L, 13O, and 13R other. Refused:
-the other letters of 13, 14B, grantor trusts, state amounts. Box 14E is only reported.
+the other letters of 13, grantor trusts, state amounts. Box 14E is only reported.
 
 - A click on the empty folder shows a blank K1T and creates nothing. The unit appears in the tree with the first data.
 - While the EIN is blank the screen opens on it, afterwards on the unit number.
@@ -43,3 +43,4 @@ the other letters of 13, 14B, grantor trusts, state amounts. Box 14E is only rep
   first amount and `resume`; the second into a new unit in one run. Both were read back after leaving the unit.
 - The vendor's page sends 14H to the screen ACA Tax ("Other modifications to investment income"), while the script types it
   on K1T-2, field 57, where UltraTax prints 14H. A person should look at the Form 8960 of such a return.
+- 14B goes to the screen 1116 of the same unit, see `k1-more.md`. Typed and read back in one run on 2026-12-30.
