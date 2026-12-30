@@ -86,7 +86,7 @@ Một form **đạt** khi đủ cả sáu điều:
 | 1099-INT | 5 (hai form cuối có box 3, 6, 8 đến 13) | có |
 | 1099-DIV | 3 (một form có box 3, 7, 9, 10, 12, 13) | có |
 | 1099-G | 7 (box 1 hai form, box 2 ba form, box 5 đến 9 và box 12 mẫu mới) | 5; hai form có box 8 và box 7, 9 phải dừng |
-| SSA-1099 | 2 (T và S) | 1 |
+| SSA-1099 | 3 (T, S, và file của portal; hai form đầu đã xóa) | 2 |
 | 1099-R | 3 (đều của T, form thứ ba là file của portal; đọc lại khớp cả sau khi đóng và mở lại client) | 3 |
 | 1099 consolidated | 6 (3, 1, 2, 0, 0 và 3 giao dịch; form thứ sáu có thêm hai tổng theo nhóm, ngày "various" và tài sản số; form thứ tư có thuế nước ngoài và lãi miễn thuế, form thứ năm có DIV box 3, 9, 10) | 2 |
 | K-1 1065 | 7 (form thứ sáu có thuế nước ngoài và basis, form cuối có at-risk) | 4 |

@@ -1,6 +1,6 @@
 # File của web portal: từng box đi đâu
 
-Soạn 2026-12-31. **Mới có 1099r_full được gõ vào UltraTax** (xem ngay dưới); chín file kia chưa gõ. Làm lại bằng `python portal.py boxes FILE`.
+Soạn 2026-12-31. **Mới có 1099r_full và 1099ssa_full được gõ vào UltraTax** (xem ngay dưới); tám file kia chưa gõ. Làm lại bằng `python portal.py boxes FILE`.
 
 - **Có chỗ nhập:** quy tắc của script nhận box này khi các thông tin chung (T/S/J, mã passive...) đã có. Đây là kết quả tính
   từ code, chưa phải kết quả trên màn hình.
@@ -14,6 +14,7 @@ Soạn 2026-12-31. **Mới có 1099r_full được gõ vào UltraTax** (xem ngay
 | File | Một mạch / số lần chạy | Thời gian | Crash | Đọc lại sau khi đóng và mở client |
 |---|---|---|---|---|
 | 1099r_full | 1 / 1 | 6 phút 6 giây | 0 | khớp 36 ô; 13 số tiền so thẳng với file gốc cũng khớp |
+| 1099ssa_full | 1 / 1 | 1 phút 29 giây | 0 | khớp 5 ô; 4 số tiền so thẳng với file gốc cũng khớp |
 
 Gõ từ một bản sao ngoài git: chỉ đổi SSN (4 số cuối của client thử), tên người nhận và tsj = T. Khi gõ box 2a lớn hơn box 1,
 UltraTax không hiện hộp thoại nào, nhưng cửa sổ Diagnostics (View > Diagnostics) có hai cảnh báo ở tab Critical, nguyên văn:
@@ -23,9 +24,11 @@ UltraTax không hiện hộp thoại nào, nhưng cửa sổ Diagnostics (View >
 
 Cả hai đều đúng với số giả trong file, không phải lỗi nhập. Chưa sửa gì.
 
-**1099ssa_full:** `plan` từ bản sao ngoài git đã khớp tên, SSN và Filing Status, nhưng dừng vì client thử đã có một SSA-1099 của T với số
-khác. Script không tự tạo unit thứ hai cho cùng một người. Chưa gõ gì.
- Box 16 và 19 không gõ được vì ô màu xám, với cả bang CO.
+**1099ssa_full:** client thử đã có một SSA-1099 giả của T. Script không tự tạo unit thứ hai cho cùng một người, nên unit cũ được xóa
+trước, theo yêu cầu của người dùng. UltraTax tự tính box 5 là -111 (box 3 trừ box 4); script gõ đè bằng 556 như trong file.
+Diagnostics (Critical, FYI) không có dòng nào về form này.
+
+Box 16 và 19 không gõ được vì ô màu xám, với cả bang CO.
 
 ## Tổng hợp
 

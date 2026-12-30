@@ -211,5 +211,5 @@ Với mọi K-1, chạy `portal.py boxes FILE` để xem từng mã trong một 
 ## 6. Giới hạn hiện tại
 
 - Bảng kết quả với 10 file thử của portal nằm trong [BANG-PORTAL.md](BANG-PORTAL.md).
-- Mới có file 1099-R của portal được gõ vào UltraTax, sau khi người bổ sung SSN đúng, tên người nhận và T/S/J. Chưa ai đối chiếu số trên tờ khai.
+- Mới có file 1099-R và SSA-1099 của portal được gõ vào UltraTax, sau khi người bổ sung SSN đúng, tên người nhận và T/S/J. Chưa ai đối chiếu số trên tờ khai.
 - Chỉ dùng với client thử và dữ liệu giả cho đến khi hai việc trên xong.
