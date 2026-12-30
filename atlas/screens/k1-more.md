@@ -82,7 +82,8 @@ the columns of a Form 4255), 20L, 20T and most codes of box 20, with their match
 must name its kind. A box named under `person_handles` does not refuse the form: it is not typed, and the script says so.
 Typed and read back on UltraTax so far: 1065 13B, 13C, 13I, 13L, 13AB, 15O, 17A, 17B section 1231, 17C, 19B, 20AE, 20AF, 11B i, 11C, 11E, 11F, 11S short-term
 and long-term, 11ZZ, 13N, 13V, 13ZZ other, 15D, 15J, 15M, 18A, 20I, 20M recomputed;
-1120S 12B, 13O, 15A, 15F depreciation, 17AB, 17AN; REIT dividends on both. The rest is tested only on the imitation screen.
+1120S 12B, 13O, 15A, 15F depreciation, 17AB, 17AN, 10B ii, 10S 28%, 10ZZ schedule E, 12M, 12Z,
+12ZZ other, 13C, 13AH, 13BA, 16A, 17H, 17L prior years; REIT dividends on both. The rest is tested only on the imitation screen.
 
 - On a blank new unit UltraTax wants data on K1 first: "Data must be entered on input screen K1 before proceeding."
 - A click on the tab of the screen that is open drops down the menu of units.
