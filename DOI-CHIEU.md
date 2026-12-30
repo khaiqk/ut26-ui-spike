@@ -1,6 +1,6 @@
 # Bảng đối chiếu trên Form View
 
-Soạn 2026-12-30. Cộng từ 26 form giả đã nhập vào client thử. Đây là số **do các form giả đóng góp**, tính từ dữ liệu
+Soạn 2026-12-30. Cộng từ các form giả đã nhập vào client thử (26 form, trừ SSA-1099 của S đã xóa). Đây là số **do các form giả đóng góp**, tính từ dữ liệu
 nhập, chưa ai so với tờ khai. Client còn dữ liệu năm trước (Business, Rent & Royalty, IRA...), nên tổng của một dòng có
 thể lớn hơn. Khi lệch, so theo từng payer ở phần "Gồm".
 
@@ -8,8 +8,8 @@ Tên dòng theo mẫu 2025; mẫu 2026 có thể đổi số dòng, nên tìm th
 
 ## Trước khi so
 
-- [ ] Xóa W-2 unit 3: không tên, không EIN, box 1 là 55,000. Nếu chưa xóa, wages dư 55,000 và thuế khấu trừ dư 6,000.
-- [ ] Client đang là Single, nên SSA-1099 của S (18,300) không nên có trên tờ khai. Xóa unit đó, hoặc ghi lại UltraTax làm gì với nó.
+- [x] W-2 unit 3 dở dang (55,000) đã xóa ngày 2026-12-30; 8 unit còn lại đã đọc lại, không đổi.
+- [x] SSA-1099 của S đã xóa, vì client là Single; unit của T còn nguyên. Bỏ qua các số "nếu tính cả S" bên dưới.
 - [ ] Ghi lại các thông báo (diagnostics) của UltraTax.
 
 ## A. Các dòng cộng thẳng từ form

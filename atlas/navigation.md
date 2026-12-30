@@ -117,3 +117,16 @@ Black square on a form tab, dot on a section tab, lines on a folder icon: seem t
 | Non Calculating | EIN Application | `20261228-071557-nav-non-calculating.json` |
 
 Forms such as 1099M, InstPY and Cr-Bus occur in several folders.
+
+## Deleting a unit (2026-12-30, on a person's request)
+
+- Edit > Delete Screen Data deletes the open unit **at once, without asking**, and shows the first unit. Check which unit is
+  open right before. The programs here never do it.
+- Alt+E did not open the Edit menu while the keyboard was in a number field or a list; a click on the menu bar did.
+
+## A client that opens read-only
+
+- Seen after UltraTax crashed (16:30, in wintax.dll, no program of ours running): "The Fixed asset client is network locked
+  out by user ...", then grey fields, and Save, Add Unit, Form and Diagnostics off.
+- The lock was a 24-byte file named after the client in `DEPRDATA/$DEPCID`, held by no program. Once a person had made sure
+  that nobody had the client open, it was moved away and the client opened normally. W2 and SSA-1099 were as before; the other screens were not read again.
