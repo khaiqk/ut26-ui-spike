@@ -9,7 +9,7 @@ from dataclasses import dataclass
 
 from spike import ein as ein_check
 from spike.entries import Form, clean_amounts
-from spike.interest import Stop
+from spike.interest import Stop, amount_text
 
 BOXES = {"1": 20026, "2": 20027, "3": 20028, "4": 20029, "5": 20030, "6": 20032, "7": 20033, "8": 20034,
          "10": 20035, "11": 20043}
@@ -87,7 +87,7 @@ def load(data: dict, client: str) -> tuple:
             cents = clean_amounts({label: text}).get(label.lower(), 0)
             if cents < 0:
                 raise Stop(f"{label}: a negative amount")
-            text = amount_text(cents) if cents else ""
+            text = amount_text(cents) if cents >= 50 else ""
         if text:
             entries.append(Entry(field, label, kind, text))
 
@@ -141,15 +141,11 @@ def _line(row: dict, code: bool) -> dict:
     first = "code" if code else "description"
     text = str(row.get(first) or "").strip()
     cents = clean_amounts({"x": row.get("amount")}).get("x", 0)
-    if set(row) != {first, "amount"} or cents <= 0 or not TEXT.fullmatch(text):
+    if set(row) != {first, "amount"} or cents < 50 or not TEXT.fullmatch(text):
         raise Stop(f"box {'12' if code else '14'} needs a {first} and an amount on every line")
     if code and not re.fullmatch(r"[A-Z]{1,2}", text):
         raise Stop(f"box 12: {text} is not a code")
     return {"Code" if code else "Description": text, "Amount": amount_text(cents)}
-
-
-def amount_text(cents: int) -> str:
-    return str(cents // 100) if cents % 100 == 0 else f"{cents // 100}.{cents % 100:02d}"
 
 
 def check_sums(data: dict) -> list:
@@ -257,10 +253,10 @@ def _type(screen, entry, focus, report) -> None:
         report(f"  {entry.label}: typed")
 
 
-def overrule_allowed(message: str, entries: dict) -> bool:
+def overrule_allowed(message: str, entries: dict, fields=TYPE_OVER) -> bool:
     """Whether UltraTax's Overrule notice is about a calculated box 3 to 6 or 16 that got the amount on the form."""
     told = re.match(r"You have overruled a Calculated field from '([^']+)' to '([^']+)'", message)
-    return bool(told) and any(matches(entries[f], told[2]) for f in TYPE_OVER if f in entries)
+    return bool(told) and any(matches(entries[f], told[2]) for f in fields if f in entries)
 
 
 def read_carried(screen, entries: dict, begun=False) -> set:

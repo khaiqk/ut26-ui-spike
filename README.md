@@ -149,8 +149,8 @@ on carried-over units on 2026-12-30, and one was filled in whole and read back, 
 
 `enter_1099.py` does the same for one 1099-INT or 1099-DIV: it opens B&D and the statement itself, fills in last year's
 row of the payer or adds one, presses Done, opens the statement again and reads the row back. Boxes: INT 1, 2, 4, 5, 17;
-DIV 1a, 1b, 2a to 2d, 4, 5, 6, 16. A form with any other box is refused whole. Reading the interest statement was tried
-on UltraTax; adding a row, and the dividend statement, only on the fake screen of the tests.
+DIV 1a, 1b, 2a to 2d, 4, 5, 6, 16. A form with any other box is refused whole. Amounts are typed in whole
+dollars, since UltraTax keeps no cents. `resume` goes on in a row that a stop left half-typed.
 
 ## Checks for data entry
 

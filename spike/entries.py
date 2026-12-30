@@ -251,7 +251,9 @@ def check_units(form: Form, units) -> list:
             findings.append(Finding(REVIEW, "empty-unit", f"unit {number} in UltraTax is this payer without amounts: "
                                     "fill it in instead of adding another"))
             continue
-        same = bool(amounts) and all(clean_amounts(form.amounts).get(box) == cents for box, cents in amounts.items())
+        held = clean_amounts(form.amounts)  # UltraTax shows whole dollars
+        same = bool(amounts) and all(cents in (held.get(box, 0), (held.get(box, 0) + 50) // 100 * 100)
+                                     for box, cents in amounts.items())
         if (full or last_four is None) and same and unit.get("recipient", form.recipient) == form.recipient:
             findings.append(Finding(STOP, "in-ultratax", f"unit {number} in UltraTax already holds this form"))
         else:

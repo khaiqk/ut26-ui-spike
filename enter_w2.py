@@ -43,6 +43,7 @@ class Screen:
     """The W2 input screen of a running UltraTax."""
 
     name = "W2"  # as UI Automation reports it
+    type_over = w2.TYPE_OVER
 
     def __init__(self, process: str, client: str, year: int):
         self._process, self._client, self._year = process, client, year
@@ -225,13 +226,12 @@ class Screen:
     def click_statement(self, point: tuple, field: int) -> w2.Focus:
         """Click a field whose statement holds lines. UltraTax then opens the statement by itself, a moment later."""
         self._click_point(point)
-        for _ in range(12):
-            try:
-                self.check(statement=True)
+        until = time.time() + 7  # one with lines can take more than 3 s; Ctrl+E meanwhile would open it twice
+        while time.time() < until:
+            if self.statement_is_open():
                 time.sleep(0.5)
                 return w2.Focus(field, "")
-            except Stop:
-                time.sleep(0.25)
+            time.sleep(0.25)
         self.open_statement(field)
         return w2.Focus(field, "")
 
@@ -345,8 +345,8 @@ class Screen:
         inside = dialog.descendants()
         texts = [" ".join((e.element_info.name or "").split()) for e in inside]
         buttons = [e for e in inside if e.element_info.automation_id == "button_OK"]
-        if len(shown) != 1 or len(buttons) != 1 or not any(w2.overrule_allowed(t, entries) for t in texts):
-            raise Stop("an Overrule notice about something else than the form's boxes 3 to 6 and 16: a person has to read it")
+        if len(shown) != 1 or len(buttons) != 1 or not any(w2.overrule_allowed(t, entries, self.type_over) for t in texts):
+            raise Stop("an Overrule notice about something else than an amount of this form: a person has to read it")
         buttons[0].invoke()
         time.sleep(0.8)
         self.check()
@@ -381,14 +381,24 @@ class Screen:
             return False
         return True
 
+    def _press_done(self) -> None:
+        """Press Done and wait until the statement is gone. Now and then the first click does not close it."""
+        for _ in range(2):
+            self._click("Button", "Done", statement=True)
+            for _ in range(10):
+                if not self.statement_is_open():
+                    return
+                time.sleep(0.25)
+        raise Stop("the statement did not close after Done")
+
     def leave_statement(self) -> None:
         """Press Done on a statement that a stop left open. What it holds is checked when it is opened again."""
-        self._click("Button", "Done", statement=True)
+        self._press_done()
         if self.focus().field not in w2.STATEMENTS:
             raise Stop("the keyboard did not come back to a field with a statement")
 
     def close_statement(self, field: int) -> None:
-        self._click("Button", "Done", statement=True)
+        self._press_done()
         if self.focus().field != field:
             raise Stop("the keyboard did not come back to the field of the statement")
 

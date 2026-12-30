@@ -72,6 +72,14 @@ def test_parse_grid_reads_rows_and_leaves_out_the_add_line_and_totals():
     assert rows[1]["Fed W/H"].value == "5" and rows[0]["OID Box"].value == ""
 
 
+def test_the_add_line_may_lack_the_cells_of_the_second_line():
+    needed = frozenset({"Payer", "OID Box"})
+    elements = [dict(e, name="OID Box") if e["name"] == "State Use" and e["control_type"] == "HeaderItem" else e
+                for e in records_of([row()])]
+    assert len(interest.parse_grid(elements, needed)) == 1
+    assert "OID Box" not in interest.parse_grid(elements, needed, add_line=True)[0]
+
+
 def test_parse_grid_stops_on_another_statement():
     with pytest.raises(Stop, match="not the Interest Income"):
         interest.parse_grid(records_of([], columns=["Code", "Description", "Amount"]))
@@ -83,7 +91,7 @@ def test_plan_fills_the_empty_row_of_the_payer():
     plan = interest.make_plan(FORM, [row("OTHER"), row()])
     assert plan == interest.Plan(1, [("Interest Income", "1234"), ("Fed W/H", "123")])
     cents = interest.make_plan(replace(FORM, amounts={"1": "1,234.5", "2": "0.05"}), [row()])
-    assert cents.entries == [("Interest Income", "1234.5"), ("Early W/D Penalty", "0.05")]
+    assert cents.entries == [("Interest Income", "1235")]  # whole dollars, and 0.05 is none
 
 
 @pytest.mark.parametrize("form, rows, reason", [

@@ -129,3 +129,43 @@ def compare(first: list, second: list) -> dict:
 def same_element(a: dict, b: dict) -> bool:
     """Whether two focus readings are the same control (same id and position)."""
     return (a["automation_id"], a["rect"]) == (b["automation_id"], b["rect"])
+
+
+def walk_fast(root, depth: int, limit: int, include_values: bool = False):
+    """Like walk(), without class names and toggle states, but fetched from UltraTax in one call instead of one
+    per property. Reading a statement takes a fraction of a second instead of several."""
+    from pywinauto.uia_defines import IUIA
+
+    uia, api = IUIA(), IUIA().UIA_dll
+    request = uia.iuia.CreateCacheRequest()
+    wanted = [api.UIA_ControlTypePropertyId, api.UIA_NamePropertyId, api.UIA_AutomationIdPropertyId,
+              api.UIA_BoundingRectanglePropertyId, api.UIA_IsEnabledPropertyId,
+              api.UIA_IsValuePatternAvailablePropertyId, api.UIA_ValueValuePropertyId, api.UIA_ValueIsReadOnlyPropertyId]
+    for number in wanted:
+        request.AddProperty(number)
+    request.TreeScope = api.TreeScope_Subtree
+    request.TreeFilter = uia.iuia.ControlViewCondition
+    top = root.element_info.element.BuildUpdatedCache(request)
+
+    records, stack = [], [(top, None, 0, 0)]
+    while stack:
+        if len(records) >= limit:
+            return records, True
+        element, parent, level, index = stack.pop()
+        rect = element.CachedBoundingRectangle
+        has_value = bool(element.GetCachedPropertyValue(api.UIA_IsValuePatternAvailablePropertyId))
+        value = element.GetCachedPropertyValue(api.UIA_ValueValuePropertyId) if has_value else None
+        record = {"control_type": uia.known_control_type_ids.get(element.CachedControlType, ""),
+                  "name": " ".join((element.CachedName or "").split()), "automation_id": element.CachedAutomationId or "",
+                  "rect": [rect.left, rect.top, rect.right, rect.bottom], "enabled": bool(element.CachedIsEnabled),
+                  "has_value_pattern": has_value, "value_length": len(value or "") if has_value else None,
+                  "read_only": bool(element.GetCachedPropertyValue(api.UIA_ValueIsReadOnlyPropertyId)) if has_value else None,
+                  "id": len(records), "parent": parent, "level": level, "index": index}
+        if include_values:
+            record["value"] = value
+        records.append(record)
+        children = element.GetCachedChildren() if level < depth else None
+        if children:
+            stack.extend((children.GetElement(i), record["id"], level + 1, i)
+                         for i in reversed(range(children.Length)))
+    return records, False

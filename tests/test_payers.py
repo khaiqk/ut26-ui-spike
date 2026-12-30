@@ -27,29 +27,38 @@ def row(form="1099-INT", **values):
 class FakeScreen:
     def __init__(self, *rows, form="1099-INT", shows=lambda column, text: text):
         self.table, self.form, self.shows, self.typed, self.is_open, self.dones = list(rows), form, shows, [], False, 0
+        self.active = 0
 
     def open_sheet(self):
         self.is_open = True
 
     reopen = open_sheet
 
+    def statement_is_open(self):
+        return self.is_open
+
     def done(self):
         assert self.is_open
         self.is_open, self.dones = False, self.dones + 1
 
-    def rows(self):
+    def rows(self):  # as on UltraTax, only the active row shows its second line of cells
+        assert self.is_open
+        return [{c: cell for c, cell in r.items() if i == self.active or c not in ("State ID No.", "Sec. 199A Div")}
+                for i, r in enumerate(self.table)]
+
+    def all_rows(self):
         assert self.is_open
         return [dict(r) for r in self.table]
 
-    def add_line(self):
-        self.new = row(self.form)
-        return self.new
+    def activate(self, number):
+        self.active = number
+
+    def add_row(self):
+        self.table.append(row(self.form))
+        self.active = len(self.table) - 1
 
     def type_into(self, cell, text):
         self.typed.append(cell.column)
-        if getattr(self, "new", None) and self.new[cell.column] is cell:
-            self.table.append(self.new)
-            self.new = None
         for r in self.table:
             if r[cell.column] is cell:
                 r[cell.column] = replace(cell, value=self.shows(cell.column, text))
@@ -104,6 +113,18 @@ def test_doubtful_rows_stop_before_typing(go, rows, reason):
     assert screen.typed == []
 
 
+def test_resume_goes_on_in_the_half_typed_row(go):
+    screen = FakeScreen(row(payer="OTHER", tsj="T", b1="5"), shows=lambda column, text: "9" if column == "Fed W/H" else text)
+    with pytest.raises(Stop, match="Fed W/H: expected '84'"):
+        go(screen, "type")
+    screen.shows = lambda column, text: text
+    with pytest.raises(Stop, match="0 rows look like"):  # the wrong amount is still there
+        go(screen, "resume")
+    screen.table[1]["Fed W/H"] = replace(screen.table[1]["Fed W/H"], value="")
+    out = go(screen, "resume")
+    assert "Interest Income: already there" in out and "is finished" in out and len(screen.table) == 2
+
+
 def test_type_needs_approval(go):
     with pytest.raises(Stop, match="approve"):
         go(FakeScreen(), "type", approved_by=" ")
@@ -124,8 +145,8 @@ def test_parts_larger_than_their_total_are_questioned():
 
 
 def test_a_wrong_cell_or_a_change_elsewhere_stops_and_blocks_until_settled(go):
-    screen = FakeScreen(shows=lambda column, text: "842" if column == "Interest Income" else text)
-    with pytest.raises(Stop, match="expected '842.37', the cell shows '842'"):
+    screen = FakeScreen(shows=lambda column, text: "84" if column == "Interest Income" else text)
+    with pytest.raises(Stop, match="expected '842', the cell shows '84'"):
         go(screen, "type")
     assert screen.typed[-1] == "Interest Income"
     with pytest.raises(Stop, match="STOP above"):
@@ -143,5 +164,5 @@ def test_a_wrong_cell_or_a_change_elsewhere_stops_and_blocks_until_settled(go):
         real(cell, text)
         screen.table[0]["Fed W/H"] = replace(screen.table[0]["Fed W/H"], value="9")
     screen.type_into = type_into
-    with pytest.raises(Stop, match="another row changed"):
+    with pytest.raises(Stop, match="row 1 changed"):
         go(screen, "type")

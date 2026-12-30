@@ -6,7 +6,6 @@ adds a row, never overwrites a value, never corrects a mistake and never presses
 unexpected it stops where it is, for a person to look.
 """
 from dataclasses import dataclass
-from decimal import Decimal
 
 from spike import ein as ein_check
 from spike.entries import Form, clean_amounts
@@ -39,10 +38,12 @@ class Plan:
     entries: list  # (column, text to type), in typing order
 
 
-def parse_grid(records: list, needed=frozenset(NEEDED), title="Interest Income", add_line=False) -> list:
+def parse_grid(records: list, needed=frozenset(NEEDED), title="Interest Income", add_line=False,
+               partial=False) -> list:
     """The rows of a statement, each a dict column -> Cell. `records` come from records.walk with
     values. Leaves out the "add new item" line and the totals; with `add_line` returns only that line.
-    Raises Stop when the statement does not have the `needed` columns."""
+    Raises Stop when the statement does not have the `needed` columns. With `partial` a row may lack cells: UltraTax
+    shows the second line of cells only for the row that is active."""
     grids = [r["id"] for r in records if r["automation_id"] == GRID_ID]
     if len(grids) != 1:
         raise Stop(f"found {len(grids)} statement grids instead of one")
@@ -78,7 +79,7 @@ def parse_grid(records: list, needed=frozenset(NEEDED), title="Interest Income",
     missing = needed - columns
     if missing:
         raise Stop(f"this is not the {title} statement: no column {', '.join(sorted(missing))}")
-    if any(needed - set(row) for row in rows.values()):
+    if not (add_line or partial) and any(needed - set(row) for row in rows.values()):  # the add line has no second line of cells
         raise Stop("a row does not show all its cells")
     return list(rows.values())
 
@@ -118,7 +119,8 @@ def make_plan(form: Form, rows: list) -> Plan:
     row = rows[empty[0]]
     if row["TSJ"].value != form.recipient:
         raise Stop(f"row {empty[0] + 1} belongs to {row['TSJ'].value or 'nobody'}, the form to {form.recipient}")
-    entries = [(column, amount_text(amounts[box])) for box, column in BOX_COLUMNS.items() if box in amounts]
+    entries = [(column, amount_text(amounts[box])) for box, column in BOX_COLUMNS.items()
+               if amounts.get(box, 0) >= 50]
     locked = [column for column, _ in entries if row[column].read_only]
     if locked:
         raise Stop(f"read-only: {', '.join(locked)}")
@@ -126,7 +128,8 @@ def make_plan(form: Form, rows: list) -> Plan:
 
 
 def amount_text(cents: int) -> str:
-    return str(cents // 100) if cents % 100 == 0 else str(Decimal(cents) / 100)
+    """Whole dollars, 50 cents and more rounded up: UltraTax keeps no cents (842.37 typed, 842 shown)."""
+    return str((cents + 50) // 100)
 
 
 def _same_amount(shown: str, text: str) -> bool:

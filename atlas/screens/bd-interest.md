@@ -58,7 +58,7 @@ Ids 12 and 20 to 26 are not shown. Guess: hidden columns, to be found in the men
 Three made-up whole-dollar amounts were typed into the row with `enter_1099_int.py`: Interest Income, Early W/D Penalty, Fed W/H.
 
 - Click on the cell, type the digits, Tab: the value can be read back at once, before Done. No dialog came up.
-- An amount is shown with a comma for thousands and without cents. How cents are treated is not known.
+- An amount is shown with a comma for thousands and without cents. **UltraTax keeps no cents**: 842.37 was shown as 842.
 - The totals line at the bottom followed each amount. No other cell of the row changed.
 - Typed values are black, the ones that were there before blue. The mark on the tab went from blue to black. Guess: blue means
   carried over from last year.
@@ -66,3 +66,11 @@ Three made-up whole-dollar amounts were typed into the row with `enter_1099_int.
   same amounts. Whether they survive closing the client was not tested.
 - Asked for the same form again, both layers stopped it: the ledger (duplicate) and the statement (in-ultratax).
 - Not known yet: what the box on B&D shows afterwards, and how the entry reaches the return.
+
+## Adding a row (2026-12-30, `enter_1099.py`)
+
+- A click on "Click here to add new item..." makes row 2 at once, **in another place than the line that was clicked**: the second
+  line of cells of row 1 closes and the rows move up. Read the places again before typing.
+- **Only the active row shows its second line of cells** (State ID No. and so on). A click into a row makes it active.
+- The line for adding is gone while the new row is blank. A row left blank is dropped by Done.
+- Payer, TSJ, amounts, State and State ID took plain typing and Tab. All was there after Done and opening the statement again.

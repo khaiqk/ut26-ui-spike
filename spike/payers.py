@@ -60,7 +60,8 @@ def load(data: dict, client: str) -> tuple:
     form = Form(client=client, year=data["year"], form=data["form"], ein=data["ein"], recipient=data["recipient"],
                 amounts=data["boxes"], account=data.get("account", ""), name=data["payer"])
     texts = {"Payer": data["payer"].strip(), "TSJ": data["recipient"]}
-    texts.update({column: amount_text(amounts[box]) for box, column in sheet.columns.items() if box in amounts})
+    texts.update({column: amount_text(amounts[box]) for box, column in sheet.columns.items()
+                  if amounts.get(box, 0) >= 50})
     texts.update({c: data[k].strip() for k, c in (("state", "State"), ("state_id", "State ID No.")) if data.get(k)})
     for column, text in texts.items():
         if not TEXT.fullmatch(text):
@@ -112,6 +113,18 @@ def find_place(form: Form, sheet: Sheet, rows: list, texts: dict) -> int:
     return blank[0] if blank else len(rows)
 
 
+def find_begun(form: Form, sheet: Sheet, rows: list, texts: dict) -> int:
+    """The one row that a stopped entry left half-typed: this payer, and nothing that the form does not say."""
+    found = []
+    for index, row in enumerate(rows):
+        columns = [c for c in (*texts, *sheet.columns.values(), *sheet.others) if row[c].value]
+        if row["Payer"].value and all(c in texts and matches(c, texts[c], row[c].value) for c in columns):
+            found.append(index)
+    if len(found) != 1:
+        raise Stop(f"{len(found)} rows look like the one that was begun, expected one")
+    return found[0]
+
+
 def matches(column: str, text: str, shown: str) -> bool:
     if column == "Payer":
         return ein_check.company_key(text) == ein_check.company_key(shown)
@@ -123,24 +136,30 @@ def matches(column: str, text: str, shown: str) -> bool:
     return " ".join(shown.split()).casefold() == text.casefold()
 
 
-def _values(row: dict) -> dict:
-    return {column: cell.value for column, cell in row.items()}
+def _unchanged(before: list, after: list, but) -> None:
+    """Raises Stop when a row other than `but` shows another value. Rows that are not active show fewer cells."""
+    for number, (old, new) in enumerate(zip(before, after)):
+        if number != but and any(old[c].value != new[c].value for c in set(old) & set(new)):
+            raise Stop(f"row {number + 1} changed")
 
 
-def enter(screen, sheet: Sheet, rows: list, place: int, texts: dict, report=print) -> None:
+def enter(screen, sheet: Sheet, rows: list, place: int, texts: dict, report=print, begun=False) -> None:
     """Type the row, reading the whole statement back after each cell. `rows` is the reading `place` came from."""
-    others = [_values(r) for i, r in enumerate(rows) if i != place]
     now = screen.rows()
-    if [_values(r) for r in now] != [_values(r) for r in rows]:
-        raise Stop("the statement changed since it was read")
-    typed = {}
+    _unchanged(rows, now, None)
+    if place == len(rows):
+        screen.add_row()
+    else:
+        screen.activate(place)
+    now, typed = screen.rows(), {}
+    if len(now) != max(len(rows), place + 1):
+        raise Stop("the new row did not come up")
+    _unchanged(rows, now, place)
+    check_row(now[place], sheet, {}, texts if begun else {})
     for column, text in texts.items():
-        if len(now) > place:
-            cell = now[place][column]
-        elif len(now) == place and not typed:
-            cell = screen.add_line()[column]
-        else:
-            raise Stop(f"the new row did not come up, after {', '.join(typed) or 'nothing'}")
+        if column not in now[place]:
+            raise Stop(f"the cell {column} is not shown")
+        cell = now[place][column]
         if cell.value and matches(column, text, cell.value):
             report(f"  {column}: already there")
         elif cell.value or cell.read_only:
@@ -149,20 +168,19 @@ def enter(screen, sheet: Sheet, rows: list, place: int, texts: dict, report=prin
             screen.type_into(cell, text)
             report(f"  {column}: typed")
         typed[column] = text
-        now = after = screen.rows()
-        if len(after) <= place:
-            raise Stop("the new row did not come up")
-        if [_values(r) for i, r in enumerate(after) if i != place] != others:
-            raise Stop("another row changed")
-        check_row(after[place], sheet, typed)
+        before, now = now, screen.rows()
+        if len(now) != len(before):
+            raise Stop("the number of rows changed")
+        _unchanged(rows, now, place)
+        check_row(now[place], sheet, typed, texts if begun else {})
 
 
-def check_row(row: dict, sheet: Sheet, texts: dict) -> None:
-    """Raises Stop unless `row` shows `texts` and no amount besides."""
+def check_row(row: dict, sheet: Sheet, texts: dict, also=()) -> None:
+    """Raises Stop unless `row` shows `texts` and no amount besides, except in the columns `also`."""
     for column, text in texts.items():
-        if not matches(column, text, row[column].value):
-            raise Stop(f"{column}: expected {text!r}, the cell shows {row[column].value!r}")
-    more = [c for c in (*sheet.columns.values(), *sheet.others) if row[c].value and c not in texts]
+        if column not in row or not matches(column, text, row[column].value):
+            raise Stop(f"{column}: expected {text!r}, the cell shows {row[column].value if column in row else None!r}")
+    more = [c for c in (*sheet.columns.values(), *sheet.others) if c in row and row[c].value and c not in texts and c not in also]
     if more:
         raise Stop(f"{', '.join(more)} filled although the form has no such amount")
 

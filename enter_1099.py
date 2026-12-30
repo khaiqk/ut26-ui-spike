@@ -2,6 +2,7 @@
 
     python enter_1099.py plan    --client "..." --form F                     read the statement, show what would be typed
     python enter_1099.py type    --client "..." --form F --approved-by XY    type, Done, open again, read back
+    python enter_1099.py resume  --client "..." --form F --approved-by XY    go on in the row a stop left half-typed
     python enter_1099.py confirm --client "..." --form F                     after a stop, if the row is complete
     python enter_1099.py abandon --client "..." --form F                     a person removed what was typed
 
@@ -21,7 +22,7 @@ from dotenv import load_dotenv
 import enter_1099_int
 import enter_w2
 from explore import load_policy
-from spike import ein, guard, payers, w2
+from spike import ein, guard, interest, payers, records, w2, windows
 from spike.entries import Ledger, LedgerError, NotCleared, check_units
 from spike.interest import Stop
 
@@ -38,6 +39,55 @@ class Statement(enter_1099_int.Screen):
         super().__init__(process, client, year)
         self.needed, self.title = payers.SHEETS[form].needed, form
 
+    def _read(self, **how) -> list:
+        _, _, statement = self._statement()
+        elements, truncated = records.walk_fast(statement, 20, 4000, include_values=True)
+        if truncated or any(e["control_type"] == "Window" for e in elements[1:]):
+            raise Stop("the statement is too long to be read whole, or a message is open on top of it")
+        return interest.parse_grid(elements, self.needed, self.title, **how)
+
+    def rows(self) -> list:
+        """The rows as shown: only the active one has all its cells."""
+        return self._read(partial=True)
+
+    def all_rows(self) -> list:
+        """The rows with all their cells, making each one active in turn."""
+        rows = self.rows()
+        for number in range(len(rows)):
+            if self.needed - set(rows[number]):
+                rows[number] = self.activate(number)
+        return rows
+
+    def activate(self, number: int) -> dict:
+        row = self.rows()[number]
+        if self.needed - set(row):
+            self._click_cell(row["TSJ"])
+            row = self.rows()[number]
+            if self.needed - set(row):
+                raise Stop(f"row {number + 1} does not show all its cells")
+        return row
+
+    def add_row(self) -> None:
+        """Click the line for adding an item. The new row comes up in another place than the line."""
+        lines = self._read(add_line=True)
+        if len(lines) != 1 or "Payer" not in lines[0]:
+            raise Stop("the statement has no line for adding an item")
+        self._click_cell(lines[0]["Payer"])
+
+    def _click_cell(self, cell) -> None:
+        from pywinauto import mouse
+
+        _, _, statement = self._statement()
+        statement.set_focus()
+        time.sleep(0.3)
+        point = (cell.rect[0] + cell.rect[2]) // 2, (cell.rect[1] + cell.rect[3]) // 2
+        there = [records.info_record(i) for i in windows.infos_at(*point)][:3]
+        if not any((r["control_type"], r["automation_id"], r["name"]) == ("Edit", cell.automation_id, cell.column)
+                   for r in there):
+            raise Stop(f"{cell.column}: something else lies at the place of the cell")
+        mouse.click(coords=point)
+        time.sleep(0.8)
+
 
 class Screen(enter_w2.Screen):
     """The B&D input screen and one statement of it."""
@@ -47,7 +97,8 @@ class Screen(enter_w2.Screen):
     def __init__(self, process: str, client: str, year: int, form: str):
         super().__init__(process, client, year)
         self._statement, self._field = Statement(process, client, year, form), payers.SHEETS[form].field
-        self.rows, self.type_into = self._statement.rows, self._statement.type_into
+        for name in ("rows", "all_rows", "activate", "add_row", "type_into"):
+            setattr(self, name, getattr(self._statement, name))
 
     def open_sheet(self) -> None:
         self._click("TreeItem", "Itemized Deductions")
@@ -78,8 +129,17 @@ class Screen(enter_w2.Screen):
 
 def run(args, data, screen, ledger, report=print) -> int:
     form, sheet, texts = payers.load(data, args.client)
-    if args.command in ("confirm", "abandon"):
+    if args.command in ("resume", "confirm", "abandon"):
         entry = ledger.open_entry(form)
+        if args.command == "resume":
+            if not args.approved_by.strip():
+                raise Stop("a person has to look at the statement first: --approved-by")
+            if screen.statement_is_open():
+                screen.done()
+            screen.open_sheet()
+            rows = screen.all_rows()
+            return _enter(screen, ledger, entry, form, sheet, rows, payers.find_begun(form, sheet, rows, texts), texts,
+                          report, begun=True)
         if args.command == "abandon":
             ledger.abandon(entry)
             report("Abandoned. This was not checked in UltraTax: a person must have removed what was typed.")
@@ -96,7 +156,7 @@ def run(args, data, screen, ledger, report=print) -> int:
     if args.command == "type" and not args.approved_by.strip():
         raise Stop("a person has to approve the points above: --approved-by")
     screen.open_sheet()
-    rows = screen.rows()
+    rows = screen.all_rows()
     place = payers.find_place(form, sheet, rows, texts)
     units = payers.as_units(rows, sheet, skip=place)
     report(f"The statement has {len(rows)} row(s), {sum(not payers.is_blank(r, sheet) for r in rows)} in use. "
@@ -116,8 +176,12 @@ def run(args, data, screen, ledger, report=print) -> int:
         return 0
     entry = ledger.begin(form, units, approved_by=args.approved_by)
     report(f"Entry {entry} started.")
+    return _enter(screen, ledger, entry, form, sheet, rows, place, texts, report)
+
+
+def _enter(screen, ledger, entry, form, sheet, rows, place, texts, report, begun=False) -> int:
     try:
-        payers.enter(screen, sheet, rows, place, texts, report)
+        payers.enter(screen, sheet, rows, place, texts, report, begun)
         screen.done()
         report("Done pressed. Opening the statement again:")
         screen.reopen()
@@ -129,7 +193,7 @@ def run(args, data, screen, ledger, report=print) -> int:
 
 
 def _finish(screen, ledger, entry, form, sheet, texts, report) -> None:
-    row = payers.find_entered(form, sheet, screen.rows(), texts)
+    row = payers.find_entered(form, sheet, screen.all_rows(), texts)
     screen.done()
     ledger.finish(entry)
     report(f"Row {row + 1} holds the whole form. Entry {entry} is finished.")
@@ -137,7 +201,7 @@ def _finish(screen, ledger, entry, form, sheet, texts, report) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("command", choices=("plan", "type", "confirm", "abandon"))
+    parser.add_argument("command", choices=("plan", "type", "resume", "confirm", "abandon"))
     parser.add_argument("--client", required=True, help="exactly as in the brackets of the window title")
     parser.add_argument("--form", required=True, help="JSON file, see samples/")
     parser.add_argument("--approved-by", default="", help="initials of the person who approved the open points")
