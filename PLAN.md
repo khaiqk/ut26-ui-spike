@@ -87,7 +87,7 @@ Một form **đạt** khi đủ cả sáu điều:
 | 1099-DIV | 3 (một form có box 3, 7, 9, 10, 12, 13) | có |
 | 1099-G | 7 (box 1 hai form, box 2 ba form, box 5 đến 9 và box 12 mẫu mới) | 5; hai form có box 8 và box 7, 9 phải dừng |
 | SSA-1099 | 2 (T và S) | 1 |
-| 1099-R | 1 (của T; nhập 2026-12-31, đọc lại khớp cả sau khi đóng và mở lại client) | 1 |
+| 1099-R | 2 (đều của T; nhập 2026-12-31, đọc lại khớp cả sau khi đóng và mở lại client) | 2 |
 | 1099 consolidated | 6 (3, 1, 2, 0, 0 và 3 giao dịch; form thứ sáu có thêm hai tổng theo nhóm, ngày "various" và tài sản số; form thứ tư có thuế nước ngoài và lãi miễn thuế, form thứ năm có DIV box 3, 9, 10) | 2 |
 | K-1 1065 | 7 (form thứ sáu có thuế nước ngoài và basis, form cuối có at-risk) | 4 |
 | K-1 1120S | 6 (form cuối có box 16E) | 4 |

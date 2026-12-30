@@ -190,7 +190,7 @@ person; `portal_examples/` holds a made-up file per form that the tests check.
 the portal does not say and what has no place; until both are settled the scripts refuse the result. What a person decides
 goes into a JSON file for `--answers`. `portal.py boxes FILE` shows box by box what the scripts would do. Neither touches
 UltraTax. The table for the ten test forms is in `BANG-PORTAL.md`. A 1099-R is typed by `enter_form.py`;
-one made-up form was typed in UltraTax, and `atlas/screens/1099r.md` lists the boxes not tried yet.
+two made-up forms were typed in UltraTax, and `atlas/screens/1099r.md` lists the boxes not tried yet.
 
 ## Whose form is it?
 

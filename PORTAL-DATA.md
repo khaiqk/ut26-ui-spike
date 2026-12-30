@@ -127,7 +127,7 @@ nên không có gì báo lỗi về sau.
 
 ### 1099-R — `"form": "1099-R"` — [mẫu](portal_examples/1099r.json)
 
-Đã gõ thử một form giả trên UltraTax. **Chưa gõ thử:** box 3, 6, 10, 11, `2b_not_determined`, `ira_sep_simple`, `12_fatca`, mã kèm `D`/`L`. Người nhận là T hoặc S.
+Đã gõ thử hai form giả trên UltraTax. **Chưa gõ thử:** mã kèm `D`/`L`, box 2a bằng 0, người nhận là S. Người nhận là T hoặc S.
 
 | Trường | Định dạng |
 |---|---|

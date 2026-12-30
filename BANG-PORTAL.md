@@ -131,22 +131,22 @@ script không cho bỏ qua. Số trong bảng tổng hợp chỉ đếm box; cá
 |---|---|---|---|
 | 1 | có chỗ nhập |  | có |
 | 2a | có chỗ nhập | lớn hơn box tổng của nó: script hỏi lại | có |
-| 3 | có chỗ nhập |  | chưa |
+| 3 | có chỗ nhập |  | có |
 | 4 | có chỗ nhập |  | có |
 | 5 | có chỗ nhập | UltraTax không điều chỉnh gì theo box 5 | có |
-| 6 | có chỗ nhập |  | chưa |
+| 6 | có chỗ nhập |  | có |
 | 8 | có chỗ nhập |  | có |
 | 9b | có chỗ nhập |  | có |
-| 10 | có chỗ nhập |  | chưa |
+| 10 | có chỗ nhập |  | có |
 | 7 | có chỗ nhập |  | có |
 | 8_percent | có chỗ nhập |  | có |
 | 9a | có chỗ nhập |  | có |
-| 11 | có chỗ nhập |  | chưa |
+| 11 | có chỗ nhập |  | có |
 | 13 | có chỗ nhập |  | có |
-| 2b_not_determined | có chỗ nhập |  | chưa |
+| 2b_not_determined | có chỗ nhập |  | có |
 | 2b_total_distribution | có chỗ nhập |  | có |
-| ira_sep_simple | có chỗ nhập | IRA: người xem có basis (Form 8606) không | chưa |
-| 12_fatca | có chỗ nhập |  | chưa |
+| ira_sep_simple | có chỗ nhập | IRA: người xem có basis (Form 8606) không | có |
+| 12_fatca | có chỗ nhập |  | có |
 | state 1 | có chỗ nhập | tiền thuế và State ID có chỗ; box 16 không gõ, chỉ báo; ô State ở đầu màn hình để trống: người chọn bang | có |
 | state 2 | có chỗ nhập | tiền thuế và State ID có chỗ; box 16 không gõ, chỉ báo; ô State ở đầu màn hình để trống: người chọn bang | có |
 | local 1 | có chỗ nhập | tiền thuế và tên địa phương có chỗ; box 19 không gõ, chỉ báo | có |
