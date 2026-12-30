@@ -1,0 +1,14 @@
+{
+ "note": "Made up. The prefix 07 is not one the IRS assigns. State tax in box 12, as on the form of December 2026.",
+ "form": "1099-G",
+ "year": 2026,
+ "recipient": "T",
+ "ein": "07-6263646",
+ "payer": "MOCKUP GRANT OFFICE",
+ "boxes": {
+  "4": 90,
+  "6": 900,
+  "12": 30
+ },
+ "state": "VA"
+}

@@ -153,8 +153,11 @@ tips, so the file has to say in `qualified_tips` how much of it qualifies, with 
 
 `enter_1099.py` does the same for one 1099-INT, 1099-DIV or 1099-G: it opens the screen and the statement itself, fills in last year's
 row of the payer or adds one, presses Done, opens the statement again and reads the row back. Boxes: INT 1 to 6, 8 to 13, 17;
-DIV 1a to 2d, 3 to 7, 9, 10, 12, 13, 16; G 1, 4, 11 or 2 (where each goes: `atlas/screens/bd-boxes.md`). A form with any other box is refused whole. Amounts are typed in whole
+DIV 1a to 2d, 3 to 7, 9, 10, 12, 13, 16; G 1, 2, 4 to 9 and
+the state tax, box 11 or, on the form of December 2026, 12 (where each goes: `atlas/screens/bd-boxes.md`, `1099-g.md`). A form with any other box is refused whole. Amounts are typed in whole
 dollars, since UltraTax keeps no cents. `resume` goes on in a row that a stop left half-typed.
+
+A 1099-G with box 7 or 9 also needs `farm`, the description of a unit that is already in the folder Farm; box 8 is `"trade_or_business": true`.
 
 A form with foreign tax also needs `foreign_income`, which a 1099 does not show and a person has to say: `"all"`, or amounts such as
 `{"interest": 120}` or `{"ordinary": 870, "qualified": 690, "capital_gain": 110}`. On a consolidated form it is given for `int` and `div` apart.

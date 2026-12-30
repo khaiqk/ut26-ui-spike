@@ -28,6 +28,9 @@ class Sheet:
     code: str = ""        # the column of the Type Code, where a payer can have a line of its own for bond premium
     premium: bool = False  # whether this is that line
     foreign: bool = False  # whether the columns for foreign income have to be shown first
+    line: str = ""         # the code of every line of this kind, where the statement mixes kinds
+    copies: tuple = ()     # (column, the column of the same row whose amount UltraTax puts there)
+    fills: str = ""        # the description that UltraTax puts over any other when that code is typed
 
     @property
     def needed(self) -> frozenset:
@@ -36,6 +39,7 @@ class Sheet:
 
 
 FOREIGN = "X if Foreign"
+BUSINESS = "Trade or Business"
 
 
 SHEETS = {
@@ -60,15 +64,25 @@ SHEETS = {
     "distributions": Sheet(0, {"3": "Nondividend Distribution", "9": "Cash Liquidation Distribution",
                                "10": "Noncash Liquidation Distribution"}, (), "Info", state_id="", state="",
                            year="Year of Distribution"),
-    # 1099-G. There is no column for a person here, but one amount for each. Box 3 is a year; 5 to 9 are not agreed.
+    # 1099-G. There is no column for a person here, but one amount for each. Box 3 is a year. The numbers of the state
+    # boxes are those of the form before December 2026, see government().
     "unemployment T": Sheet(20003, {"1": "Taxpayer Amount", "4": "Federal W/H", "11": "State W/H"},
                             ("Spouse Amount", "Local W/H"), "Income", "Description", "", ""),
     "unemployment S": Sheet(20003, {"1": "Spouse Amount", "4": "Federal W/H", "11": "State W/H"},
                             ("Taxpayer Amount", "Local W/H"), "Income", "Description", "", ""),
-    "refund": Sheet(20000, {"2": "Refund Amount"}, ("Amount Allocated to Tax Paid in Following Year",), "Refunds",
+    "refund": Sheet(20000, {"2": "Refund Amount"}, ("Amount Allocated to Tax Paid in Following Year", BUSINESS), "Refunds",
                     "Description", "TS", ""),
+    # Boxes 5 and 6 are lines of Other income, told apart by the Federal Code that UltraTax's table names.
+    "rtaa": Sheet(20010, {"5": "Amount", "4": "Federal W/H", "11": "State W/H"}, (), "Income", "Description", "TSJ", "",
+                  code="Federal Code", line="18", fills="Trade adjst assist (RTAA)"),
+    "grants": Sheet(20010, {"6": "Amount", "4": "Federal W/H", "11": "State W/H"}, (), "Income", "Description", "TSJ", "",
+                    code="Federal Code", line="19", fills="Taxable grants"),
+    # Agricultural program payments of one unit of the folder Farm (Schedule F).
+    "farm": Sheet(20036, {"7": "Total Agriculture Payments", "9": "Market Gain"}, ("Taxable Amount",), "F", "Description",
+                  "", "", "", copies=("Taxable Amount", "Total Agriculture Payments")),
 }
 FORMS = ("1099-INT", "1099-DIV", "1099-G")
+KNOWN_G = {"tax_year", "trade_or_business", "farm"}  # box 3, box 8, and the description of the unit in the folder Farm
 KNOWN = {"form", "year", "recipient", "ein", "payer", "account", "boxes", "state", "state_id", "corrected", "note",
          "person", "foreign_income", "foreign_country"}
 # Form -> (box of the foreign tax, {what `foreign_income` may name: its column}). These columns are hidden at first.
@@ -93,27 +107,59 @@ def sheet_of(data: dict) -> Sheet:
         if data.get("foreign_income") or FOREIGN_PARTS[data["form"]][0] in clean_amounts(data["boxes"]):
             return with_foreign(data["form"])
         return SHEETS[data["form"]]
-    amounts = clean_amounts(data["boxes"])
+    return government(data)[0][0]
+
+
+def government(data: dict) -> list:
+    """[(Sheet, its boxes)] of a 1099-G. Every kind of payment has a statement or a line of its own."""
+    boxes = state_boxes(data["boxes"])
     if data["recipient"] not in ("T", "S"):
         raise Stop("a 1099-G belongs to T or S here")
-    if bool(amounts.get("1")) == bool(amounts.get("2")):
-        raise Stop("a 1099-G is entered with either box 1 or box 2: they go to different screens")
-    if amounts.get("1"):
-        return SHEETS[f"unemployment {data['recipient']}"]
-    if data.get("tax_year") != data["year"] - 1:
+    income = [(name, taken) for name, own in (("unemployment " + data["recipient"], "1"), ("refund", "2"), ("rtaa", "5"),
+                                              ("grants", "6"), ("farm", "79"))
+              if (taken := {b: boxes[b] for b in own if boxes.get(b)})]
+    kinds = [name for name, _ in income]
+    if not kinds:
+        raise Stop("a 1099-G without an income in box 1, 2, 5, 6, 7 or 9")
+    if "refund" in kinds and data.get("tax_year") != data["year"] - 1:
         raise Stop("box 3: the screen Refunds is for refunds of last year's tax only")
-    return SHEETS["refund"]
+    if data.get("trade_or_business") and "refund" not in kinds:
+        raise Stop("box 8 is about box 2, which is blank")
+    if ("farm" in kinds) != bool(data.get("farm")):
+        raise Stop("boxes 7 and 9 belong to one farm: a person has to say which, as `farm`, and only for these boxes")
+    rest = {b: c for b, c in boxes.items() if not any(b in taken for _, taken in income)}
+    if set(rest) & {"4", "11"}:
+        holders = [taken for name, taken in income if "4" in SHEETS[name].columns]
+        if len(holders) != 1 or "farm" in kinds:
+            raise Stop("box 4 or the state tax: a person has to say which of the payments it was withheld from")
+        holders[0].update(rest)
+    elif rest:
+        raise Stop(f"box {', '.join(sorted(rest))} has no agreed column yet, so the form is not entered at all")
+    return [(SHEETS[name], taken) for name, taken in income]
+
+
+def state_boxes(boxes: dict) -> dict:
+    """The boxes with an amount, with the state tax as box 11. The form of December 2026 has it in box 12, after a
+    new box 10 for family leave benefits; on earlier ones 10 is the state, which is not an amount."""
+    boxes = {b: v for b, v in ((str(b).strip().lower(), v) for b, v in boxes.items()) if clean_amounts({b: v})}
+    if "10" in boxes:
+        raise Stop("box 10, family leave benefits, has no agreed column yet, so the form is not entered at all")
+    if "12" in boxes:
+        if "11" in boxes:
+            raise Stop("boxes 11 and 12 both hold an amount: no edition of the 1099-G has that")
+        boxes["11"] = boxes.pop("12")
+    return boxes
 
 
 def load(data: dict, client: str, sheet=None) -> tuple:
     """(Form, its Sheet, column -> text in typing order). Refuses anything it cannot place."""
     sheet = sheet or sheet_of(data)
-    unknown = set(data) - KNOWN - ({"tax_year"} if data["form"] == "1099-G" else set())
+    unknown = set(data) - KNOWN - (KNOWN_G if data["form"] == "1099-G" else set())
     if unknown:
         raise Stop(f"nothing is agreed for: {', '.join(sorted(unknown))}")
     if data.get("corrected"):
         raise Stop("a corrected form replaces an earlier one: a person has to enter it")
-    amounts = clean_amounts(data["boxes"])
+    amounts = clean_amounts(state_boxes(data["boxes"]) if data["form"] == "1099-G" else data["boxes"])
     if data["form"] == "1099-DIV":
         amounts = {b: c for b, c in amounts.items() if b not in NOT_FOR_INDIVIDUALS}
     amounts.update(_foreign(data, sheet))
@@ -133,12 +179,16 @@ def load(data: dict, client: str, sheet=None) -> tuple:
                 amounts=data["boxes"], account=data.get("account", ""), name=data["payer"])
     if data["form"] == "1099-INT" and {"3", "10"} & set(amounts):
         amounts["1"] = amounts.get("1", 0) + amounts.get("3", 0) + amounts.pop("10", 0)
-    texts = {sheet.payer: data["payer"].strip()} | ({sheet.person: data["recipient"]} if sheet.person else {})
+    # The code before the payer, who is typed over UltraTax's own description: without a name nobody could tell
+    # later whose line it is.
+    texts = ({sheet.code: sheet.line} if sheet.line else {}) | {sheet.payer: data["payer"].strip()} | ({sheet.person: data["recipient"]} if sheet.person else {})
     texts.update({column: amount_text(amounts[box]) for box, column in sheet.columns.items()
                   if amounts.get(box, 0) >= 50})
     if sheet.foreign:
         texts[FOREIGN] = "X"
-    texts.update({c: data[k].strip() for k, c in (("state", "State"), ("state_id", sheet.state_id)) if data.get(k)})
+    texts.update({c: data[k].strip() for k, c in (("state", sheet.state), ("state_id", sheet.state_id)) if c and data.get(k)})
+    if sheet.screen == "Refunds" and data.get("trade_or_business"):
+        texts[BUSINESS] = "X"
     for column, text in texts.items():
         if not TEXT.fullmatch(text):
             raise Stop(f"{column}: empty, or a character that is not typed")
@@ -179,6 +229,9 @@ def without_premium(data: dict) -> tuple:
 def parts(data: dict, client: str) -> tuple:
     """(Form of the whole document, [(Sheet, column -> text)]): one row to type, or two for a 1099-INT with bond
     premium, and for a 1099-DIV with nondividend or liquidating distributions, which have a record of their own."""
+    if data.get("form") == "1099-G":
+        loaded = [load({**data, "boxes": taken}, client, sheet) for sheet, taken in government(data)]
+        return replace(loaded[0][0], amounts=state_boxes(data["boxes"])), [(sheet, texts) for _, sheet, texts in loaded]
     whole, (data, premium) = data["boxes"], without_premium(data)
     if premium:
         form, sheet, texts = load(data, client)
@@ -237,15 +290,31 @@ def check_boxes(data: dict) -> list:
                 "subtracts box 3 before or after it")
     if data.get("foreign_country"):
         ask("country", f"the country {data['foreign_country']!r} is not typed: the screen has one field for all payers together")
-    if sheet_of(data).screen == "Refunds":
-        found.append(ein_check.Finding(ein_check.REVIEW, "type-code", "the Type Code of the refund is left blank: "
-                                       "a person has to decide whether it needs one"))
+    kinds = [sheet for sheet, _ in government(data)] if data["form"] == "1099-G" else []
+    if SHEETS["refund"] in kinds:
+        ask("type-code", "the Type Code of the refund is left blank: a person has to decide whether it needs one")
+    if data.get("trade_or_business"):
+        ask("business-refund", "box 8: this refund belongs on the Schedule C or F of the business, if it is taxable. Only the "
+            "mark is typed; a person has to see that the income is on that schedule")
+    if SHEETS["grants"] in kinds:
+        ask("grant", "box 6 is entered as other income: a grant to a business or farm belongs on its schedule instead")
+    if SHEETS["farm"] in kinds:
+        ask("farm", "boxes 7 and 9: UltraTax takes all of box 7 as taxable, and nothing is typed about CCC loans or crop insurance")
+        if "9" in state_boxes(data["boxes"]):
+            ask("market-gain", "box 9: the total on the farm screen leaves the market gain out: look on Schedule F whether it is income there")
     return found
+
+
+def besides(row: dict, sheet: Sheet) -> list:
+    """The filled columns that no box is agreed for, without the one that UltraTax fills with a copy."""
+    def copied(column):
+        return column == (sheet.copies or [""])[0] and row[column].value == row[sheet.copies[1]].value
+    return [c for c in sheet.others if c in row and row[c].value and not copied(c)]
 
 
 def amounts_of(row: dict, sheet: Sheet) -> dict:
     found = {box: row[column].value for box, column in sheet.columns.items() if row[column].value}
-    if any(row[column].value for column in sheet.others):
+    if besides(row, sheet):
         found["something else"] = "1"
     return found
 
@@ -254,7 +323,20 @@ def of_other_kind(row: dict, sheet: Sheet) -> bool:
     """Whether the row is a line for bond premium while the sheet is about the interest itself, or the reverse."""
     if not sheet.code or not row[sheet.payer].value:
         return False
+    if sheet.line:  # a line without a code may be of any kind, so it counts
+        return row[sheet.code].value.split()[:1] not in ([], [sheet.line])
     return (row[sheet.code].value.split()[:1] == [PREMIUM_CODE]) != sheet.premium
+
+
+def unnamed(row: dict, sheet: Sheet) -> bool:
+    """Whether the row shows UltraTax's own description instead of a payer."""
+    return bool(sheet.fills) and row[sheet.payer].value == sheet.fills
+
+
+def overrule_allowed(message: str, sheet: Sheet, payer: str) -> bool:
+    """Whether UltraTax's Overrule notice tells of the payer typed over the description it had put there itself."""
+    return bool(sheet.fills) and message.startswith(
+        f"You have overruled a Calculated field from '{sheet.fills}' to '{payer}'")
 
 
 def is_blank(row: dict, sheet: Sheet) -> bool:
@@ -266,7 +348,7 @@ def as_units(rows: list, sheet: Sheet, skip=None, year=None) -> list:
     `year` do not count."""
     def other_year(row):
         return bool(sheet.year and year) and row[sheet.year].value not in ("", str(year))
-    return [{"name": r[sheet.payer].value, "amounts": amounts_of(r, sheet)}
+    return [{"name": "" if unnamed(r, sheet) else r[sheet.payer].value, "amounts": amounts_of(r, sheet)}
             | ({"recipient": r[sheet.person].value} if sheet.person else {})
             if i != skip and not is_blank(r, sheet) and not other_year(r)
             and not of_other_kind(r, sheet) else {"ein": "99-9999999"} for i, r in enumerate(rows)]
@@ -291,7 +373,8 @@ def find_place(form: Form, sheet: Sheet, rows: list, texts: dict) -> int:
 
 def names_payer(form: Form, sheet: Sheet, rows: list) -> bool:
     """Whether a row of this payer is there, for the year of the form where the sheet has years."""
-    return any(ein_check.company_key(r[sheet.payer].value) == ein_check.company_key(form.name)
+    return any((ein_check.company_key(r[sheet.payer].value) == ein_check.company_key(form.name)
+                or unnamed(r, sheet) and not amounts_of(r, sheet))
                and (not sheet.year or r[sheet.year].value in ("", str(form.year)))
                and not of_other_kind(r, sheet) for r in rows)
 
@@ -300,8 +383,10 @@ def find_begun(form: Form, sheet: Sheet, rows: list, texts: dict) -> int:
     """The one row that a stopped entry left half-typed: this payer, and nothing that the form does not say."""
     found = []
     for index, row in enumerate(rows):
-        columns = [c for c in (*texts, *sheet.columns.values(), *sheet.others) if row[c].value]
-        if row[sheet.payer].value and not of_other_kind(row, sheet) and all(c in texts and matches(c, texts[c], row[c].value) for c in columns):
+        columns = [c for c in (*texts, *sheet.columns.values()) if row[c].value] + besides(row, sheet)
+        if row[sheet.payer].value and not of_other_kind(row, sheet) and all(
+                c in texts and (matches(c, texts[c], row[c].value) or c == sheet.payer and unnamed(row, sheet) and not amounts_of(row, sheet))
+                for c in columns):
             found.append(index)
     if len(found) != 1:
         raise Stop(f"{len(found)} rows look like the one that was begun, expected one")
@@ -358,6 +443,9 @@ def enter(screen, sheet: Sheet, rows: list, place: int, texts: dict, report=prin
         cell = now[place][column]
         if cell.value and matches(column, text, cell.value):
             report(f"  {column}: already there")
+        elif column == sheet.payer and unnamed(now[place], sheet) and not cell.read_only:
+            screen.type_payer_over(cell, text)
+            report(f"  {column}: typed over UltraTax's own")
         elif cell.value or cell.read_only:
             raise Stop(f"{column} cannot be filled: it holds {cell.value!r}")
         else:
@@ -365,7 +453,9 @@ def enter(screen, sheet: Sheet, rows: list, place: int, texts: dict, report=prin
             report(f"  {column}: typed")
         typed[column] = text
         before, now = now, screen.rows()
-        if len(now) != len(before):
+        # Tab out of the last column opens a blank row, which UltraTax drops again on Done.
+        opened = len(now) == len(before) + 1 and is_blank(now[-1], sheet)
+        if len(now) != len(before) and not opened:
             raise Stop("the number of rows changed")
         _unchanged(rows, now, place)
         check_row(now[place], sheet, typed, texts if begun else {})
@@ -376,7 +466,8 @@ def check_row(row: dict, sheet: Sheet, texts: dict, also=()) -> None:
     for column, text in texts.items():
         if column not in row or not matches(column, text, row[column].value):
             raise Stop(f"{column}: expected {text!r}, the cell shows {row[column].value if column in row else None!r}")
-    more = [c for c in (*sheet.columns.values(), *sheet.others) if c in row and row[c].value and c not in texts and c not in also]
+    filled = [c for c in sheet.columns.values() if c in row and row[c].value] + besides(row, sheet)
+    more = [c for c in filled if c not in texts and c not in also]
     if more:
         raise Stop(f"{', '.join(more)} filled although the form has no such amount")
 

@@ -1,0 +1,16 @@
+{
+ "note": "Made up. The prefix 07 is not one the IRS assigns.",
+ "form": "1099-G",
+ "year": 2026,
+ "recipient": "T",
+ "ein": "07-6162636",
+ "payer": "TRIAL GRANTS AGENCY",
+ "boxes": {
+  "2": 350,
+  "5": 640,
+  "6": 1500
+ },
+ "tax_year": 2025,
+ "trade_or_business": true,
+ "state": "NC"
+}

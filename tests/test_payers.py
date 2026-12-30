@@ -87,6 +87,12 @@ class FakeScreen:
             if r[cell.column] is cell:
                 shown = self.shows(cell.column, text)
                 r[cell.column] = replace(cell, value=shown + "$" if "($ or %)" in cell.column else shown)
+                if self.sheet.fills and cell.column == self.sheet.code:  # as UltraTax does, whatever is there
+                    r[self.sheet.payer] = replace(r[self.sheet.payer], value=self.sheet.fills)
+
+    def type_payer_over(self, cell, text):
+        assert cell.value == self.sheet.fills
+        self.type_into(cell, text)
 
 
 @pytest.fixture
@@ -165,14 +171,130 @@ def test_a_form_that_cannot_be_placed_is_refused_whole(changes, reason):
 
 
 @pytest.mark.parametrize("data, changes, reason", [
-    (G, {"recipient": "J"}, "T or S"), (G, {"boxes": {"1": 5, "2": 5}}, "either"), (G, {"boxes": {"4": 5}}, "either"),
-    (G, {"boxes": {"1": 5, "7": 5}}, "box 7"), (G, {"state": ""}, "without a state"), (G, {"state_id": "1"}, "state ID"),
+    (G, {"recipient": "J"}, "T or S"), (G, {"boxes": {"1": 5, "2": 5}}, "box 3"), (G, {"boxes": {"4": 5}}, "without an income"),
+    (G, {"boxes": {"1": 5, "7": 5}}, "which"), (G, {"farm": "A"}, "which"), (G, {"boxes": {"1": 5, "10": 5}}, "family leave"),
+    (G, {"boxes": {"1": 5, "11": 1, "12": 1}}, "no edition"), (G, {"trade_or_business": True}, "box 8"),
+    (G, {"boxes": {"1": 5, "6": 5, "4": 1}}, "withheld from"), (G, {"boxes": {"7": 5, "4": 1}, "farm": "A"}, "withheld from"), (G, {"state": ""}, "without a state"), (G, {"state_id": "1"}, "state ID"),
     (REFUND, {"tax_year": 2024}, "box 3"), (REFUND, {"boxes": {"2": 5, "4": 1}}, "box 4"), (REFUND, {"state": ""}, "a state"),
 ])
 def test_a_1099_g_goes_to_one_of_two_statements(data, changes, reason):
     assert payers.sheet_of({**G, "recipient": "S"}).columns["1"] == "Spouse Amount"
     with pytest.raises(Stop, match=reason):
         payers.load({**data, **changes}, "TEST01")
+
+
+GRANTS, NEW_G, FARM = (json.loads(Path(f"samples/1099-g-{n}.json").read_text(encoding="utf-8")) for n in ("fake-3", "fake-4", "farm-fake"))
+
+
+def test_every_payment_of_a_1099_g_gets_its_own_line(go):
+    screen = FakeScreen(form="refund")
+    out = go(screen, "type", GRANTS)
+    assert "box 8" in out and "box 6" in out and "is finished" in out
+    assert held(screen, payers.SHEETS["refund"]) == {"Description": "TRIAL GRANTS AGENCY", "TS": "T", "Refund Amount": "350",
+                                                     "State": "NC", "Trade or Business": "X"}
+    lines = [held(screen, payers.SHEETS["rtaa"], n) for n in (0, 1)]
+    assert [(r["Federal Code"], r["Amount"]) for r in lines] == [("18", "640"), ("19", "1500")]
+    with pytest.raises(Stop, match="STOP above"):
+        go(screen, "type", GRANTS)
+
+
+def test_the_state_tax_is_box_11_or_box_12(go):
+    screen = FakeScreen(form="grants")
+    go(screen, "type", NEW_G)
+    assert held(screen, payers.SHEETS["grants"])["State W/H"] == "30"
+    older = {**NEW_G, "boxes": {"4": 90, "6": 900, "11": 30}}
+    with pytest.raises(Stop, match="STOP above"):  # the same document, whichever edition the numbers are from
+        go(screen, "type", older)
+
+
+def test_a_stop_between_two_lines_is_resumed(go):
+    screen = FakeScreen(form="refund", shows=lambda column, text: "9" if text == "1500" else text)
+    with pytest.raises(Stop, match="Amount: expected '1500'"):
+        go(screen, "type", GRANTS)
+    screen.shows, line = lambda column, text: text, screen.tables["Income", 20010][1]
+    line["Amount"] = replace(line["Amount"], value="")
+    assert "is finished" in go(screen, "resume", GRANTS)
+    assert len(screen.tables["Income", 20010]) == 2 and len(screen.tables["Refunds", 20000]) == 1
+
+
+@pytest.mark.parametrize("value, stops", [("", False), ("5", True)])
+def test_a_blank_row_after_the_last_column_is_no_change(go, value, stops):
+    screen = FakeScreen(form="refund")
+    real = screen.type_into
+
+    def type_into(cell, text):
+        real(cell, text)
+        if cell.column == "Trade or Business":
+            screen.table.append(row("refund", b2=value))
+    screen.type_into = type_into
+    if stops:
+        with pytest.raises(Stop, match="number of rows"):
+            go(screen, "type", GRANTS)
+    else:
+        assert "is finished" in go(screen, "type", GRANTS)
+
+
+def test_a_line_left_with_ultratax_own_description_is_taken_up_again(go):
+    screen = FakeScreen(form="grants", shows=lambda column, text: "X" if column == "Description" else text)
+    with pytest.raises(Stop, match="Description: expected"):
+        go(screen, "type", NEW_G)
+    screen.shows, line = lambda column, text: text, screen.table[0]
+    line["Description"] = replace(line["Description"], value="Taxable grants")
+    assert "is finished" in go(screen, "resume", NEW_G) and len(screen.table) == 1
+
+
+def test_a_line_without_a_payer_is_a_question(go):
+    screen = FakeScreen(row("grants", payer="Taxable grants", b6="900"), form="grants")
+    with pytest.raises(Stop, match="STOP above"):
+        go(screen, "type", NEW_G)
+    assert screen.typed == []
+
+
+@pytest.mark.parametrize("message, yes", [
+    ("You have overruled a Calculated field from 'Taxable grants' to 'A CO', and your new value", True),
+    ("You have overruled a Calculated field from 'Taxable grants' to 'B CO', and", False),
+    ("You have overruled a Calculated field from '900' to 'A CO', and", False), ("Delete this line?", False)])
+def test_only_the_notice_about_the_payer_is_accepted(message, yes):
+    assert payers.overrule_allowed(message, payers.SHEETS["grants"], "A CO") is yes
+
+
+def test_payments_to_a_farm_go_to_that_farm(go):
+    screen = FakeScreen(form="farm")
+    real = screen.type_into
+
+    def type_into(cell, text):  # as UltraTax does
+        real(cell, text)
+        if cell.column == "Total Agriculture Payments":
+            line = screen.table[0]
+            line["Taxable Amount"] = replace(line["Taxable Amount"], value=text)
+    screen.type_into = type_into
+    go(screen, "type", FARM)
+    assert held(screen, payers.SHEETS["farm"]) == {"Taxable Amount": "2400","Description": "TRIAL FARM SERVICE", "Total Agriculture Payments": "2400",
+                                                   "Market Gain": "310"}
+
+
+def test_another_taxable_amount_of_a_farm_stops(go):
+    line = row("farm", payer="TRIAL FARM SERVICE", b7="2400", b9="310")
+    line["Taxable Amount"] = replace(line["Taxable Amount"], value="2000")
+    sheet = payers.SHEETS["farm"]
+    with pytest.raises(Stop, match="Taxable Amount filled"):
+        payers.check_row(line, sheet, payers.load(FARM, "TEST01", sheet)[2])
+
+
+@pytest.mark.parametrize("units, tsj, reason", [([], "T", "0 units"), (["1 TRIAL ACRES", "2 TRIAL ACRES"], "T", "2 units"),
+                                                (["1 OTHER"], "T", "0 units"), (["1 TRIAL ACRES"], "S", "does not belong"),
+                                                (["1 TRIAL ACRES"], "", "does not belong"), (["1 TRIAL ACRES"], "T", None)])
+def test_a_farm_is_found_by_its_description_and_person(units, tsj, reason):
+    screen = script.Screen.__new__(script.Screen)
+    screen.farm, screen.recipient, screen.unit_names = "Trial Acres", "T", lambda: units
+    screen._click, screen._wait_for_screen, screen.places = lambda *a: None, lambda **k: "F", lambda ways: ways
+    screen.focus = lambda: Namespace(field=20002)
+    screen.click_field = lambda point, field: Namespace(field=field, value=tsj)
+    if reason is None:
+        screen._open_farm()
+    else:
+        with pytest.raises(Stop, match=reason):
+            screen._open_farm()
 
 
 def test_parts_larger_than_their_total_are_questioned():
@@ -207,6 +329,7 @@ def test_a_wrong_cell_or_a_change_elsewhere_stops_and_blocks_until_settled(go):
 @pytest.mark.parametrize("name, field, order, clicked", [
     ("Income", 20003, [20000, 20001, 20002, 20003], False),  # empty: Tab stops at it
     ("Income", 20003, [20000, 20001, 20002, 20008], True),   # filled: Tab passes it by
+    ("Income", 20010, [20000], True),
     ("Refunds", 20000, [20016], True),                       # filled: the screen opens below it
 ])
 def test_the_statement_of_a_1099_g_is_found_empty_or_filled(name, field, order, clicked):

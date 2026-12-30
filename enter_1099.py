@@ -12,14 +12,17 @@ added. It never overwrites or deletes. Nobody may use mouse or keyboard meanwhil
 import argparse
 import json
 import os
+import re
 import sys
 import time
 from dataclasses import replace
+from types import SimpleNamespace
 from pathlib import Path
 
 from dotenv import load_dotenv
 
 import enter_1099_int
+import enter_k1
 import enter_w2
 from explore import load_policy
 from spike import ein, guard, interest, payers, records, w2, windows
@@ -32,7 +35,12 @@ PLACES = {INTEREST: {DIVIDENDS: (-981, 160)}, SELLER_FINANCED: {INTEREST: (0, -4
           DIVIDENDS: {INTEREST: (981, -160)}}
 # The same for the 1099-G: screen -> the field it opens on -> the field of the statement, once that shows a total.
 RECORD = "(Form 1099-DIV, boxes 3, 9 and 10)"  # on General > Info
-FILLED = {"Income": {20000: {20003: (-307, 121)}}, "Refunds": {20016: {20000: (344, -243)}}}
+FILLED = {"Income": {20000: {20003: (-307, 121), 20010: (-307, 242)}}, "F": {20027: {20036: (-459, 282)}}, "Refunds": {20016: {20000: (344, -243)}}}
+
+
+OTHER_INCOME = 20010
+FARM_TSJ = 20001
+FARM_PERSON = {20002: (998, -1), 20000: (0, 43), 20001: (0, 0)}  # from the EIN or the unit number to T, S, J
 
 
 class Statement(enter_1099_int.Screen):
@@ -120,9 +128,38 @@ class Screen(enter_w2.Screen):
     def use(self, sheet: payers.Sheet, form: str) -> None:
         """Work on this statement from now on."""
         self._statement = Statement(self._process, self._client, self._year, sheet, form)
-        self._field, self.name = sheet.field, sheet.screen
+        self._field, self.name, self.farm = sheet.field, sheet.screen, getattr(self, "farm", "")
         for name in ("rows", "all_rows", "activate", "add_row", "type_into"):
             setattr(self, name, getattr(self._statement, name))
+
+    def type_payer_over(self, cell, text: str) -> None:
+        """Type the payer over the description that UltraTax gave the line by its code, and accept the notice about it."""
+        from pywinauto import mouse
+        from pywinauto.keyboard import send_keys
+
+        statement, sheet = self._statement, self._statement.sheet
+        if not w2.TEXT.fullmatch(text) or cell.value != sheet.fills:
+            raise Stop("only a payer is typed over UltraTax's own description")
+        _, _, window = statement._statement()
+        window.set_focus()
+        time.sleep(0.3)
+        for _ in range(3):  # the first click may only make the line active
+            if statement._in_editor(cell):
+                break
+            mouse.click(coords=((cell.rect[0] + cell.rect[2]) // 2, (cell.rect[1] + cell.rect[3]) // 2))
+            time.sleep(0.8)
+        statement._editor(cell, sheet.fills)  # stops unless the keyboard is in this very cell
+        send_keys("{HOME}+{END}")
+        send_keys(text, with_spaces=True)
+        time.sleep(0.3)
+        accept = lambda leave: self.accept_overrule({}, leave, statement=True,
+                                                    allowed=lambda told: payers.overrule_allowed(told, sheet, text))
+        if not accept(False):  # the notice comes now or on leaving the cell, and it names the text
+            statement._editor(cell, text)
+            accept(True)
+        elif statement._in_editor(cell):
+            accept(True)
+        time.sleep(0.5)
 
     def _open_record(self) -> None:
         """General > Info: the statement has a button and no field, so it is known by its name."""
@@ -152,12 +189,34 @@ class Screen(enter_w2.Screen):
         self.check(statement=True)
         time.sleep(0.5)
 
+    # The folder Farm: its units are lines of the tree, as those of a K-1.
+    kind = SimpleNamespace(folder="Farm")
+    unit_names = enter_k1.Screen.unit_names
+
+    def _open_farm(self) -> None:
+        """The one unit with this description, and of this person. A farm is never added: a person has to do that."""
+        found = [n for n in self.unit_names() if re.sub(r"^\d+ *", "", n).casefold() == self.farm.casefold()]
+        if not self.farm or len(found) != 1:
+            raise Stop(f"the folder Farm has {len(found)} units with this description, expected one")
+        self._click("TreeItem", found[0])
+        if self._wait_for_screen(other_than="A") != "F":
+            raise Stop("the farm did not open")
+        self._click("TabItem", "General Info")
+        at = self.focus().field
+        if at not in FARM_PERSON:
+            raise Stop(f"the farm opened on field {at}, from which T, S, J cannot be found")
+        now = self.click_field(self.places({FARM_TSJ: FARM_PERSON[at]})[FARM_TSJ], FARM_TSJ)
+        if now.field != FARM_TSJ or now.value.strip()[:1] not in (self.recipient, "J"):
+            raise Stop("this farm does not belong to the recipient of the form")
+
     def open_sheet(self) -> None:
-        self._click("TreeItem", "Itemized Deductions")
-        if self._wait_for_screen() != "A":
-            raise Stop("Itemized Deductions did not open")
+        self.go_elsewhere()
         if self.name == "Info":
             self._open_record()
+            return
+        if self.name == "F":
+            self._open_farm()
+            self.reopen()
             return
         self._click("TreeItem", "Income")
         if self._wait_for_screen(other_than="A") != self.name:
@@ -173,6 +232,8 @@ class Screen(enter_w2.Screen):
         if self.name == "Info":
             self.open_sheet()
             return
+        if self.name == "F":
+            self._click("TabItem", "Income")  # the section, which begins on the same field each time
         at = self.focus().field
         if at == self._field:
             self.open_statement(self._field)
@@ -180,7 +241,7 @@ class Screen(enter_w2.Screen):
         if self.name != "B&D":
             ways, now = FILLED.get(self.name, {}).get(at, {}), at
             points = self.places(ways)
-            while now < self._field:  # Tab passes the field by once it shows a total
+            while now < self._field and self._field != OTHER_INCOME:  # Tab passes the field by once it shows a total
                 last, now = now, self.forward().field
                 if now == self._field:
                     self.open_statement(self._field)
@@ -319,7 +380,9 @@ def main() -> int:
         data = json.loads(Path(args.form).read_text(encoding="utf-8"))
         sheet = payers.parts(data, args.client)[1][0][0]
         ledger = Ledger(enter_1099_int.LEDGER, os.environ.get("UT26_LEDGER_KEY", ""))
-        return run(args, data, Screen(policy.process, args.client, data["year"], sheet, data["form"]), ledger,
+        screen = Screen(policy.process, args.client, data["year"], sheet, data["form"])
+        screen.farm, screen.recipient = data.get("farm", ""), data["recipient"]
+        return run(args, data, screen, ledger,
                    lambda text: print(guard.mask(text), flush=True))
     except (Stop, NotCleared, LedgerError, ValueError, KeyError, RuntimeError) as reason:  # RuntimeError: no desktop to click on
         print(guard.mask(f"STOPPED: {reason}"))

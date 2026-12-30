@@ -1,6 +1,6 @@
 # Bảng đối chiếu trên Form View
 
-Soạn 2026-12-30. Cộng từ các form giả đã nhập vào client thử (36 form, trừ SSA-1099 của S đã xóa). Đây là số **do các form giả đóng góp**, tính từ dữ liệu
+Soạn 2026-12-30. Cộng từ các form giả đã nhập vào client thử (39 form, trừ SSA-1099 của S đã xóa). Đây là số **do các form giả đóng góp**, tính từ dữ liệu
 nhập, chưa ai so với tờ khai. Client còn dữ liệu năm trước (Business, Rent & Royalty, IRA...), nên tổng của một dòng có
 thể lớn hơn. Khi lệch, so theo từng payer ở phần "Gồm".
 
@@ -19,13 +19,16 @@ Tên dòng theo mẫu 2025; mẫu 2026 có thể đổi số dòng, nên tìm th
 | [ ] | 1040, wages (1a) | **332,500** | W-2: unit 1 63,000; TIPPED DINER SEVEN 31,000; SAMPLE WORKS TWO 47,000; DEMO TRADING THREE 80,000; TRIAL SERVICES FOUR 31,000; MOCKUP FOODS FIVE 42,000; PRACTICE GOODS SIX 38,500 |
 | [ ] | Schedule C, statutory employee | **55,000** | TEST EMPLOYER ONE: form giả đánh dấu Statutory employee, nên thường không vào dòng wages. Nếu wages là 387,500 (đã xóa unit 3) thì UltraTax đã đưa cả số này vào đó |
 | [ ] | 1040, thuế khấu trừ từ W-2 (25a) | **40,900** | 2,900 + 7,100 + 6,000 + 5,200 + 9,100 + 2,900 + 4,100 + 3,600 |
-| [ ] | 1040, thuế khấu trừ từ 1099 (25b) | **4,031** | INT 207 + 60; DIV 348; 1099-G 520 + 315; consolidated 181; SSA của T 2,400. Nếu tính cả SSA của S: 5,331 |
+| [ ] | 1040, thuế khấu trừ từ 1099 (25b) | **4,121** | INT 207 + 60; DIV 348; 1099-G 520 + 315 + 90; consolidated 181; SSA của T 2,400. Nếu tính cả SSA của S: 5,421 |
 | [ ] | Schedule B, interest (2b) | **7,677** | TRIAL PREMIUM TRUST 1,075 - 60 bond premium (**nếu tổng là 7,797 thì UltraTax đã cộng 60 thay vì trừ: báo lại**); TRIAL BOND BANK 855 (gồm 215 trái phiếu chính phủ); TRIAL BROKERAGE TWO 255 (gồm 160); Ngân hàng có sẵn 1,234; SAMPLE SAVINGS BANK 842; DEMO CREDIT UNION 1,508; SAMPLE BROKERAGE ONE 310 + 75 + 128; K-1 1065 210 + 35 + 90 + 110; K-1 1120S 95 + 60 + 35; K-1 1041 420 + 90 + 310 |
 | [ ] | Schedule B, ordinary dividends (3b) | **11,780** | TRIAL WORLD FUND 1,450; TRIAL BROKERAGE TWO 780; SAMPLE INDEX FUND 2,500; DEMO EQUITY FUND 980; SAMPLE BROKERAGE ONE 1,500 + 640 + 910; K-1 1065 400 + 260; K-1 1120S 160 + 220; K-1 1041 1,300 + 260 + 420 |
 | [ ] | 1040, qualified dividends (3a) | **8,970** | 1,100; 640; 1,800 + 980; 900 + 500 + 700; 300 + 180; 120 + 150; 1,100 + 200 + 300 |
 | [ ] | 1040, tax-exempt interest (2a) | **1,115** | TRIAL BOND BANK 500 (530 - 30 premium); TRIAL WORLD FUND 260; TRIAL BROKERAGE TWO 210 + 145 |
 | [ ] | 1040, social security (6a) | **23,400** | Của T. Nếu tính cả S: 41,700 |
 | [ ] | Schedule 1, unemployment | **8,350** | SAMPLE UNEMPLOYMENT OFFICE 5,200; PRACTICE JOBLESS BENEFITS 3,150 |
+| [ ] | Schedule 1, other income: RTAA | **640** | TRIAL GRANTS AGENCY |
+| [ ] | Schedule 1, other income: taxable grants | **2,400** | TRIAL GRANTS AGENCY 1,500; MOCKUP GRANT OFFICE 900 |
+| [ ] | Schedule F, agricultural program payments, farm TRIAL ACRES | **2,710** | 2,400 + 310 market gain. **Nếu chỉ thấy 2,400 thì market gain chưa được tính: báo lại** |
 | [ ] | Schedule 1, early withdrawal penalty | **37** | 12 + 25 |
 
 ## B. Schedule D và Form 8949
@@ -82,7 +85,7 @@ Thu nhập đã trừ section 179. Chưa nhập basis và at-risk, nên UltraTax
 | [ ] | Form 6251, các khoản AMT từ K-1 mới | xem từng khoản | 1065 box 17: -320, 75, 40; 1120S box 15: -140, 25; 1041 box 12: -20, 35, 60 |
 | [ ] | Dependent care benefits / tip | 2,000 / 100 | Box 10 và box 8 của TEST EMPLOYER ONE |
 | [ ] | Schedule 1-A, tip / overtime đủ điều kiện | 2,600 / 850 (số nhập) | TIPPED DINER SEVEN. Khoản được trừ có thể là **0**: cả hai giảm dần khi thu nhập trên 150,000 (Single) |
-| [ ] | State refund chịu thuế | tối đa 680 | SAMPLE REVENUE DEPT 412 + PRACTICE TAX DEPARTMENT 268. Tùy tờ khai năm trước |
+| [ ] | State refund chịu thuế | tối đa 680 | SAMPLE REVENUE DEPT 412 + PRACTICE TAX DEPARTMENT 268. Tùy tờ khai năm trước. Thêm 350 của TRIAL GRANTS AGENCY, đánh dấu trade or business: xem UltraTax đưa vào đâu |
 | [ ] | Form 8959 và 8960 | có xuất hiện | Thu nhập vượt 200,000 (Single) |
 
 ## E. Tiểu bang (chỉ từ form)
@@ -90,7 +93,7 @@ Thu nhập đã trừ section 179. Chưa nhập basis và at-risk, nên UltraTax
 | Xong | Bang | Wages | Thuế khấu trừ |
 |---|---|---|---|
 | [ ] | NC | 264,500 | **11,003**: W-2 10,790; 1099-INT 33; 1099-G 180 |
-| [ ] | VA | 123,000 | **5,945**: W-2 5,850; 1099-G 95 |
+| [ ] | VA | 123,000 | **5,975**: W-2 5,850; 1099-G 95 + 30 |
 
 ## Kết quả
 
