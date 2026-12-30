@@ -16,7 +16,16 @@ Soạn 2026-12-31. **Mới có 1099r_full được gõ vào UltraTax** (xem ngay
 | 1099r_full | 1 / 1 | 6 phút 6 giây | 0 | khớp 36 ô; 13 số tiền so thẳng với file gốc cũng khớp |
 
 Gõ từ một bản sao ngoài git: chỉ đổi SSN (4 số cuối của client thử), tên người nhận và tsj = T. Khi gõ box 2a lớn hơn box 1,
-UltraTax không hiện hộp thoại nào; cửa sổ Diagnostics chưa được mở ra xem. Box 16 và 19 không gõ được vì ô màu xám, với cả bang CO.
+UltraTax không hiện hộp thoại nào, nhưng cửa sổ Diagnostics (View > Diagnostics) có hai cảnh báo ở tab Critical, nguyên văn:
+
+- "Screen 1099R, BOT TEST PAYER NAME, Box 1 Gross distribution is less than Box 2a Taxable amount. Review data entry."
+- "Federal withholding on Screen 1099R, BOT TEST PAYER NAME, is greater than the gross distribution. Review data entry."
+
+Cả hai đều đúng với số giả trong file, không phải lỗi nhập. Chưa sửa gì.
+
+**1099ssa_full:** `plan` từ bản sao ngoài git đã khớp tên, SSN và Filing Status, nhưng dừng vì client thử đã có một SSA-1099 của T với số
+khác. Script không tự tạo unit thứ hai cho cùng một người. Chưa gõ gì.
+ Box 16 và 19 không gõ được vì ô màu xám, với cả bang CO.
 
 ## Tổng hợp
 

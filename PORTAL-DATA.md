@@ -60,6 +60,7 @@ Chỉ hiện khi điều kiện đúng. Câu trả lời ghi vào file answers.
 |---|---|---|
 | Mọi form chưa có `tsj` | Của taxpayer, spouse hay cả hai? | `"recipient": "T"` |
 | Chứng từ không đọc được tên | Tên người nhận | `"person_name": "..."` |
+| 1099-INT có box 6, 1099-DIV có box 7 | Nước nào, hay là từ quỹ (RIC)? UltraTax báo thiếu nếu không có. Script chưa gõ, chỉ nhắc người | Chưa có chỗ gửi |
 | 1099-INT có box 6 | Bao nhiêu tiền lãi là từ nước ngoài? | `"foreign_income": "all"` hoặc `{"interest": 150}` |
 | 1099-DIV có box 7 | Bao nhiêu cổ tức là từ nước ngoài? | `"foreign_income": "all"` hoặc `{"ordinary": 120, "qualified": 120, "capital_gain": 0}` |
 | Consolidated có thuế nước ngoài | Như trên, tách INT và DIV | `"foreign_income": {"int": "all", "div": {"ordinary": 120}}` |
