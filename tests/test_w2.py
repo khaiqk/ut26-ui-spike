@@ -40,7 +40,7 @@ class FakeScreen:
     def go_to_top(self):
         self.at = ORDER.index(20000)
 
-    units = ()
+    units, passes = (), True
 
     def read_units(self):
         return None if self.units is None else list(self.units)
@@ -61,7 +61,8 @@ class FakeScreen:
 
     def _step(self, by):  # Tab passes by what UltraTax worked out itself
         at = self.at + by
-        while 0 <= at < len(ORDER) and (ORDER[at] in {20000, *self.calculated} or any(
+        passed = {20000, *(self.calculated if self.passes else ())}
+        while 0 <= at < len(ORDER) and (ORDER[at] in passed or any(
                 r["Code"].value or r["Amount"].value for r in self.lines.get(ORDER[at], []))):
             at += by
         self.at = at if 0 <= at < len(ORDER) else self.at
@@ -380,7 +381,7 @@ def carried_over(passed_by=True, **changes):
     screen.units = UNITS
     screen.values.update({**LAST_YEAR, **{int(f[1:]): v for f, v in changes.items()}})
     screen.values = {f: v for f, v in screen.values.items() if v}
-    screen.calculated = set(screen.values) - {20000} if passed_by else set()
+    screen.calculated, screen.passes = set(screen.values) - {20000} if passed_by else set(), passed_by
     screen.lines[20044] = [{**blank_line(), "Code": Cell("Code", "1", "S", (0, 0, 9, 9), False)},
                            {**blank_line(), "Code": Cell("Code", "1", "DD", (0, 0, 9, 9), False)}]
     return screen

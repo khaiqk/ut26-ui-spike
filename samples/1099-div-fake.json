@@ -1,0 +1,6 @@
+{
+ "note": "Made up. The prefix 07 is not one the IRS assigns.",
+ "form": "1099-DIV", "year": 2026, "recipient": "T", "payer": "SAMPLE INDEX FUND", "ein": "07-4445556",
+ "account": "TEST-003",
+ "boxes": {"1a": "2500", "1b": "1800", "2a": "600", "2b": "50", "4": "250", "5": "120"}
+}

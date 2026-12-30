@@ -178,3 +178,18 @@ def _menu(handle: int):
     user32.GetMenuItemRect.argtypes = [wintypes.HWND, pointer, wintypes.UINT, ctypes.POINTER(wintypes.RECT)]
     user32.MenuItemFromPoint.argtypes = [wintypes.HWND, pointer, wintypes.POINT]
     return user32, user32.SendMessageW(handle, 0x1E1, None, None)  # MN_GETHMENU
+
+
+def desktop_ready(seconds=20) -> bool:
+    """Whether Windows draws this desktop, waiting a little for it. It stops while Remote Desktop is minimized:
+    nothing can be clicked, typed or photographed then."""
+    import ctypes
+    import time
+    from ctypes import wintypes
+
+    until = time.time() + seconds
+    while not ctypes.windll.user32.GetCursorPos(ctypes.byref(wintypes.POINT())):
+        if time.time() > until:
+            return False
+        time.sleep(0.5)
+    return True

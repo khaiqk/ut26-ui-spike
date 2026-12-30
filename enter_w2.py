@@ -42,6 +42,8 @@ class Statement(enter_1099_int.Screen):
 class Screen:
     """The W2 input screen of a running UltraTax."""
 
+    name = "W2"  # as UI Automation reports it
+
     def __init__(self, process: str, client: str, year: int):
         self._process, self._client, self._year = process, client, year
         self._statement = Statement(process, client, year)
@@ -52,6 +54,8 @@ class Screen:
     def check(self, statement=False) -> tuple:
         """(process ids, handle of the main window). Raises Stop unless the right client is shown and no
         window is open except, when `statement`, one statement."""
+        if not windows.desktop_ready():
+            raise Stop("Windows does not draw this desktop: is Remote Desktop minimized?")
         pids = windows.process_ids(self._process) if not getattr(self, "_pids", None) else self._pids
         shown = windows.visible_windows(pids) if pids else []
         main = [w for w in shown if w[1] == MAIN_CLASS]
@@ -83,8 +87,8 @@ class Screen:
                 raise Stop(f"the keyboard is in something that is not a field ({info.control_type})")
             return w2.Focus(0, "")
         named = re.match(r"Input screen ([^:]+):", info.name or "")
-        if named and named[1] != "W2":
-            raise Stop(f"this is screen {named[1]}, not W2")
+        if named and named[1] != self.name:
+            raise Stop(f"this is screen {named[1]}, not {self.name}")
         record = records.element_record(UIAWrapper(info), include_values=True)
         if record["value"] is None:
             raise Stop(f"field {info.automation_id} cannot be read")
@@ -506,7 +510,7 @@ def main() -> int:
         ledger = Ledger(enter_1099_int.LEDGER, os.environ.get("UT26_LEDGER_KEY", ""))
         return run(args, data, Screen(policy.process, args.client, data["year"]), ledger,
                    lambda text: print(guard.mask(text), flush=True))
-    except (Stop, NotCleared, LedgerError, ValueError, KeyError) as reason:
+    except (Stop, NotCleared, LedgerError, ValueError, KeyError, RuntimeError) as reason:  # RuntimeError: no desktop to click on
         print(guard.mask(f"STOPPED: {reason}"))
         return 2
 

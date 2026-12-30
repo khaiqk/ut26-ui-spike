@@ -39,6 +39,8 @@ class Screen:
 
     def _statement(self):
         """The statement window, after making sure it is the right client and nothing else is open."""
+        if not windows.desktop_ready():
+            raise Stop("Windows does not draw this desktop: is Remote Desktop minimized?")
         pids = windows.process_ids(self._process)
         found = windows.top_windows(pids) if pids else []
         if len(found) != 1:

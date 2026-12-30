@@ -387,7 +387,10 @@ def enter(screen, entries: dict, statements: dict, report=print, settled=None) -
         seen.append(field)
         if field >= BOXES["1"] and any(f in pending for f in IDENTITY):
             raise Stop(f"Tab passed by the employer or T, S; order: {seen}")
-        if field in pending:
+        if carried and field in TYPE_OVER and field in pending and focus.value.strip() \
+                and not matches(pending[field], focus.value):
+            pass  # worked out from box 1 a moment ago, since read_carried found it blank: settled below
+        elif field in pending:
             _type(screen, pending.pop(field), focus, report)
         elif field in (EIN, *BOXES.values()) and field not in entries and focus.value.strip():
             raise Stop("this W-2 is not blank")
