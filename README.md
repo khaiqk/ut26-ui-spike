@@ -154,6 +154,12 @@ dollars, since UltraTax keeps no cents. `resume` goes on in a row that a stop le
 
 `enter_form.py` enters a form that is one screen of plain fields, so far the SSA-1099, which has no units.
 
+`enter_broker.py` enters a consolidated 1099 as one unit of Income > Broker: EIN, payer, account and person, the interest
+and dividend statements (boxes as above), margin interest, and **every sale as its own row**. It compares the gain and the
+short or long term that UltraTax works out with the form. Refused: 1099-MISC and OID parts, digital assets, "various" as a
+date, totals per group, negative amounts. The unit is found by EIN and account, so two accounts at one broker are two units.
+A sale takes about a minute, so a statement with hundreds of sales is not practical yet.
+
 ## Checks for data entry
 
 Used by the script above. Both modules are plain functions with tests.
@@ -177,6 +183,7 @@ tab_order.py       record the Tab order of the open screen -> dumps/*-tab-order.
 compare_dumps.py   compare the field ids of two readings
 enter_w2.py         add a W-2 unit and enter one whole made-up W-2, reading everything back
 enter_1099.py      add or fill in the row of one 1099-INT, 1099-DIV or 1099-G, from opening the screen to reading it back
+enter_broker.py    enter one consolidated 1099 with its sales
 enter_form.py      enter one form that is an input screen of plain fields: SSA-1099
 enter_1099_int.py  type one made-up 1099-INT into the open statement, reading every cell back
 explore.py         look, screenshot, guarded click and key for the exploring agent -> sessions/

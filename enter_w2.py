@@ -44,6 +44,7 @@ class Screen:
 
     name = "W2"  # as UI Automation reports it
     type_over = w2.TYPE_OVER
+    unit_tab = "W2"  # the tab that drops down the menu of units
 
     def __init__(self, process: str, client: str, year: int):
         self._process, self._client, self._year = process, client, year
@@ -127,7 +128,7 @@ class Screen:
 
     def _unit_menu(self):
         """Click the open W2 tab, which drops down the menu of units. Its handle, or None when none comes."""
-        self._click("TabItem", "W2")
+        self._click("TabItem", self.unit_tab)
         for _ in range(16):
             menus = [w for w in windows.visible_windows(self._pids) if w[1] == "#32768"]
             if menus:

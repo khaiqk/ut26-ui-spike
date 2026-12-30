@@ -11,9 +11,9 @@ First line of a row:
 | Cell id | Column | Notes |
 |---|---|---|
 | 1 | TSJ | drop-down |
-| 2 | 8949 Box | the codes it takes were not seen |
+| 2 | 8949 Box | see the codes below |
 | 3 | 1099B Errors | meaning not known |
-| 4 | Type | codes not known |
+| 4 | Type | see the codes below |
 | 5 | Quantity Sold | |
 | 6 | Stock/Other Symbol | |
 | 7 | Desc | |
@@ -43,15 +43,22 @@ Second line, in a DataGrid below it:
 
 Ids 23, 24, 27, 28, 31 and 32 are not shown.
 
+## Codes (read 2026-12-30 from the lists that F4 drops down, shots `cd-8949box`, `cd-type`)
+
+- 8949 Box: A/D reported on 1099-B, basis reported; B/E the same, basis not reported; C/F not reported on a 1099-B or
+  1099-DA; G/J, H/K and I/L the same three for digital assets; X Schedule D line 1a or 8a, basis reported, no adjustments.
+- Type: B business, C collectible, M money market with floating NAV, N nonbusiness, S section 1244, V X Y Z section 1202.
+- F4 a second time picks the highlighted line: it left N in a blank row. That was removed again.
+
 ## What this means for data entry
 
 - **No column names the broker or its EIN.** Which 1099-B a sale came from cannot be read back, so duplicates can only be
   looked for sale by sale (description, dates, quantity, price, cost). Two equal rows may be two real lots.
-- **No column says covered or noncovered.** Guess: it goes into 8949 Box.
+- **No column says covered or noncovered**: the code in 8949 Box does.
 - After typing, Gain -Loss is worked out by UltraTax: comparing its sum with the statement of the broker is a check that
   does not repeat what was typed.
-- Entering one total per group instead of every sale: no column for it was recognised. A person decides whether totals
-  are allowed and what must be attached.
+- One total per group instead of every sale: code X of 8949 Box looks meant for it. A person decides whether totals are
+  allowed. The script types every sale.
 
 The same grid opens on Broker, without the column TSJ: see [broker.md](broker.md).
 

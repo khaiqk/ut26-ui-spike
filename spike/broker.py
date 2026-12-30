@@ -1,0 +1,221 @@
+"""Enter a consolidated 1099 as one unit of the screen Broker: its head, and the statements of interest, dividends
+and sales. No UltraTax in here. The rows are typed and compared by payers.py, the fields of the head by screens.py.
+
+Every sale is typed as its own row. Totals per group (code X of the column 8949 Box) are left to a person.
+"""
+import re
+from dataclasses import replace
+from datetime import datetime
+
+from spike import ein as ein_check
+from spike import payers
+from spike.entries import CONSOLIDATED, Form, clean_amounts
+from spike.interest import Stop, amount_text
+from spike.screens import Layout, compare
+from spike.w2 import TEXT, Entry
+
+TSJ, EIN, NAME, ACCOUNT, MARGIN = 20004, 20000, 20001, 20002, 20029
+LAYOUT = Layout(name="Broker", folder="Income", tab="Broker", top="General Info",
+                beside={ACCOUNT: {TSJ: (758, -39)}, NAME: {TSJ: (758, 0)}},
+                ignore=(20003, 20010, 20011, 20012, 20013, 20014, 20015, 20021, 20022))  # unit number and totals
+TOTALS = LAYOUT.ignore[1:]
+SHEETS = {
+    "int": replace(payers.SHEETS["1099-INT"], field=20010, screen="Broker", person=""),
+    "div": replace(payers.SHEETS["1099-DIV"], field=20011, screen="Broker", person=""),
+    "sales": payers.Sheet(20021, {"1d": "Sales Price", "1e": "Cost/ Basis", "1g": "Adj to G/L", "4": "Fed W/H",
+                                  "16": "State W/H"}, ("AMT Cost If Diff", "AMT Adj G/L If Diff"), "Broker", "Desc", "", ""),
+}
+# Tab passes by the field of a statement once it shows a total: (anchor, way from its middle), at 125% scaling.
+BESIDE = {"int": (20009, (-100, 201)), "div": (20009, (-1081, 322)), "sales": (20024, (-112, -201))}
+TERM, GAIN = "1=S,2=L 3=28%", "Gain -Loss"
+BASIS = {True: "A/D", False: "B/E"}   # whether the basis was reported to the IRS
+SALE = {"desc", "symbol", "quantity", "acquired", "sold", "proceeds", "cost", "adjustment", "code", "covered", "term",
+        "withheld"}
+KNOWN = {"form", "year", "recipient", "ein", "payer", "account", "int", "div", "sales", "margin_interest", "note",
+         "corrected"}
+
+
+def load(data: dict, client: str) -> tuple:
+    """(Form, entries of the head, {part: list of rows, each column -> text}, findings). Refuses what it cannot place."""
+    unknown = set(data) - KNOWN
+    if data.get("form") != CONSOLIDATED or unknown:
+        raise Stop(f"nothing is agreed for: {', '.join(sorted(unknown)) or data.get('form')}")
+    if data.get("corrected"):
+        raise Stop("a corrected form replaces an earlier one: a person has to enter it")
+    if data["recipient"] not in ("T", "S", "J"):
+        raise Stop("the recipient has to be T, S or J")
+    parts, findings, amounts = {}, [], {}
+    for part, kind in (("int", "1099-INT"), ("div", "1099-DIV")):
+        if data.get(part):
+            one = {k: data[k] for k in ("year", "recipient", "ein", "payer")} | {"form": kind, "boxes": data[part]}
+            _, _, texts = payers.load(one, client, SHEETS[part])
+            parts[part] = [texts]
+            findings += payers.check_boxes(one)
+            amounts.update({f"{part} {box}": value for box, value in data[part].items()})
+    if data.get("sales"):
+        parts["sales"] = [_sale(sale, data["year"]) for sale in data["sales"]]
+        for column in ("proceeds", "cost", "adjustment", "withheld"):
+            amounts[f"sales {column}"] = str(sum(clean_amounts({"x": s.get(column) or 0}).get("x", 0)
+                                                 for s in data["sales"]) / 100)
+        findings.append(ein_check.Finding(ein_check.REVIEW, "sales", f"{len(data['sales'])} sales, each as a row of its own"))
+    if not parts:
+        raise Stop("a consolidated 1099 without interest, dividends and sales")
+    margin = clean_amounts({"x": data.get("margin_interest") or 0}).get("x", 0)
+    if margin < 0:
+        raise Stop("a negative amount: a person has to look at this form")
+    if margin:
+        amounts["margin interest"] = data["margin_interest"]
+    form = Form(client=client, year=data["year"], form=CONSOLIDATED, ein=data["ein"], recipient=data["recipient"],
+                amounts=amounts, account=data.get("account", ""), name=data["payer"])
+    head = [Entry(TSJ, "T, S, J", "text", data["recipient"]), Entry(EIN, "EIN", "ein", ein_check.normalize(data["ein"]) or ""),
+            Entry(NAME, "Payer's Name", "text", data["payer"].strip()),
+            Entry(ACCOUNT, "Account number", "text", data.get("account", "").strip()),
+            Entry(MARGIN, "Margin interest", "amount", amount_text(margin) if margin >= 50 else "")]
+    head = {e.field: e for e in head if e.text}
+    if EIN not in head or NAME not in head or any(not TEXT.fullmatch(e.text) for e in head.values()):
+        raise Stop("the EIN or name is missing, or holds a character that is not typed")
+    return form, head, parts, findings
+
+
+def _day(text: str) -> datetime:
+    try:
+        return datetime.strptime(text, "%m/%d/%Y")
+    except (TypeError, ValueError):
+        raise Stop(f"a date of a sale is not like 01/31/2026: {text!r}. 'Various' is left to a person") from None
+
+
+def _sale(sale: dict, year: int) -> dict:
+    if set(sale) - SALE or not isinstance(sale.get("covered"), bool):
+        raise Stop(f"a sale with {', '.join(sorted(set(sale) - SALE)) or 'no word on whether its basis was reported'}")
+    acquired, sold = _day(sale.get("acquired")), _day(sale.get("sold"))
+    if acquired.year < 1970:
+        raise Stop("a purchase before 1970: two digits for the year would not be certain")
+    if sold.year != year or acquired > sold:
+        raise Stop("a sale outside the year of the form, or before the purchase")
+    if sale.get("term") != term(acquired, sold):
+        raise Stop("the dates of a sale do not agree with the term the broker reported")
+    cents = clean_amounts({"1d": sale["proceeds"], "1e": sale["cost"], "1g": sale.get("adjustment") or 0,
+                           "4": sale.get("withheld") or 0})
+    if any(v < 0 for v in cents.values()):
+        raise Stop("a negative amount in a sale: a person has to look at it")
+    if bool(cents.get("1g")) != bool(sale.get("code")):
+        raise Stop("an adjustment to a gain needs its code, and a code its adjustment")
+    columns = SHEETS["sales"].columns
+    texts = {"8949 Box": BASIS[sale["covered"]], "Type": "N", "Quantity Sold": str(sale.get("quantity") or ""),
+             "Stock/Other Symbol": sale.get("symbol") or "", "Desc": (sale.get("desc") or "").strip(),
+             # the cells take two digits for the year
+             "Date Acq'd": acquired.strftime("%m/%d/%y"), "Date Sold": sold.strftime("%m/%d/%y")}
+    texts |= {columns[b]: amount_text(cents[b]) for b in ("1d", "1e", "1g") if cents.get(b, 0) >= 50}
+    texts |= {"Adj Code": sale["code"]} if columns["1g"] in texts else {}
+    texts |= {columns["4"]: amount_text(cents["4"])} if cents.get("4", 0) >= 50 else {}
+    if not texts["Desc"]:
+        raise Stop("a sale without a description")
+    texts = {c: t for c, t in texts.items() if t}
+    if any(not TEXT.fullmatch(t) for t in texts.values()):
+        raise Stop("a sale holds a character that is not typed")
+    return texts
+
+
+def term(acquired: datetime, sold: datetime) -> str:
+    """S up to one year, L for more: the day after the purchase counts as the first."""
+    try:
+        anniversary = acquired.replace(year=acquired.year + 1)
+    except ValueError:  # 29 February
+        anniversary = datetime(acquired.year + 1, 2, 28)
+    return "L" if sold > anniversary else "S"
+
+
+def check_worked_out(row: dict, texts: dict) -> None:
+    """Compare what UltraTax worked out for a sale, which nobody typed, with the same figures from the form."""
+    number = lambda column: int(texts.get(column) or 0)  # noqa: E731
+    gain = number("Sales Price") - number("Cost/ Basis") + number("Adj to G/L")
+    shown = clean_amounts({"x": row[GAIN].value or 0}).get("x", 0)
+    if shown != gain * 100:
+        raise Stop(f"{texts['Desc']}: UltraTax works out a gain of {row[GAIN].value!r}, the form gives {gain}")
+    length = {"S": "1", "L": "2"}[term(*(payers.day(texts[c]) for c in ("Date Acq'd", "Date Sold")))]
+    if row[TERM].value != length:
+        raise Stop(f"{texts['Desc']}: UltraTax shows term {row[TERM].value!r}, the dates give {length}")
+
+
+def match_rows(sheet, rows: list, wanted: list) -> tuple:
+    """(index of the row for each of `wanted` or None, indexes of rows that are none of them). Two equal sales are
+    two rows."""
+    free, found = [i for i, r in enumerate(rows) if not payers.is_blank(r, sheet)], []
+    for texts in wanted:
+        for index in free:
+            try:
+                payers.check_row(rows[index], sheet, texts)
+            except Stop:
+                continue
+            found.append(index)
+            free.remove(index)
+            break
+        else:
+            found.append(None)
+    return found, free
+
+
+def enter_part(screen, part: str, wanted: list, form: Form, report=print, begun=False) -> None:
+    """Type the rows of one open statement that are not there yet, one after the other."""
+    sheet = SHEETS[part]
+    found, other = match_rows(sheet, screen.all_rows(), wanted)
+    for number, texts in enumerate(wanted):
+        if found[number] is not None:
+            report(f"  {part} {number + 1}: already there")
+            continue
+        rows, half = screen.all_rows(), False
+        if other:
+            if begun and len(other) == 1:
+                place, half = payers.find_begun(form, sheet, rows, texts), True
+                if place != other[0]:
+                    raise Stop(f"{part}: the half-typed row was not found")
+            elif part != "sales":
+                place = payers.find_place(form, sheet, rows, texts)  # last year's row, or none
+                if place != other[0] or len(other) > 1:
+                    raise Stop(f"{part}: the statement holds rows that are not on this form")
+            else:
+                raise Stop("sales: the statement holds rows that are not on this form")
+        else:
+            place = next((i for i, r in enumerate(rows) if payers.is_blank(r, sheet)), len(rows))
+        other = []
+        payers.enter(screen, sheet, rows, place, texts, lambda _: None, begun=half)
+        report(f"  {part} {number + 1}: typed")
+
+
+def verify_part(screen, part: str, wanted: list, report=print) -> None:
+    sheet, rows = SHEETS[part], screen.all_rows()
+    found, other = match_rows(sheet, rows, wanted)
+    if None in found or other:
+        raise Stop(f"{part}: {found.count(None)} rows of the form are not in the statement, {len(other)} are not on the form")
+    if part == "sales":
+        for index, texts in zip(found, wanted):
+            check_worked_out(rows[index], texts)
+    report(f"  {part}: {len(found)} row(s) read back" + (", gains and terms as on the form" if part == "sales" else ""))
+
+
+def find_unit(units: list, head: dict) -> tuple:
+    """(place of the unit to fill in or None for a new one, findings). `units`: field -> value of each unit."""
+    findings, blank, carried = [], [], []
+    for place, values in enumerate(units):
+        if not any(v for f, v in values.items() if f != 20003):
+            blank.append(place)
+            continue
+        same = ein_check.normalize(values.get(EIN, "")) == head[EIN].text
+        account = lambda text: re.sub(r"\W", "", text or "").casefold()  # noqa: E731
+        ours, theirs = account(head[ACCOUNT].text if ACCOUNT in head else ""), account(values.get(ACCOUNT))
+        if not same and ein_check.normalize(values.get(EIN, "")) is not None:
+            continue
+        if not same:
+            findings.append(ein_check.Finding(ein_check.STOP, "no-ein", f"unit {place + 1} has no EIN: a person has to look"))
+        elif ours and theirs and ours != theirs:
+            findings.append(ein_check.Finding(ein_check.REVIEW, "same-broker", f"unit {place + 1} is another account there"))
+        elif any(values.get(f) for f in TOTALS) or MARGIN not in head and values.get(MARGIN):
+            findings.append(ein_check.Finding(ein_check.STOP, "in-ultratax", f"unit {place + 1} is this account, with amounts"))
+        elif compare(LAYOUT, head, values)[1]:
+            findings.append(ein_check.Finding(ein_check.STOP, "differs", f"unit {place + 1} is this account, but: "
+                                              + "; ".join(compare(LAYOUT, head, values)[1])))
+        else:
+            carried.append(place)
+    if len(carried) > 1:
+        raise Stop("several units of this account have no amounts: a person has to choose")
+    return (carried or blank or [None])[0], findings

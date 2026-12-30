@@ -1,0 +1,57 @@
+{
+ "note": "Made up. The prefix 07 is not one the IRS assigns.",
+ "form": "1099-CONSOLIDATED",
+ "year": 2026,
+ "recipient": "T",
+ "ein": "07-1231234",
+ "payer": "SAMPLE BROKERAGE ONE",
+ "account": "TEST-9001",
+ "int": {
+  "1": 310,
+  "4": 31
+ },
+ "div": {
+  "1a": 1500,
+  "1b": 900,
+  "2a": 200,
+  "4": 150
+ },
+ "sales": [
+  {
+   "desc": "100 SAMPLE CORP A",
+   "symbol": "SMPA",
+   "quantity": 100,
+   "acquired": "02/10/2026",
+   "sold": "06/15/2026",
+   "proceeds": "5250.40",
+   "cost": "4800.00",
+   "covered": true,
+   "term": "S"
+  },
+  {
+   "desc": "50 SAMPLE CORP B",
+   "symbol": "SMPB",
+   "quantity": 50,
+   "acquired": "03/01/2023",
+   "sold": "09/20/2026",
+   "proceeds": "9100.00",
+   "cost": "6000.00",
+   "covered": true,
+   "term": "L"
+  },
+  {
+   "desc": "20 SAMPLE FUND C",
+   "symbol": "SMPC",
+   "quantity": 20,
+   "acquired": "04/01/2026",
+   "sold": "10/05/2026",
+   "proceeds": "1000.00",
+   "cost": "1300.00",
+   "adjustment": "300.00",
+   "code": "W",
+   "covered": false,
+   "term": "S"
+  }
+ ],
+ "margin_interest": 45
+}

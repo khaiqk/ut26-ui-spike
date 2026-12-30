@@ -1,0 +1,218 @@
+"""broker.py and enter_broker.py on a fake screen. No UltraTax, made-up data only."""
+import copy
+import json
+from argparse import Namespace
+from dataclasses import replace
+from datetime import datetime
+from pathlib import Path
+
+import pytest
+
+import enter_broker as script
+from spike import broker, payers
+from spike.entries import Ledger
+from spike.interest import Cell, Stop, amount_text
+from spike.w2 import Focus
+
+FORM = json.loads(Path("samples/1099-consolidated-fake.json").read_text(encoding="utf-8"))
+ORDER = [20000, 20001, 20002, 20003, 20008, 20009, 20010, 20011, 20012, 20021, 20022, 20029]
+
+
+def blank_unit():
+    return {"fields": {f: "" for f in [*ORDER, broker.TSJ]}, "int": [], "div": [], "sales": []}
+
+
+class FakeScreen:
+    def __init__(self, *units, breaks=None):
+        self.table, self.at, self.part, self.field, self.active = list(units) or [blank_unit()], 0, None, 0, 0
+        self.breaks, self.typed = breaks, []
+
+    unit = property(lambda self: self.table[self.at])
+
+    def open(self):
+        self.field = self.at = 0
+
+    def go_to_top(self):
+        self.field = ORDER[0]
+
+    def focus(self):
+        return Focus(self.field, self.unit["fields"][self.field], False)
+
+    def forward(self):
+        self.field = ORDER[min(ORDER.index(self.field) + 1, len(ORDER) - 1)]
+        return self.focus()
+
+    def places(self, offsets):
+        return offsets
+
+    def click_field(self, point, field):
+        assert point == broker.LAYOUT.beside[self.field][field]
+        self.field = field
+        return self.focus()
+
+    def type_text(self, field, text, over=""):
+        assert field == self.field and not self.unit["fields"][field]
+        self.typed.append(field)
+        self.unit["fields"][field] = text
+        return text
+
+    def units(self):
+        return [dict(u["fields"]) for u in self.table]
+
+    def show_unit(self, place, count):
+        self.at = place
+
+    def add_unit(self):
+        self.table.append(blank_unit())
+        self.at, self.field = len(self.table) - 1, ORDER[0]
+
+    def statement_is_open(self):
+        return self.part is not None
+
+    def _press_done(self):
+        self.part = None
+
+    def open_part(self, part):
+        assert self.part is None
+        self.part, self.active = part, 0
+
+    def done(self, part):
+        assert self.part == part
+        self.part = None
+
+    def all_rows(self):
+        return [dict(r) for r in self.unit[self.part]]
+
+    rows = all_rows
+
+    def activate(self, number):
+        self.active = number
+
+    def add_row(self):
+        columns = broker.SHEETS[self.part].needed | ({broker.TERM, broker.GAIN, "8949 Box", "Type", "Quantity Sold", "Desc",
+            "Stock/Other Symbol", "Date Acq'd", "Date Sold", "Adj Code"} if self.part == "sales" else set())
+        self.unit[self.part].append({c: Cell(c, "1", "", (0, 0, 9, 9), False) for c in columns})
+
+    def type_into(self, cell, text):
+        if self.breaks == cell.column:
+            raise Stop("the keyboard left")
+        row = next(r for r in self.unit[self.part] if r[cell.column] is cell)
+        self.typed.append(cell.column)
+        row[cell.column] = replace(cell, value=text)
+        if self.part == "sales":
+            n = lambda c: int(row[c].value or 0)  # noqa: E731
+            row[broker.GAIN] = replace(row[broker.GAIN], value=f"{n('Sales Price') - n('Cost/ Basis') + n('Adj to G/L'):,}")
+            if row["Date Acq'd"].value and row["Date Sold"].value:
+                days = [datetime.strptime(row[c].value, "%m/%d/%y") for c in ("Date Acq'd", "Date Sold")]
+                row[broker.TERM] = replace(row[broker.TERM], value={"S": "1", "L": "2"}[broker.term(*days)])
+
+
+@pytest.fixture
+def go(tmp_path):
+    ledger = Ledger(tmp_path / "entries.jsonl", "a made-up key for the tests")
+
+    def run(screen, command, data=FORM, approved_by="XY"):
+        lines = []
+        script.run(Namespace(command=command, client="TEST01", approved_by=approved_by), data, screen, ledger, lines.append)
+        return "\n".join(lines)
+    return run
+
+
+def changed(**changes):
+    return {**copy.deepcopy(FORM), **changes}
+
+
+def sale(**changes):
+    return changed(sales=[{**FORM["sales"][0], **changes}])
+
+
+def test_a_whole_form_goes_into_the_blank_unit_once(go):
+    screen = FakeScreen()
+    assert "Nothing was typed" in go(screen, "plan") and not screen.typed
+    assert "is finished" in go(screen, "type")
+    assert len(screen.table) == 1 and [len(screen.unit[p]) for p in ("int", "div", "sales")] == [1, 1, 3]
+    count = len(screen.typed)
+    with pytest.raises(Stop, match="STOP above"):
+        go(screen, "type")
+    assert len(screen.typed) == count
+
+
+def test_another_account_gets_a_unit_of_its_own(go):
+    screen = FakeScreen()
+    go(screen, "type")
+    assert "To add: a new one" in go(screen, "type", changed(account="TEST-9002", sales=None))
+    assert len(screen.table) == 2 and not screen.table[1]["sales"]
+
+
+def test_equal_sales_are_two_rows(go):
+    screen = FakeScreen()
+    go(screen, "type", changed(sales=[FORM["sales"][0]] * 2))
+    assert len(screen.unit["sales"]) == 2
+
+
+@pytest.mark.parametrize("column", ["Sales Price", "Adj Code", "Fed W/H"])
+def test_resume_goes_on_after_a_stop(go, column):
+    screen = FakeScreen(breaks=column)
+    with pytest.raises(Stop, match="keyboard left"):
+        go(screen, "type")
+    screen.breaks = None
+    assert "is finished" in go(screen, "resume")
+    assert [len(screen.unit[p]) for p in ("int", "div", "sales")] == [1, 1, 3]
+    assert len(screen.typed) == len(FakeScreenTyped(go))
+
+
+def FakeScreenTyped(go):
+    screen = FakeScreen()
+    go(screen, "type", changed(account="TEST-9003"))
+    return screen.typed
+
+
+@pytest.mark.parametrize("fields, reason", [
+    ({20000: "07-1231234", 20002: "TEST-9001", 20010: "5"}, "with amounts"),
+    ({20000: "07-1231234", 20002: "test 9001", 20001: "OTHER"}, "differs|OTHER"),
+    ({20001: "SAMPLE BROKERAGE ONE"}, "no EIN"),
+])
+def test_a_unit_that_may_be_this_form_stops_before_typing(go, fields, reason):
+    unit = blank_unit()
+    unit["fields"].update(fields)
+    screen, lines = FakeScreen(unit), broker.find_unit([unit["fields"]], broker.load(FORM, "TEST01")[1])[1]
+    assert any(__import__("re").search(reason, f.message) for f in lines)
+    with pytest.raises(Stop, match="STOP above"):
+        go(screen, "type")
+    assert screen.typed == []
+
+
+def test_last_years_unit_is_filled_in(go):
+    unit = blank_unit()
+    unit["fields"].update({20000: "07-1231234", 20001: "Sample Brokerage One", 20002: "TEST-9001", broker.TSJ: "T"})
+    screen = FakeScreen(blank_unit(), unit)
+    assert "To fill in: unit 2" in go(screen, "type") and len(screen.table) == 2
+
+
+@pytest.mark.parametrize("data, reason", [
+    (sale(acquired="VARIOUS"), "Various"), (sale(term="L"), "term"), (sale(sold="06/15/2025"), "outside the year"),
+    (sale(adjustment="5"), "code"), (sale(code="W"), "code"), (sale(covered=None), "basis"), (sale(cusip="1"), "cusip"),
+    (sale(acquired="02/10/1969"), "1970"), (sale(desc=""), "description"), (sale(cost="-1"), "negative"), (changed(misc={"3": 1}), "misc"),
+    (changed(corrected=True), "corrected"), (changed(int={"8": 5}), "box 8"), (changed(int=None, div=None, sales=None), "without"),
+    (changed(ein="123"), "EIN"),
+])
+def test_what_cannot_be_placed_is_refused_whole(data, reason):
+    with pytest.raises((Stop, ValueError), match=reason):
+        broker.load(data, "TEST01")
+
+
+def test_a_gain_that_ultratax_works_out_differently_stops():
+    texts = broker.load(FORM, "TEST01")[2]["sales"][2]
+    row = {c: Cell(c, "1", t, (0, 0, 9, 9), False) for c, t in {**texts, broker.GAIN: "0", broker.TERM: "1"}.items()}
+    broker.check_worked_out(row, texts)
+    for column, value, reason in ((broker.GAIN, "-300", "gain"), (broker.TERM, "2", "term")):
+        with pytest.raises(Stop, match=reason):
+            broker.check_worked_out({**row, column: replace(row[column], value=value)}, texts)
+
+
+def test_terms_and_dates():
+    day = lambda t: datetime.strptime(t, "%m/%d/%Y")  # noqa: E731
+    assert broker.term(day("02/10/2025"), day("02/10/2026")) == "S" and broker.term(day("02/10/2025"), day("02/11/2026")) == "L"
+    assert broker.term(day("02/29/2024"), day("03/01/2025")) == "L"
+    assert payers.matches("Date Sold", "06/05/2026", "6/05/26") and not payers.matches("Date Sold", "06/05/2026", "6/06/26")
+    assert amount_text(525040) == "5250"

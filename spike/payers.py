@@ -6,6 +6,7 @@ refuses the whole form.
 """
 import re
 from dataclasses import dataclass
+from datetime import datetime
 
 from spike import ein as ein_check
 from spike.entries import Form, clean_amounts
@@ -69,9 +70,9 @@ def sheet_of(data: dict) -> Sheet:
     return SHEETS["refund"]
 
 
-def load(data: dict, client: str) -> tuple:
+def load(data: dict, client: str, sheet=None) -> tuple:
     """(Form, its Sheet, column -> text in typing order). Refuses anything it cannot place."""
-    sheet = sheet_of(data)
+    sheet = sheet or sheet_of(data)
     unknown = set(data) - KNOWN - ({"tax_year"} if data["form"] == "1099-G" else set())
     if unknown:
         raise Stop(f"nothing is agreed for: {', '.join(sorted(unknown))}")
@@ -163,12 +164,23 @@ def find_begun(form: Form, sheet: Sheet, rows: list, texts: dict) -> int:
 def matches(column: str, text: str, shown: str) -> bool:
     if column in ("Payer", "Description"):
         return ein_check.company_key(text) == ein_check.company_key(shown)
+    if re.fullmatch(r"\d\d/\d\d/\d\d(\d\d)?", text):
+        return day(shown) == day(text)
     if re.fullmatch(r"\d+(\.\d+)?", text) and column != "State ID No.":
         try:
             return clean_amounts({"x": shown}) == clean_amounts({"x": text})
         except ValueError:
             return False
     return " ".join(shown.split()).casefold() == text.casefold()
+
+
+def day(text: str):
+    for form in ("%m/%d/%Y", "%m/%d/%y"):
+        try:
+            return datetime.strptime(text.strip(), form)
+        except ValueError:
+            continue
+    return text
 
 
 def _unchanged(before: list, after: list, but) -> None:

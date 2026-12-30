@@ -39,11 +39,17 @@ screenshots.
 
 - Ids not met on the way: 20004 to 20007, 20016, 20020, 20023. Some of them are S buttons, others are grey, or Tab skips them.
 - Whether the value can be read was checked on the first field and the ComboBoxes only: it can.
-- Read on a screen without a unit. "T, S, J" was not reached with Tab.
+- Read on a screen without a unit. "T, S, J" is not reached with Tab: field 20004, found by a click.
 - **Statement of Proceeds from broker transactions** (read 2026-12-30, look `20261230-0547*-stmt-broker`, empty): the grid
   Capital Gains and Losses of [bd-sales.md](bd-sales.md), with the same columns and cell ids, **but without TSJ**. The
   person, the EIN and the account come from this screen, so here a sale does belong to a known 1099.
 - That statement was read while another program covered UltraTax: the cells of a grid need no focus, unlike the fields.
-- The other two S buttons (nondividend distributions, Basis other than actual cost) and those of the interest and
-  dividend boxes were not opened.
+- **Statements of the interest and dividend boxes** (read 2026-12-30, `st-brint`, `st-brdiv`): the grids of
+  [bd-interest.md](bd-interest.md) and [bd-dividend.md](bd-dividend.md) with a column F S instead of TSJ. Tax withheld and
+  the other boxes of the 1099-INT and 1099-DIV go there. Tab stops at 20010, 20011 and 20021 while they are blank.
+- The other two S buttons (nondividend distributions, Basis other than actual cost) were not opened.
 - The screen says to enter only information not entered elsewhere: the same 1099 must not go to B&D as well.
+- Typed on 2026-12-30: a whole made-up form with three sales. **Tab passes by 20010, 20011 and 20021 once they show a
+  total**; a click on them opens the statement. A unit whose total Tab passes by therefore holds amounts.
+- The date cells take two digits for the year and drop what comes after.
+- Esc in a cell leaves the statement and asks "Save changes to statement?". No drops only what was typed since it was opened.

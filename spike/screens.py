@@ -31,14 +31,15 @@ def visit(screen, layout: Layout, wanted, handle) -> set:
     of `wanted` that Tab passed by. handle returns True when it moved on by itself. Returns what was not reached."""
     left = set(wanted)
     screen.go_to_top()
-    focus = screen.focus()
+    focus, buttons = screen.focus(), 0
     for _ in range(MAX_TABS):
         moved = False
         if focus.field:
             left.discard(focus.field)
             moved = handle(focus)
         last, focus = focus.field, screen.focus() if moved else screen.forward()
-        if focus.field and focus.field == last:
+        buttons = 0 if focus.field else buttons + 1
+        if focus.field and focus.field == last or buttons > 8:  # the last stop can be a button
             break
     for anchor, beside in layout.beside.items():
         for target in [f for f in beside if f in left]:
