@@ -389,3 +389,9 @@ def test_an_unclear_basis_refuses_the_form(base, basis):
 def test_a_basis_of_nothing_still_asks_for_the_worksheet():
     pages, findings = k1.load(changed(P, basis={"beginning": 0}), "TEST01")[2::2]
     assert set(pages[k1.PARTNER]) == {k1.CALCULATE} and any(f.code == "basis" for f in findings)
+
+
+def test_a_loan_repaid_has_its_field_and_is_told():
+    data = json.loads((Path(__file__).parents[1] / "samples" / "k1-1120s-fake-6.json").read_text("utf-8"))
+    pages, findings = k1.load(data, "TEST01")[2], k1.load(data, "TEST01")[4]
+    assert pages[k1.BASIS][20052].text == "450" and "loan" in {f.code for f in findings}

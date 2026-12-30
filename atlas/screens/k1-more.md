@@ -103,7 +103,7 @@ Basis, from a person, under `basis`. At-risk (6198) is not entered.
 SBasis1 lies outside the row of tabs at first. UltraTax names the two scroll buttons the wrong way round: "Less" shows the
 tabs further right.
 
-Any other box refuses the whole form, among them 15E and 15P to 15U (screen 3468), 13G, 13R, 16E of the 1120S, 20H (needs
+Any other box refuses the whole form, among them 15E and 15P to 15U (screen 3468), 13G, 13R, 20H (needs
 the columns of a Form 4255), 20L, 20T and most codes of box 20, with their matches on the 1120S. A box that UltraTax splits
 must name its kind. A box named under `person_handles` does not refuse the form: it is not typed, and the script says so.
 Typed and read back on UltraTax so far: 1065 13B, 13C, 13I, 13L, 13AB, 15O, 17A, 17B section 1231, 17C, 19B, 20AE, 20AF, 11B i, 11C, 11E, 11F, 11S short-term
@@ -121,3 +121,5 @@ and long-term, 11ZZ, 13N, 13V, 13ZZ other, 15D, 15J, 15M, 18A, 20I, 20M recomput
   at the zip and once while reading back, then `resume` and `verify`. After typing into T, S, J its list stays open, and the
   next click only closes that list. State and zip of the address are filled in from the city. A Tab is now and then
   answered more than a second late.
+- Box 16E of an 1120S is the field 52 of K1-5, "Repayment of loans from shareholders" (vendor: enter-a-shareholder-loan-repayment-amount).
+  It is only there on an 1120S. Typed and read back on 2026-12-31. Whether it is a gain depends on the basis of the loan: a person.

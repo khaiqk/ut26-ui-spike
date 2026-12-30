@@ -1,0 +1,20 @@
+{
+ "note": "Made up. The prefix 07 is not one the IRS assigns. basis comes from a person, not from the K-1.",
+ "year": 2026,
+ "recipient": "T",
+ "city": "RALEIGH",
+ "address_state": "NC",
+ "zip": "27601",
+ "state": "NC",
+ "passive_code": 4,
+ "niit_code": 2,
+ "form": "K-1 1120S",
+ "ein": "07-3434343",
+ "name": "TRIAL LOAN CORP",
+ "address": "76 SAMPLE STREET",
+ "boxes": {
+  "1": 3300,
+  "4": 40,
+  "16E": 450
+ }
+}

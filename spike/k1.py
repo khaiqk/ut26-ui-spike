@@ -148,7 +148,7 @@ _ALSO = (
         ("a", 20007), ("b section 1231", 20009), ("b section 1250", 20011), ("b ordinary", 20013), ("b short-term", 20015),
         ("b long-term", 20017), ("b 28%", 20019), ("c", 20021), ("d", 20023), ("e", 20025), ("f depreciation", 20029),
         ("f contracts", 20031), ("f farm", 20033))),
-    ("19b", "", BASIS, 20048), ("20f", "17e", OTHER, 20011), ("20g", "17f", OTHER, 20011),
+    ("", "16e", BASIS, 20052), ("19b", "", BASIS, 20048), ("20f", "17e", OTHER, 20011), ("20g", "17f", OTHER, 20011),
     ("13k", "", OTHER, 20046), ("20ae", "17aa", OTHER, 20048), ("20af", "17ab", OTHER, 20050),
     ("20n ordinary", "", OTHER, 20044), ("20n rental", "", OTHER, 20052),
     ("11b i", "10b i", ACTIVITY, 20043), ("11b ii", "10b ii", ACTIVITY, 20045), ("11b iii", "10b iii", ACTIVITY, 20047),
@@ -248,6 +248,9 @@ def load(data: dict, client: str) -> tuple:
     findings += _left_to_person(kind, data.get("person_handles") or [], set(boxes))
     if DEDUCTED & set(boxes):
         findings.append(ein_check.Finding(ein_check.REVIEW, "expensing", "reforestation costs: a person has to look at the election"))
+    if boxes.get("16e"):
+        findings.append(ein_check.Finding(ein_check.REVIEW, "loan", "box 16E, a loan repaid: a person has to work out whether "
+                                          "it is a gain, from the basis of the loan"))
     foreign_tax = boxes.pop(FOREIGN_BOX[kind][0], 0)
     lines, boxes, told = _lines(kind, boxes, data)
     findings += told
