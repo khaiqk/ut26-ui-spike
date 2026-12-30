@@ -6,7 +6,7 @@ What code can read to know where it is. Everything here was seen while reading; 
 | Question | Read | Certainty |
 |---|---|---|
 | Right year and client? | main window title: `2026 UltraTax CS / 1040 [<id and name>] - [Input Screen ...]` | seen in every reading |
-| Right SSN? | not found as text outside an input field | **open** |
+| Right SSN? | General > 1040, `#20010` (taxpayer) and `#20036` (spouse), see `screens/1040.md` | read on 2026-12-30 |
 | Right screen? | name of the active field: `Input screen <screen>: <title>, Section ..., Field ...` | seen on 31 screens; later fields often carry only `Field ...` |
 | Right unit? | status bar text 2 (unit name) | seen on W2, K-1, Rent. Without a unit it is a folder description |
 | Right field? | AutomationId of the active field, confirmed by status bar `Zip:<id - 20000 + 1>` | no exception seen |
@@ -35,8 +35,7 @@ For a ComboBox the focus is on an inner `#1001`; the id is on its parent.
 - **The status bar said "No change" while the Overrule notice reported a changed field** (`dialogs.md`), so it
   does not prove that nothing changed.
 - Fields Tab skips cannot be reached, so not checked either.
-- The last four digits of the SSN: probably readable from the SSN field on screen 1040 (guess). Reading it there
-  means moving to that screen first.
+- The SSN is readable only on screen 1040, so every entry script goes there first (about 13 s).
 
 ## EIN and duplicate forms
 

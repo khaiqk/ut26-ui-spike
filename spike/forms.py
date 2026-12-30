@@ -45,7 +45,7 @@ def find_unit(layout: Layout, entries: dict, units: list):
 
 def boxes(data: dict, fields: dict, known: set) -> dict:
     """The entries of the amounts in data["boxes"]."""
-    unknown = set(data) - known - {"form", "year", "recipient", "boxes", "note", "corrected"}
+    unknown = set(data) - known - {"form", "year", "recipient", "boxes", "note", "corrected", "person"}
     amounts = clean_amounts(data["boxes"])
     if unknown or set(amounts) - set(fields):
         raise Stop(f"no agreed field for {', '.join(sorted(unknown | (set(amounts) - set(fields))))}, "

@@ -23,7 +23,7 @@ TSJ, EIN, CONTROL = 20000, 20001, 20017
 STATEMENTS = {20044: "Box 12", 20048: "Other"}  # field beside the S button -> tab of the statement
 STATEMENT_COLUMNS = {"Code", "Description", "Amount"}
 KNOWN = {"form", "year", "recipient", "ein", "employer", "control_number", "boxes", "box12", "box13", "box14",
-         "states", "corrected", "note"}
+         "states", "corrected", "note", "person"}
 MAX_TABS = 110
 # UltraTax works these out from boxes 1, 3, 5 and 7, and Tab then passes them by.
 FROM_BOX_1 = (20028, 20029, 20030, 20032)

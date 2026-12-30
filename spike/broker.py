@@ -35,7 +35,7 @@ BASIS = {True: "A/D", False: "B/E"}   # whether the basis was reported to the IR
 SALE = {"desc", "symbol", "quantity", "acquired", "sold", "proceeds", "cost", "adjustment", "code", "covered", "term",
         "withheld"}
 KNOWN = {"form", "year", "recipient", "ein", "payer", "account", "int", "div", "sales", "margin_interest", "note",
-         "corrected"}
+         "corrected", "person"}
 
 
 def load(data: dict, client: str) -> tuple:

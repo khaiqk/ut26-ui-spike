@@ -50,7 +50,8 @@ SHEETS = {
                     "Description", "TS", ""),
 }
 FORMS = ("1099-INT", "1099-DIV", "1099-G")
-KNOWN = {"form", "year", "recipient", "ein", "payer", "account", "boxes", "state", "state_id", "corrected", "note"}
+KNOWN = {"form", "year", "recipient", "ein", "payer", "account", "boxes", "state", "state_id", "corrected", "note",
+         "person"}
 
 
 def sheet_of(data: dict) -> Sheet:

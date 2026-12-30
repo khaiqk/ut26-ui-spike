@@ -2,6 +2,7 @@
 
 | Screen | File | State when read |
 |---|---|---|
+| 1040 (names, SSN, filing status) | [1040.md](1040.md) | read only |
 | W2 | [w2.md](w2.md) | unit with data |
 | W2, statement Box 12 | [w2-box12.md](w2-box12.md) | one row without amount |
 | W2, statement Other (box 14) | [w2-box14.md](w2-box14.md) | one row without amount |

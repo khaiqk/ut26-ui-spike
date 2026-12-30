@@ -166,6 +166,19 @@ and `niit_code`, which are not on a K-1: a person decides them. Investment incom
 UltraTax and only reported. Not entered: basis, at-risk limits, shares of profit and capital, state amounts. Boxes that
 have a field are listed in `atlas/screens/k1-more.md` and `k1t.md`; any other box refuses the form.
 
+## Whose form is it?
+
+Before `plan` and `type` open anything, all five scripts read General > 1040 and compare the recipient with the form data:
+
+```
+"person": {"name": "PAT EXAMPLE", "ssn_last4": "0001"}
+```
+
+Only the last four digits: a whole number is refused. Another SSN always stops, and so does a form of S or J when the filing status
+is not married filing jointly. A name written differently, or missing name or digits, stops until a person has compared
+them and adds `--person-checked`. The files in `samples/` have no `person`, because the test client's details do not belong in
+git, so they need that flag. `resume` and `verify` do not repeat the check, and `enter_1099_int.py` does not have it. Rules: `spike/person.py`.
+
 ## Checks for data entry
 
 Used by the script above. Both modules are plain functions with tests.

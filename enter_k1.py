@@ -176,6 +176,7 @@ def run(args, data, screen, ledger, report=print) -> int:
     enter_w2._show(findings, report)
     if args.command == "type" and not args.approved_by.strip():
         raise Stop("a person has to approve the points above: --approved-by")
+    enter_w2.check_person(args, data, screen, report)
     names, heads = screen.units()
     place, found = k1.find_unit(kind, heads, pages[0])
     report(f"{len(names)} unit(s) in UltraTax. " + ("To add: a new one" if place is None else f"To fill in: unit {place + 1}"))
@@ -235,6 +236,8 @@ def main() -> int:
     parser.add_argument("--client", required=True, help="exactly as in the brackets of the window title")
     parser.add_argument("--form", required=True, help="JSON file, see samples/")
     parser.add_argument("--approved-by", default="", help="initials of the person who approved the open points")
+    parser.add_argument("--person-checked", action="store_true",
+                        help="a person compared the name and SSN on the document with this client")
     args = parser.parse_args()
     load_dotenv()
     try:

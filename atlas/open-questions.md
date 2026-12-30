@@ -59,7 +59,7 @@
     (`screens/w2-box12.md`, `screens/w2-box14.md`).
 11. Form 1098: MortgInt or Screen A? UltraTax says never both. A tax decision.
 12. Do ids survive another client or an update? They did survive a restart on K-1 (96 fields). See `stability.md`.
-13. Where can the last four digits of the SSN be read without leaving the screen? See `checks.md`.
+13. Answered: the SSN is read on General > 1040, see `screens/1040.md`.
 14. How does code know that a value was accepted: does the value read back change at once or on leaving the field?
 15. Does UltraTax warn about a duplicate entry (the same W-2 or 1099 twice)? Not seen; needs typing.
 16. Where does foreign tax paid (1099-INT box 6, 1099-DIV box 7) go? No column in the two statements.

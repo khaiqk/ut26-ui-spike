@@ -11,6 +11,7 @@ import enter_w2 as script
 from spike import interest, w2
 from spike.entries import Ledger, LedgerError
 from spike.interest import Cell, Stop
+from spike.person import Person, Return
 from tests.test_interest import records_of
 
 SAMPLE = json.loads(Path("samples/w2-fake.json").read_text(encoding="utf-8"))
@@ -27,6 +28,8 @@ def blank_line():
 
 
 class FakeScreen:
+    read_person = staticmethod(lambda: Return("2", Person(), Person()))
+
     def __init__(self, shows=lambda field, text: text):
         self.values, self.lines, self.at, self.open, self.shows, self.log = {}, {}, 0, None, shows, []
         self.calculated = set()
@@ -190,7 +193,7 @@ def go(tmp_path):
 
     def run(screen, command, approved_by="", data=SAMPLE, units_checked=False, carried=False):
         lines = []
-        script.run(Namespace(command=command, client="TEST01", approved_by=approved_by, units_checked=units_checked, carried=carried), data, screen, ledger, lines.append)
+        script.run(Namespace(command=command, client="TEST01", approved_by=approved_by, person_checked=True, units_checked=units_checked, carried=carried), data, screen, ledger, lines.append)
         return "\n".join(lines)
     return run
 

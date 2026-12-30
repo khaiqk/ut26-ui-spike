@@ -101,7 +101,7 @@ LOSSES = {"K-1 1065": {"1", "2", "3", "7", "8", "9a", "9b", "10", "11a", "14a"},
 QBI_LOSSES = {"ordinary", "rental", "other_rental", "royalty", "section_1231"}
 ENTITY = {"K-1 1065": "1", "K-1 1120S": "2"}  # an estate or trust has a folder of its own
 KNOWN = {"form", "year", "recipient", "ein", "name", "address", "city", "address_state", "zip", "state", "partner_type",
-         "passive_code", "niit_code", "final", "amended", "boxes", "qbi", "sstb", "note", "corrected"}
+         "passive_code", "niit_code", "final", "amended", "boxes", "qbi", "sstb", "note", "corrected", "person"}
 
 
 def load(data: dict, client: str) -> tuple:

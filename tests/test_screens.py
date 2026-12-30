@@ -9,6 +9,7 @@ import enter_form as script
 from spike import forms, screens
 from spike.entries import Ledger
 from spike.interest import Stop
+from spike.person import Person, Return
 from spike.w2 import Focus
 
 SSA = json.loads(Path("samples/ssa1099-fake.json").read_text(encoding="utf-8"))
@@ -17,6 +18,8 @@ SPOUSE = json.loads(Path("samples/ssa1099-fake-2.json").read_text(encoding="utf-
 
 class FakeScreen:
     """Tab goes through `order`; other fields are reached by a click. `fills`: field -> what UltraTax adds."""
+    read_person = staticmethod(lambda: Return("2", Person(), Person()))
+
 
     def __init__(self, order, fills=None, shows=lambda field, text: text):
         self.order, self.fills, self.shows = order, fills or {}, shows
@@ -85,7 +88,7 @@ def go(tmp_path):
 
     def run(screen, command, data=SSA, approved_by="XY"):
         lines = []
-        script.run(Namespace(command=command, client="TEST01", approved_by=approved_by), data, screen, ledger, lines.append)
+        script.run(Namespace(command=command, client="TEST01", approved_by=approved_by, person_checked=True), data, screen, ledger, lines.append)
         return "\n".join(lines)
     return run
 

@@ -10,6 +10,7 @@ import enter_1099 as script
 from spike import payers
 from spike.entries import Ledger, LedgerError
 from spike.interest import Cell, Stop
+from spike.person import Person, Return
 
 INT = json.loads(Path("samples/1099-int-fake-2.json").read_text(encoding="utf-8"))
 G = json.loads(Path("samples/1099-g-fake.json").read_text(encoding="utf-8"))
@@ -30,6 +31,8 @@ def row(form="1099-INT", **values):
 
 
 class FakeScreen:
+    read_person = staticmethod(lambda: Return("2", Person(), Person()))
+
     def __init__(self, *rows, form="1099-INT", shows=lambda column, text: text):
         self.table, self.form, self.shows, self.typed, self.is_open, self.dones = list(rows), form, shows, [], False, 0
         self.active = 0
@@ -75,7 +78,7 @@ def go(tmp_path):
 
     def run(screen, command, data=INT, approved_by="XY", units_checked=False):
         lines = []
-        script.run(Namespace(command=command, client="TEST01", approved_by=approved_by, units_checked=units_checked),
+        script.run(Namespace(command=command, client="TEST01", approved_by=approved_by, person_checked=True, units_checked=units_checked),
                    data, screen, ledger, lines.append)
         return "\n".join(lines)
     return run

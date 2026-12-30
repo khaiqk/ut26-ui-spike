@@ -23,7 +23,7 @@ from dotenv import load_dotenv
 
 import enter_1099_int
 from explore import load_policy
-from spike import ein, guard, records, w2, windows
+from spike import ein, guard, person, records, w2, windows
 from spike.entries import Ledger, LedgerError, NotCleared, check_units
 from spike.interest import Stop
 
@@ -316,6 +316,10 @@ class Screen:
             time.sleep(0.3)
         return ""
 
+    def read_person(self) -> person.Return:
+        """Filing status, names and last four digits of the SSNs, from General > 1040. Types nothing."""
+        return General(self._process, self._client, self._year).read()
+
     def add_unit(self) -> None:
         self._click("Button", ADD_UNIT)
         self.check()
@@ -407,6 +411,44 @@ class Screen:
             raise Stop("the keyboard did not come back to the field of the statement")
 
 
+class General(Screen):
+    """General > 1040, for reading whose tax return this is."""
+    name = "1040"
+
+    def read(self) -> person.Return:
+        self._click("TreeItem", "Itemized Deductions")
+        if self._wait_for_screen() != "A":
+            raise Stop("Itemized Deductions did not open")
+        self._click("TreeItem", "General")
+        if self._wait_for_screen(other_than="A") != self.name:
+            self._click("TabItem", self.name)
+            if self._wait_for_screen(other_than="A") != self.name:
+                raise Stop("the screen 1040 did not open")
+        for _ in range(2):  # now and then the first click is lost
+            self._click("TabItem", "Filing Status")
+            top = self.focus()
+            if top.field == person.STATUS:
+                break
+        else:
+            raise Stop("the filing status cannot be reached")
+        points, shown = self.places(person.BESIDE), {}
+        for field, point in points.items():
+            now = self.click_field(point, field)
+            if now.field != field:
+                raise Stop(f"a click for field {field} of screen 1040 reached {now.field}")
+            shown[field] = person.last_four(now.value) if field in (20010, 20036) else now.value.strip()
+        people = [person.Person(shown[f["first"]], shown[f["last"]], shown[f["ssn"]]) for f in person.FIELDS.values()]
+        return person.Return(top.value.strip()[:1], *people)
+
+
+def check_person(args, data, screen, report) -> None:
+    """Raises Stop unless the form belongs to the person on this tax return. Used by every entry script."""
+    findings = person.compare(data["recipient"], person.told(data), screen.read_person())
+    _show(person.approve(findings) if args.person_checked else findings, report)
+    if not findings:
+        report("Name, SSN and filing status fit this client.")
+
+
 def run(args, data, screen, ledger, report=print) -> int:
     form, entries, statements = w2.load(data, args.client)
     if args.command == "verify":
@@ -444,6 +486,7 @@ def run(args, data, screen, ledger, report=print) -> int:
     _show(findings, report)
     if args.command == "type" and not args.approved_by.strip():
         raise Stop("a person has to approve the points above: --approved-by")
+    check_person(args, data, screen, report)
     screen.check()
     screen.open_w2()
     units = screen.read_units()
@@ -514,6 +557,8 @@ def main() -> int:
                         help="a person looked at the W-2s of the same employer, or without one, and wants another unit")
     parser.add_argument("--carried", action="store_true",
                         help="fill in the unit carried over from last year instead of adding one")
+    parser.add_argument("--person-checked", action="store_true",
+                        help="a person compared the name and SSN on the document with this client")
     args = parser.parse_args()
     load_dotenv()
     try:

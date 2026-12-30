@@ -10,6 +10,7 @@ import enter_k1 as script
 from spike import k1
 from spike.entries import Ledger
 from spike.interest import Stop
+from spike.person import Person, Return
 from spike.w2 import Focus
 
 P, S, T = (json.loads(Path(f"samples/k1-{n}-fake.json").read_text(encoding="utf-8")) for n in ("1065", "1120s", "1041"))
@@ -38,6 +39,8 @@ OTHER = dict(_20001="T", _20002="07-9990000", _20007="ANOTHER ONE")
 
 class FakeScreen:
     """Tab passes by whatever is filled, except the unit number."""
+    read_person = staticmethod(lambda: Return("2", Person(), Person()))
+
 
     def __init__(self, *units, breaks=None, kind=k1.PASS):
         self.kind, self.fields = kind, fields_of(kind)
@@ -109,7 +112,7 @@ def go(tmp_path):
 
     def run(screen, command, data=P, approved_by="XY"):
         lines = []
-        script.run(Namespace(command=command, client="TEST01", approved_by=approved_by), data, screen, ledger, lines.append)
+        script.run(Namespace(command=command, client="TEST01", approved_by=approved_by, person_checked=True), data, screen, ledger, lines.append)
         return "\n".join(lines)
     return run
 

@@ -12,6 +12,7 @@ import enter_broker as script
 from spike import broker, payers
 from spike.entries import Ledger
 from spike.interest import Cell, Stop, amount_text
+from spike.person import Person, Return
 from spike.w2 import Focus
 
 FORM = json.loads(Path("samples/1099-consolidated-fake.json").read_text(encoding="utf-8"))
@@ -23,6 +24,8 @@ def blank_unit():
 
 
 class FakeScreen:
+    read_person = staticmethod(lambda: Return("2", Person(), Person()))
+
     def __init__(self, *units, breaks=None):
         self.table, self.at, self.part, self.field, self.active = list(units) or [blank_unit()], 0, None, 0, 0
         self.breaks, self.typed, self.knows = breaks, [], ""
@@ -117,7 +120,7 @@ def go(tmp_path):
 
     def run(screen, command, data=FORM, approved_by="XY"):
         lines = []
-        script.run(Namespace(command=command, client="TEST01", approved_by=approved_by), data, screen, ledger, lines.append)
+        script.run(Namespace(command=command, client="TEST01", approved_by=approved_by, person_checked=True), data, screen, ledger, lines.append)
         return "\n".join(lines)
     return run
 
