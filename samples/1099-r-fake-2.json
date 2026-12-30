@@ -1,0 +1,27 @@
+{
+ "note": "Made up. The prefix 07 is not one the IRS assigns.",
+ "form": "1099-R",
+ "year": 2026,
+ "recipient": "T",
+ "ein": "07-3334442",
+ "payer": "DEMO IRA CUSTODIAN",
+ "account": "TEST-R2",
+ "boxes": {
+  "1": "5000",
+  "2a": "5000",
+  "4": "500"
+ },
+ "code": "1",
+ "ticks": [
+  "ira_sep_simple",
+  "not_determined",
+  "fatca"
+ ],
+ "states": [
+  {
+   "state": "NC",
+   "id": "600000001",
+   "tax": "200"
+  }
+ ]
+}

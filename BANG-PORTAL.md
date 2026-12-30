@@ -1,6 +1,6 @@
 # File của web portal: từng box đi đâu
 
-Soạn 2026-12-31, sau bước 1 và 2. **Chưa gõ gì từ các file này vào UltraTax.** Làm lại bằng `python portal.py boxes FILE`.
+Soạn 2026-12-31, sau bước 3. **Chưa gõ gì từ các file này vào UltraTax.** Làm lại bằng `python portal.py boxes FILE`.
 
 - **Có chỗ nhập:** quy tắc của script nhận box này khi các thông tin chung (T/S/J, mã passive...) đã có. Đây là kết quả tính
   từ code, chưa phải kết quả trên màn hình.
@@ -9,7 +9,7 @@ Soạn 2026-12-31, sau bước 1 và 2. **Chưa gõ gì từ các file này vào
 - **Cần người:** thiếu thông tin mà file không có.
 - **Bị từ chối:** cả form không được nhập, không chỉ riêng box đó.
 
-Cả 9 `plan` đều dừng khi đọc file, trước khi chạm UltraTax. SSN trong file cũng không khớp client thử, và chỗ này
+`plan` của cả 10 file đều dừng khi đọc file, trước khi chạm UltraTax. SSN trong file cũng không khớp client thử, và chỗ này
 script không cho bỏ qua. Số trong bảng tổng hợp chỉ đếm box; các dòng như tsj hay tên nằm ở cuối mỗi bảng.
 
 | File | Có chỗ nhập | Chỉ báo | Cần người | Bị từ chối |
@@ -18,7 +18,7 @@ script không cho bỏ qua. Số trong bảng tổng hợp chỉ đếm box; cá
 | 1099int_full | 12 | 3 | 1 | 1 |
 | 1099div_full | 16 | 4 | 1 | 0 |
 | 1099g_full | 3 | 0 | 3 | 4 |
-| 1099r_full | 0 | 0 | 0 | 20 |
+| 1099r_full | 22 | 0 | 0 | 0 |
 | 1099ssa_full | 4 | 0 | 0 | 0 |
 | consolidated_1099_full | 24 | 7 | 2 | 10 |
 | k1_1065_full | 26 | 1 | 2 | 4 |
@@ -129,28 +129,33 @@ script không cho bỏ qua. Số trong bảng tổng hợp chỉ đếm box; cá
 
 | Box | Kết quả | Lý do hoặc ghi chú | Đã gõ thử |
 |---|---|---|---|
-| 1 | bị từ chối | chưa có script |  |
-| 2a | bị từ chối | chưa có script |  |
-| 3 | bị từ chối | chưa có script |  |
-| 4 | bị từ chối | chưa có script |  |
-| 5 | bị từ chối | chưa có script |  |
-| 6 | bị từ chối | chưa có script |  |
-| 8 | bị từ chối | chưa có script |  |
-| 9b | bị từ chối | chưa có script |  |
-| 10 | bị từ chối | chưa có script |  |
-| 7 | bị từ chối | chưa có script |  |
-| 8_percent | bị từ chối | chưa có script |  |
-| 9a | bị từ chối | chưa có script |  |
-| 11 | bị từ chối | chưa có script |  |
-| 13 | bị từ chối | chưa có script |  |
-| 2b_not_determined | bị từ chối | chưa có script |  |
-| 2b_total_distribution | bị từ chối | chưa có script |  |
-| ira_sep_simple | bị từ chối | chưa có script |  |
-| 12_fatca | bị từ chối | chưa có script |  |
-| state 1 | bị từ chối | chưa có script |  |
-| state 2 | bị từ chối | chưa có script |  |
-| payer_*, account_number | bị từ chối | chưa có script | |
-| locals 1, 2 | bị từ chối | chưa có script | |
+| 1 | có chỗ nhập |  | chưa |
+| 2a | có chỗ nhập | lớn hơn box tổng của nó: script hỏi lại | chưa |
+| 3 | có chỗ nhập |  | chưa |
+| 4 | có chỗ nhập |  | chưa |
+| 5 | có chỗ nhập | UltraTax không điều chỉnh gì theo box 5 | chưa |
+| 6 | có chỗ nhập |  | chưa |
+| 8 | có chỗ nhập |  | chưa |
+| 9b | có chỗ nhập |  | chưa |
+| 10 | có chỗ nhập |  | chưa |
+| 7 | có chỗ nhập |  | chưa |
+| 8_percent | có chỗ nhập |  | chưa |
+| 9a | có chỗ nhập |  | chưa |
+| 11 | có chỗ nhập |  | chưa |
+| 13 | có chỗ nhập |  | chưa |
+| 2b_not_determined | có chỗ nhập |  | chưa |
+| 2b_total_distribution | có chỗ nhập |  | chưa |
+| ira_sep_simple | có chỗ nhập | IRA: người xem có basis (Form 8606) không | chưa |
+| 12_fatca | có chỗ nhập |  | chưa |
+| state 1 | có chỗ nhập | tiền thuế và State ID có chỗ; box 16 không gõ, chỉ báo; ô State ở đầu màn hình để trống: người chọn bang | chưa |
+| state 2 | có chỗ nhập | tiền thuế và State ID có chỗ; box 16 không gõ, chỉ báo; ô State ở đầu màn hình để trống: người chọn bang | chưa |
+| local 1 | có chỗ nhập | tiền thuế và tên địa phương có chỗ; box 19 không gõ, chỉ báo | chưa |
+| local 2 | có chỗ nhập | tiền thuế và tên địa phương có chỗ; box 19 không gõ, chỉ báo | chưa |
+| tsj | cần người | T hay S | |
+| recipient_name | cần người | file không có tên người nhận để so với client | |
+| payer (tên, địa chỉ), account_number | có chỗ nhập |  | |
+| box 16, distribution của state | không gõ, chỉ báo | ô màu xám, chỉ đọc; hướng dẫn chỉ nhắc đến với một số bang như Maine | |
+| box 19, distribution của local | không gõ, chỉ báo | ô màu xám, chỉ đọc; hướng dẫn chỉ nhắc đến với Maryland | |
 
 ### 1099ssa_full.json
 

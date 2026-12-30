@@ -31,6 +31,7 @@ HEAD = {"form", "tsj", "corrected", "boxes", "states", "payer_name", "payer_tin"
 KNOWN = {
     "W-2": {"form", "tsj", "corrected", "employer", "employee", "boxes", "states", "control_number", "tax_year"},
     "1099-INT": HEAD, "1099-DIV": HEAD, "1099-G": HEAD, "SSA-1099": HEAD | {"claim_number"},
+    "1099-R": HEAD | {"locals", "payer_address", "payer_city", "payer_state", "payer_zip"},
     "1099 Consolidated": HEAD - {"boxes", "states"} | {"sections", "sales"},
     **dict.fromkeys(k1.KINDS, HEAD - {"states", "account_number"} | {"codes", "info", "final_k1"})}
 # What a person may add to a form, under the names the scripts use, and two that are only for this conversion.
@@ -71,7 +72,9 @@ def convert(portal: dict, answers: dict = None) -> Converted:
             made.data |= {"ein": portal["payer_tin"], "payer": portal["payer_name"]}
         if portal.get("account_number"):
             made.data["account"] = portal["account_number"]
-        if kind == "1099 Consolidated":
+        if kind == "1099-R":
+            _r(portal, made)
+        elif kind == "1099 Consolidated":
             _consolidated(portal, made)
         else:
             _simple(kind, portal, made)
@@ -172,6 +175,23 @@ def _simple(kind: str, portal: dict, made: Converted) -> None:
     if portal.get("claim_number"):
         made.left_out.append(Gap("claim_number", "the claim number has no field in the script"))
     made.data["boxes"] = boxes
+
+
+def _r(portal: dict, made: Converted) -> None:
+    boxes, ticks = {b: v for b, v in portal["boxes"].items() if v not in (None, "")}, []
+    for name, tick in (("2b_not_determined", "not_determined"), ("2b_total_distribution", "total_distribution"),
+                       ("ira_sep_simple", "ira_sep_simple"), ("12_fatca", "fatca")):
+        ticks += [tick] if boxes.pop(name, False) else []
+    made.data |= {"ticks": ticks} | {k: str(boxes.pop(b)) for b, k in (("7", "code"), ("11", "roth_year"), ("13", "payment_date")) if b in boxes}
+    if "code" not in made.data:
+        made.missing.append(Gap("7", "the distribution code"))
+    made.data["boxes"] = {b: _number(v) for b, v in boxes.items()}
+    made.data["states"] = [_renamed(r, {"state": "state", "state_id": "id", "withholding": "tax", "distribution": "distribution"},
+                                    "states") for r in portal.get("states") or []]
+    made.data["locals"] = [_renamed(r, {"withholding": "tax", "locality": "locality", "distribution": "distribution"}, "locals")
+                           for r in portal.get("locals") or []]
+    made.data |= {new: portal[old] for old, new in (("payer_address", "address"), ("payer_city", "city"),
+                                                     ("payer_state", "address_state"), ("payer_zip", "zip")) if portal.get(old)}
 
 
 def _consolidated(portal: dict, made: Converted) -> None:

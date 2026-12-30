@@ -21,6 +21,8 @@ class FakeScreen:
     read_person = staticmethod(lambda: Return("2", Person(), Person()))
 
 
+    layout = forms.SSA_1099
+
     def __init__(self, order, fills=None, shows=lambda field, text: text):
         self.order, self.fills, self.shows = order, fills or {}, shows
         self.values, self.at, self.typed, self.accepted = {}, order[0], [], 0
@@ -36,7 +38,7 @@ class FakeScreen:
         found = []
         for place in range(len(self.all)):
             self.show_unit(place, len(self.all))
-            found.append(screens.read(self, forms.SSA_1099, dict(entries)))
+            found.append(screens.read(self, self.layout, dict(entries)))
         return found
 
     def show_unit(self, place, count):
@@ -194,3 +196,69 @@ def test_a_lost_click_to_the_top_is_repeated(go):
         calls.append("lost")
     screen.go_to_top = go_to_top
     assert "is finished" in go(screen, "type") and "lost" in calls
+
+
+# 1099-R
+
+PENSION, IRA = (json.loads(Path(f"samples/1099-r-fake{n}.json").read_text(encoding="utf-8")) for n in ("", "-2"))
+
+
+def pension_screen(**more):
+    """Tab in the order read on 2026-12-31. It never comes to T, S (20000) and box 15 (20049, 20053)."""
+    screen = FakeScreen([20001, 20002, 20008, *range(20019, 20022), 20023, 20024, *range(20034, 20040), 20103, 20104, *range(20040, 20049),
+                         20051, 20052, *range(20055, 20061), 20062, 20063, 20064, *range(20009, 20015), 20069, 20091, 20093], **more)
+    screen.layout = forms.R_1099
+    return screen
+
+
+def entered(screen, data):
+    return all(screens.matches(e, screen.values.get(f, "")) for f, e in forms.load(data, "TEST01")[2].items())
+
+
+def test_a_1099r_goes_in_whole_and_only_once(go):
+    screen = pension_screen()
+    assert "Nothing was typed" in go(screen, "plan", PENSION) and screen.typed == []
+    assert "is finished" in go(screen, "type", PENSION) and entered(screen, PENSION)
+    assert screen.values[20049] == "600000001" and screen.values[20053] == "300000002" and screen.values[20000] == "T"
+    with pytest.raises(Stop, match="STOP above"):
+        go(screen, "type", PENSION)
+
+
+def test_another_payer_gets_a_unit_of_its_own(go):
+    screen = pension_screen()
+    go(screen, "type", PENSION)
+    first = dict(screen.all[0])
+    assert "To add: a new one" in go(screen, "plan", IRA)
+    go(screen, "type", IRA)
+    assert screen.all[0] == first and len(screen.all) == 2 and entered(screen, IRA)
+
+
+def test_last_years_unit_is_filled_in_and_one_with_amounts_is_not(go):
+    entries = forms.load(PENSION, "TEST01")[2]
+    head = {f: entries[f].text for f in (20000, 20001, 20002, 20055)}
+    assert forms.find_unit(forms.R_1099, entries, [{20001: "07-9999999", 20019: "5"}, head]) == 1
+    assert forms.find_unit(forms.R_1099, entries, [{20001: "07-9999999"}, {**head, 20000: "S"}, {**head, 20055: "OTHER"}]) is None
+    for unit, reason in (({**head, 20019: "5"}, "with amounts"), ({**head, 20011: "BOSTON"}, "does not agree"),
+                         ({20019: "5"}, "no EIN"), ({f: e.text for f, e in entries.items()}, "already holds")):
+        with pytest.raises(Stop, match=reason):
+            forms.find_unit(forms.R_1099, entries, [unit])
+
+
+@pytest.mark.parametrize("change, reason", [
+    ({"code": ""}, "box 7"), ({"code": "8J"}, "box 7"), ({"recipient": "J"}, "T or S"), ({"boxes": {"1": "5", "4b": "1"}}, "no agreed field"),
+    ({"boxes": {"1": "5", "9a": "101"}}, "percentage"), ({"payment_date": "2026"}, "date"), ({"roth_year": "26"}, "year"),
+    ({"ticks": ["surprise"]}, "no agreed field"), ({"states": [{"tax": "5"}]}, "does not say which"),
+    ({"states": [{"state": "NC", "tax": "5"}] * 3}, "more than 2"), ({"zip": ""}, "without its state"), ({"corrected": True}, "corrected")])
+def test_a_1099r_that_is_not_certain_is_refused(change, reason):
+    with pytest.raises(Stop, match=reason):
+        forms.load({**PENSION, **change}, "TEST01")
+
+
+def test_what_a_1099r_types_and_what_it_only_tells():
+    data = {**PENSION, "code": "1D", "boxes": {"1": "100.50", "2a": "0", "8_percent": "12.5"},
+            "states": [{"state": "NC", "tax": "1", "distribution": "90"}]}
+    _, _, entries, findings = forms.load(data, "TEST01")
+    assert (entries[20019].text, entries[20020].text, entries[20041].text) == ("101", "0", "12.5")
+    assert entries[20038].text == "1" and entries[20091].text == "X" and entries[20056].text == "12/31/26"
+    assert {"state-distribution", "state"} <= {f.code for f in findings}
+    assert 20020 not in forms.load({**data, "boxes": {"1": "100"}}, "TEST01")[2]

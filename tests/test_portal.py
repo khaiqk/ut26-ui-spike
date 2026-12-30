@@ -56,7 +56,7 @@ def test_foreign_tax_needs_a_person():
     assert not portal.convert(form, {**WHO, "foreign_income": "all"}).missing
 
 
-@pytest.mark.parametrize("change", [{"surprise": 1}, {"corrected": True}, {"form": "1099-R"}, {"boxes": {"1": True}},
+@pytest.mark.parametrize("change", [{"surprise": 1}, {"corrected": True}, {"form": "1098"}, {"boxes": {"1": True}},
                                     {"states": [{"state": "CO", "city": "X"}]}])
 def test_anything_unknown_stops(change):
     with pytest.raises(Stop):

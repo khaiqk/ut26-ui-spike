@@ -15,7 +15,7 @@ from spike.interest import Stop
 from spike.w2 import TEXT
 
 LOADERS = {"W-2": w2.load, "1099-INT": payers.parts, "1099-DIV": payers.parts, "1099-G": payers.parts,
-           "SSA-1099": forms.load, "1099-CONSOLIDATED": broker.load, **dict.fromkeys(k1.KINDS, k1.load)}
+           "SSA-1099": forms.load, "1099-R": forms.load, "1099-CONSOLIDATED": broker.load, **dict.fromkeys(k1.KINDS, k1.load)}
 # Stand-ins for what a person has to say, only to ask the rules about one box at a time. They are never written to a file.
 STAND_INS = {"recipient": "T", "person_name": "X", "passive_code": "1", "niit_code": "1", "partner_type": "2"}
 
@@ -29,7 +29,7 @@ def items(form: dict) -> list:
         for key in ("boxes", "codes", "sections"):
             if key in single:
                 single[key] = {}
-        for key in ("states", "sales"):
+        for key in ("states", "sales", "locals"):
             if key in single:
                 single[key] = []
         single.pop("claim_number", None)
@@ -51,6 +51,8 @@ def items(form: dict) -> list:
             one(f"{box}{part.split()[0]}", lambda s, b=box, p=part: s["codes"].update({b: p.strip()}))
     for number, line in enumerate(form.get("states", ()), 1):
         one(f"state {number}", lambda s, r=line: s["states"].append(r))
+    for number, line in enumerate(form.get("locals", ()), 1):
+        one(f"local {number}", lambda s, r=line: s["locals"].append(r))
     for kind, section in form.get("sections", {}).items():
         for box, value in section["boxes"].items():
             one(f"{kind} {box}", lambda s, k=kind, b=box, v=value: s["sections"].update({k: {"boxes": {b: v}}}))
@@ -66,6 +68,8 @@ def ask(single: dict, form: dict) -> tuple:
     kind = single["form"]
     answers = {k: v for k, v in STAND_INS.items() if k in ("recipient", "person_name") or kind in k1.KINDS
                and (k != "partner_type" or kind == "K-1 1065")}
+    if kind == "1099-R" and "7" not in single["boxes"]:
+        single = {**single, "boxes": {**single["boxes"], "7": "1"}}  # no 1099-R goes in without a code
     if kind in k1.KINDS and not TEXT.fullmatch(single["payer_name"]):
         single = {**single, "payer_name": "X"}  # the name is asked about on its own
     try:
@@ -85,7 +89,8 @@ def ask(single: dict, form: dict) -> tuple:
 
 
 def _empty(single: dict) -> dict:
-    return {**single, **{k: [] if k in ("states", "sales") else {} for k in ("boxes", "codes", "states", "sections", "sales") if k in single}}
+    code = {"boxes": {"7": "1"}} if single["form"] == "1099-R" else {}
+    return {**single, **{k: [] if k in ("states", "sales", "locals") else {} for k in ("boxes", "codes", "states", "sections", "sales", "locals") if k in single}, **code}
 
 
 def _names(data: dict) -> set:

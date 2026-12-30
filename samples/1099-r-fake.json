@@ -1,0 +1,50 @@
+{
+ "note": "Made up. The prefix 07 is not one the IRS assigns.",
+ "form": "1099-R",
+ "year": 2026,
+ "recipient": "T",
+ "ein": "07-3334441",
+ "payer": "SAMPLE PENSION TRUST",
+ "account": "TEST-R1",
+ "address": "100 TEST STREET",
+ "city": "RALEIGH",
+ "address_state": "NC",
+ "zip": "27601",
+ "boxes": {
+  "1": "12000",
+  "2a": "11000",
+  "4": "1200",
+  "5": "1000",
+  "8": "300",
+  "8_percent": "25",
+  "9a": "50",
+  "9b": "4000"
+ },
+ "code": "7",
+ "payment_date": "12/31/2026",
+ "ticks": [
+  "total_distribution"
+ ],
+ "states": [
+  {
+   "state": "NC",
+   "id": "600000001",
+   "tax": "450"
+  },
+  {
+   "state": "VA",
+   "id": "300000002",
+   "tax": "120"
+  }
+ ],
+ "locals": [
+  {
+   "tax": "30",
+   "locality": "TESTCITY"
+  },
+  {
+   "tax": "20",
+   "locality": "TESTTOWN"
+  }
+ ]
+}

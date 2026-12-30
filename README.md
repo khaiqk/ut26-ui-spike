@@ -186,7 +186,8 @@ under `person_handles`: then it is not typed, and the script says that a person 
 `portal.py convert FILE` turns a form of the portal into the data the entry scripts read, in `sessions/portal/`. It lists what
 the portal does not say and what has no place; until both are settled the scripts refuse the result. What a person decides
 goes into a JSON file for `--answers`. `portal.py boxes FILE` shows box by box what the scripts would do. Neither touches
-UltraTax. The table for the ten test forms is in `BANG-PORTAL.md`. There is no script for a 1099-R yet.
+UltraTax. The table for the ten test forms is in `BANG-PORTAL.md`. A 1099-R is typed by `enter_form.py`,
+tested only on an imitation screen so far.
 
 ## Whose form is it?
 

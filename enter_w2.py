@@ -104,7 +104,7 @@ class Screen:
             if info.control_type != "Pane":
                 break
             time.sleep(0.3)
-        if not re.fullmatch(r"200\d\d", number):
+        if not re.fullmatch(r"20[01]\d\d", number):
             if info.control_type != "Button":
                 raise Stop(f"the keyboard is in something that is not a field ({info.control_type})")
             return w2.Focus(0, "")
