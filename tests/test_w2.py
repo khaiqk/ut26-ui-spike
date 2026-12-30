@@ -405,6 +405,16 @@ def test_plan_reads_last_years_unit_and_types_nothing(go):
     assert "W-2 2 was carried over" in out and "Nothing was typed" in out and screen.log == ["open unit 2"]
 
 
+def test_another_doubtful_unit_is_named_by_its_own_number(go):
+    screen = carried_over()
+    screen.units = [UNITS[1], UNITS[0], {"ein": "", "name": "", "amounts": {"Box 1": "55,000"}}]
+    with pytest.raises(Stop, match="STOP above"):
+        go(screen, "type", "XY", THIS_YEAR, carried=True)
+    assert screen.log == []
+    out = go(screen, "plan", data=THIS_YEAR, carried=True, units_checked=True)
+    assert "REVIEW: unit 3 in UltraTax shows neither" in out and "REVIEW: unit 1" not in out
+
+
 def test_a_blank_t_s_of_last_year_is_filled_in(go):
     screen = carried_over(f20000="")
     assert "T, S: typed" in go(screen, "type", "XY", THIS_YEAR, carried=True)

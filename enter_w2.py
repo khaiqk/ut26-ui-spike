@@ -436,9 +436,8 @@ def run(args, data, screen, ledger, report=print) -> int:
     findings, place = check_units(form, units), None
     if args.carried:
         place = w2.unit_to_fill(form, units)
-        mine = check_units(form, [units[place]])
-        rest = check_units(form, [u for i, u in enumerate(units) if i != place])
-        findings = [f for f in mine if f.code != "empty-unit"] + rest
+        findings = [f for f in findings  # all but the one that says to fill in this very unit
+                    if not (f.code == "empty-unit" and f.message.startswith(f"unit {place + 1} "))]
     if not args.units_checked:
         findings = [replace(f, level=ein.STOP) if f.code in w2.ABOUT_UNITS else f for f in findings]
     _show(findings, report)
