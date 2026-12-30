@@ -1,0 +1,18 @@
+{
+ "note": "Made up. The prefix 07 is not one the IRS assigns.",
+ "form": "K-1 1041",
+ "year": 2026,
+ "recipient": "T",
+ "ein": "07-3336663",
+ "name": "SAMPLE TRUST SIX",
+ "address": "600 SAMPLE STREET",
+ "city": "RALEIGH",
+ "address_state": "NC",
+ "zip": "27601",
+ "state": "NC",
+ "passive_code": 3,
+ "niit_code": 2,
+ "boxes": {"1": 420, "2a": 1300, "2b": 1100, "3": 250, "4a": 1900, "5": 340, "6": 5200, "7": 2600, "9A": 310,
+           "11A": 480, "12A": -60, "13B": 75, "14E": 4210},
+ "qbi": {"ordinary": 5200, "w2_wages": 2100, "ubia": 9000}
+}

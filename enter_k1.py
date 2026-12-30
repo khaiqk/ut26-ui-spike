@@ -1,4 +1,4 @@
-"""Enter one Schedule K-1 (Form 1065 or 1120S) on a test client, as a unit of its folder, and read it back.
+"""Enter one Schedule K-1 (Form 1065, 1120S or 1041) on a test client, as a unit of its folder, and read it back.
 
     python enter_k1.py plan    --client "..." --form F                     read the units, show what would be typed
     python enter_k1.py type    --client "..." --form F --approved-by XY    fill in last year's unit or add one
@@ -87,24 +87,27 @@ class Screen(enter_form.Screen):
         self._wait_for_screen()
         self.show(0)
 
+    def _tab_is_open(self, name: str) -> bool:
+        """Whether the tab of this screen is the selected one. The keyboard would not tell: some screens open on a
+        button, which names no screen."""
+        main, _ = self._pane()
+        found = [e for e in main.descendants(control_type="TabItem")
+                 if " ".join((e.element_info.name or "").split()) == name]
+        if len(found) != 1:
+            raise Stop(f"the tab {name} was found {len(found)} times")
+        return bool(found[0].is_selected())
+
     def show(self, page: int) -> None:
-        """Go to a screen of the open unit."""
+        """Go to a screen of the open unit. The tab of the open screen is not clicked: that drops down its menu."""
         self.layout = self.kind.pages[page]
-        now = self._wait_for_screen(seconds=3)
-        if not now:  # The keyboard is in no field. A click on the tab of the open screen would drop down its menu.
-            try:
-                self._click("TabItem", self.layout.top)
-                now = self._wait_for_screen(seconds=3)
-            except Stop as reason:
-                if "was found 0 times" not in str(reason):
-                    raise
-        if now != self.layout.name:
-            self._click("TabItem", self.layout.tab)
         self.name, self.type_over = self.layout.name, self.layout.type_over
-        until = time.time() + 8
-        while self._wait_for_screen(seconds=2) != self.name:
-            if time.time() > until:
-                raise Stop(f"the screen {self.name} did not open")
+        if not self._tab_is_open(self.layout.tab):
+            self._click("TabItem", self.layout.tab)
+            until = time.time() + 8
+            while not self._tab_is_open(self.layout.tab):
+                if time.time() > until:
+                    raise Stop(f"the screen {self.name} did not open")
+                time.sleep(0.3)
 
     def open_folder(self) -> None:
         self.layout = self.kind.pages[0]
@@ -115,7 +118,7 @@ class Screen(enter_form.Screen):
         """field -> value of the few fields that tell units apart: read by clicks, which is faster than Tab."""
         self.go_to_top()
         now, values = self.focus(), {}
-        ways = self.layout.beside.get(now.field, {})
+        ways = {now.field: (0, 0)} | self.layout.beside.get(now.field, {})
         if any(f not in ways or ways[f][1] > screens.STILL for f in self.kind.telling):
             raise Stop(f"the screen opened on field {now.field}, from which a unit cannot be told")
         points = self.places(ways)
@@ -154,7 +157,7 @@ def run(args, data, screen, ledger, report=print) -> int:
         if args.command == "resume" and not args.approved_by.strip():
             raise Stop("a person has to look at the unit first: --approved-by")
         names, heads = screen.units()
-        ours = [n for n, h in zip(names, heads) if k1.is_ours(h, pages[0], begun=True)]
+        ours = [n for n, h in zip(names, heads) if k1.is_ours(kind, h, pages[0], begun=True)]
         if len(ours) != 1:
             raise Stop(f"{len(ours)} units look like the one that was begun, expected one")
         screen.open_unit_named(ours[0])
@@ -172,13 +175,13 @@ def run(args, data, screen, ledger, report=print) -> int:
     if args.command == "type" and not args.approved_by.strip():
         raise Stop("a person has to approve the points above: --approved-by")
     names, heads = screen.units()
-    place, found = k1.find_unit(heads, pages[0])
+    place, found = k1.find_unit(kind, heads, pages[0])
     report(f"{len(names)} unit(s) in UltraTax. " + ("To add: a new one" if place is None else f"To fill in: unit {place + 1}"))
     enter_w2._show(found, report)
     readings = {}
     if place is not None:
         screen.open_unit_named(names[place])
-        for page in sorted({0, *k1.AMOUNT_PAGES}):
+        for page in range(len(kind.pages)):
             screen.show(page)
             readings[page] = screens.read(screen, kind.pages[page], pages.get(page, {}))
         k1.check_readings(kind, pages, readings)
@@ -191,7 +194,8 @@ def run(args, data, screen, ledger, report=print) -> int:
     report(f"Entry {entry} started.")
     if place is None:
         screen.show(0)
-        screen.add_unit()
+        if names:  # without any unit the folder shows a blank one
+            screen.add_unit()
     return _enter(screen, ledger, entry, kind, pages, report, readings)
 
 
@@ -202,7 +206,7 @@ def _enter(screen, ledger, entry, kind, pages, report, readings=None) -> int:
             values = (readings or {}).get(page) or screens.read(screen, kind.pages[page], entries)
             screens.enter(screen, kind.pages[page], entries, values, report)
         report("Leaving the unit and coming back:")
-        ours = screen.come_back(pages[0][k1.NAME].text)  # its EIN and person are read back below
+        ours = screen.come_back(pages[0][kind.head["name"]].text)  # its EIN and person are read back below
         if len(ours) != 1:
             raise Stop(f"{len(ours)} units have the name of this entity, expected one: verify looks at every unit")
         screen.open_unit_named(ours[0])

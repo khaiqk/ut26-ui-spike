@@ -49,7 +49,7 @@
 6. ANSWERED 2026-12-28 by the user: the client's data is made up.
 7. After visiting other screens Edit > Undo was disabled, though it had listed two changes before. Does leaving a
    screen save the changes and empty the list?
-8. What happens on clicking an empty folder form (Farm, K1 1041 ...)? It may create a unit.
+8. (answered for K1 1041: a blank screen, no unit until data is typed) What happens on clicking an empty folder form (Farm ...)?
 9. How does code reach a field that Tab skips (TSJ boxes, box 15 of the 1099-R, filled boxes on K1)? A click on its place, or a key that
    jumps to a position (status bar "Zip")?
 10. What do the statements behind the S buttons look like? Interest, sales and W-2 boxes 12 and 14 depend on them.

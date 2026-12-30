@@ -12,15 +12,23 @@ from spike.entries import Ledger
 from spike.interest import Stop
 from spike.w2 import Focus
 
-P, S = (json.loads(Path(f"samples/k1-{n}-fake.json").read_text(encoding="utf-8")) for n in ("1065", "1120s"))
-FIELDS = {i: sorted({k1.UNIT} | {f for boxes in k1.BOXES.values() for p, f in boxes.values() if p == i}
-                    | ({20007, 20009} if i == k1.ACTIVITY else set())
-                    | ({20008, *k1.QBI_FIELDS.values()} if i == k1.QBI else set())
-                    | ({*k1._HEAD, 20031, 20032} if i == 0 else set())) for i in range(7)}
+P, S, T = (json.loads(Path(f"samples/k1-{n}-fake.json").read_text(encoding="utf-8")) for n in ("1065", "1120s", "1041"))
+TSJ, EIN, NAME = 20001, 20002, 20007  # on K1
 
 
-def unit(**head):
-    made = {i: {f: "" for f in fields} for i, fields in FIELDS.items()}
+def fields_of(kind):
+    found = {i: {k1.UNIT} | {f for a, b in page.beside.items() for f in (a, *b)} for i, page in enumerate(kind.pages)}
+    for form, boxes in k1.BOXES.items():
+        for page, field in boxes.values() if k1.KINDS[form] is kind else ():
+            found[page].add(field)
+    found[0] |= set(kind.head.values())
+    for page, field in (kind.passive, kind.niit, (kind.qbi_page, kind.sstb), *((kind.qbi_page, f) for f in kind.qbi.values())):
+        found[page].add(field)
+    return {i: sorted(f) for i, f in found.items()}
+
+
+def unit(kind=k1.PASS, **head):
+    made = {i: {f: "" for f in fields} for i, fields in fields_of(kind).items()}
     made[0].update({int(k[1:]): v for k, v in head.items()})
     return made
 
@@ -31,7 +39,8 @@ OTHER = dict(_20001="T", _20002="07-9990000", _20007="ANOTHER ONE")
 class FakeScreen:
     """Tab passes by whatever is filled, except the unit number."""
 
-    def __init__(self, *units, breaks=None):
+    def __init__(self, *units, breaks=None, kind=k1.PASS):
+        self.kind, self.fields = kind, fields_of(kind)
         self.table, self.at, self.page, self.field, self.breaks, self.typed = list(units), 0, 0, k1.UNIT, breaks, []
         self.list_open, self.late = False, None
 
@@ -39,20 +48,22 @@ class FakeScreen:
 
     def units(self):
         self.page = 0
-        return [str(i) for i in range(len(self.table))], [{f: u[0][f] for f in k1.PASS.telling} for u in self.table]
+        return [str(i) for i in range(len(self.table))], [{f: u[0][f] for f in self.kind.telling} for u in self.table]
 
     def come_back(self, name):
-        return [str(i) for i, u in enumerate(self.table) if u[0][k1.NAME].casefold() == name.casefold()]
+        return [str(i) for i, u in enumerate(self.table) if u[0][self.kind.head["name"]].casefold() == name.casefold()]
 
     def open_unit_named(self, name):
         self.at, self.page = int(name), 0
 
     def add_unit(self):
-        self.table.append(unit())
+        self.table.append(unit(self.kind))
         self.at = len(self.table) - 1
 
     def show(self, page):
-        assert page == 0 or self.table[self.at][0][k1.EIN], "Data must be entered on input screen K1 before proceeding."
+        if not self.table:  # an empty folder shows a blank unit
+            self.add_unit()
+        assert page == 0 or self.table[self.at][0][20002], "Data must be entered on input screen K1 before proceeding."
         self.page, self.field = page, k1.UNIT
 
     def go_to_top(self):
@@ -66,12 +77,12 @@ class FakeScreen:
         if self.late == (self.page, self.field):  # this Tab is answered too late, once
             self.late = None
             return self.focus()
-        later = [f for f in FIELDS[self.page] if f > self.field and (self.page or f != k1.TSJ and not self.values[f])]
+        later = [f for f in self.fields[self.page] if f > self.field and (self.page or f not in (TSJ, *self.kind.head.values()) or f != TSJ and not self.values[f])]
         self.field = later[0] if later else self.field
         return self.focus()
 
     def places(self, offsets):
-        assert offsets == k1.PASS.pages[self.page].beside[self.field]
+        assert offsets == self.kind.pages[self.page].beside[self.field]
         return {f: (self.page, f) for f in offsets}
 
     def click_field(self, point, field):
@@ -87,8 +98,8 @@ class FakeScreen:
         if self.breaks == (self.page, field):
             raise Stop("the keyboard left")
         self.typed.append((self.page, field))
-        self.list_open = field == k1.TSJ and self.page == 0
-        self.values[field] = f"{int(text):,}" if self.page and text.lstrip("-").isdigit() else text
+        self.list_open = field == TSJ and self.page == 0
+        self.values[field] = f"{int(text):,}" if (self.page or field > 20027 and self.kind is k1.TRUST) and text.lstrip("-").isdigit() else text
         return self.values[field]
 
 
@@ -120,10 +131,16 @@ def test_a_form_goes_into_a_new_unit_once(go, data):
     assert len(screen.typed) == count
 
 
+def test_a_trust_goes_into_the_empty_folder_and_a_second_into_a_new_unit(go):
+    screen = FakeScreen(kind=k1.TRUST)
+    assert "is finished" in go(screen, "type", T) and len(screen.table) == 1
+    assert "is finished" in go(screen, "type", changed(T, ein="07-3336664", name="OTHER TRUST")) and len(screen.table) == 2
+
+
 def test_a_unit_without_amounts_is_filled_in(go):
     screen = FakeScreen(unit(**OTHER), unit(_20001="T", _20002="07-1114441", _20007="Sample Partners Four", _20013="NC"))
     assert "To fill in: unit 2" in go(screen, "type")
-    assert len(screen.table) == 2 and (0, k1.EIN) not in screen.typed
+    assert len(screen.table) == 2 and (0, EIN) not in screen.typed
 
 
 @pytest.mark.parametrize("page, field, value", ((k1.ACTIVITY, 20015, "24,000"), (k1.ACTIVITY, 20015, "5"),
@@ -179,7 +196,7 @@ def test_verify_finds_a_changed_figure(go):
 @pytest.mark.parametrize("data", (
     changed(boxes={"1": 5, "15A": 10}), changed(boxes={"5": -5}), changed(qbi={"other": 1}), changed(amended=True),
     changed(passive_code=None), changed(niit_code=None), changed(partner_type=None), changed(S, partner_type=1),
-    changed(recipient="X"), changed(name=""), changed(zip=""), changed(capital=5), changed(form="K-1 1041")))
+    changed(recipient="X"), changed(name=""), changed(zip=""), changed(capital=5), changed(form="K-1 990"), changed(T, partner_type=1), changed(T, boxes={"6": -5}), changed(T, qbi={"royalty": 5})))
 def test_what_cannot_be_placed_refuses_the_whole_form(data):
     with pytest.raises(Stop):
         k1.load(data, "TEST01")

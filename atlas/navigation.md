@@ -1,7 +1,7 @@
 # Navigation
 
 Read on 2026-12-28, federal (US) input screens of one 1040 client. Looks are under `sessions/looks/`.
-25 of 31 folders were opened. Not opened: Farm, Farm Rental, K1 1041, Accounting Change, 5471, 8858 (below).
+26 of 31 folders were opened. Not opened: Farm, Farm Rental, Accounting Change, 5471, 8858 (below).
 The state tabs NC and VA were not opened either.
 
 ## Path to an input screen
@@ -20,7 +20,7 @@ The state tabs NC and VA were not opened either.
 | SSA-1099 | Retirement | SSA-1099 | Social Security, Tier 1 Railroad Retirement Benefits | yes |
 | 1098 | Itemized Deductions | MortgInt (or A, section Interest; which one is a tax question) | Home Mortgage Interest | yes |
 | K-1 (1065, 1120S) | K1 1065, 1120S, then the unit | K1, K1-2 ... K1-7 | Schedule K-1, 1065/1120S | K1, K1-2 |
-| K-1 (1041) | K1 1041 | not known | not known | no |
+| K-1 (1041) | K1 1041, then the unit | K1T, K1T-2, K1T-3, K1TQBI | Schedule K-1, 1041 | K1T |
 | 1099-MISC, -NEC, -K, -C, W-2G | Income | 1099M, 1099NEC, 1099K, 1099C, W2G | not read | no |
 
 On B&D, interest and dividends are amounts with an "S" button beside them, not one screen per payer.
@@ -64,8 +64,8 @@ Status bar text 2 names the open unit; without a unit it shows a description of 
 1099R, SSA-1099 and Broker showed an empty input screen, ready to type in. Looking did not create a unit: the 1099R tab had
 no data mark after leaving. Guess: the unit comes into being with the first value typed.
 
-A folder form without any unit (Farm, Farm Rental, K1 1041, Accounting Change, 5471, 8858) was **not** clicked:
-it might create a unit or ask for one. For a person to decide.
+A folder form without any unit (Farm, Farm Rental, Accounting Change, 5471, 8858) was **not** clicked.
+K1 1041 was, on 2026-12-30: it showed a blank screen and created nothing until data was typed.
 
 ## Marks (screenshots only)
 

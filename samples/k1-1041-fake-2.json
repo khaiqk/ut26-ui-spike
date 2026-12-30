@@ -1,0 +1,20 @@
+{
+ "note": "Made up. The prefix 07 is not one the IRS assigns.",
+ "form": "K-1 1041",
+ "year": 2026,
+ "recipient": "T",
+ "ein": "07-6665556",
+ "name": "DEMO ESTATE TWO",
+ "state": "NC",
+ "passive_code": 3,
+ "niit_code": 2,
+ "final": true,
+ "boxes": {
+  "1": 90,
+  "2a": 260,
+  "2b": 200,
+  "11A": 750,
+  "11C": 1200,
+  "11D": 3400
+ }
+}

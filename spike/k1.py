@@ -1,4 +1,4 @@
-"""Enter a Schedule K-1 of Form 1065 or 1120S: one unit of the folder, spread over several input screens.
+"""Enter a Schedule K-1 of Form 1065, 1120S or 1041: one unit of the folder, spread over several input screens.
 
 No UltraTax in here. What is on each screen is typed and compared by screens.py. Losses are typed with a minus sign.
 Whether the activity is passive and whether it counts for the net investment income tax is not on a K-1: a person has
@@ -12,35 +12,62 @@ from spike.interest import Stop, amount_text
 from spike.screens import Layout, compare
 from spike.w2 import TEXT, Entry
 
-FOLDER = "K1 1065, 1120S"
 UNIT = 20000
 
 
 @dataclass(frozen=True)
 class Kind:
+    """One folder. A place is (number of the page, field)."""
     folder: str
     pages: tuple     # the layouts, the head of the unit first
-    telling: tuple   # fields of the first page that tell units apart
+    head: dict       # what the head is made of -> field on the first page
+    passive: tuple   # place of the passive activity code
+    niit: tuple      # place of the code for the net investment income tax
+    qbi_page: int
+    qbi: dict        # figure of the section 199A statement -> field
+    sstb: int        # field on the same page
+
+    @property
+    def telling(self) -> tuple:
+        """The fields that tell units apart."""
+        return self.head["ein"], self.head["person"]
 
 
-# From the unit number, on which K1 opens, to the fields of the head. Tab passes by them once they are filled.
-_HEAD = {20001: (-7, 40), 20002: (-885, 40), 20007: (-625, 81), 20013: (-17, 81), 20015: (-7, 242), 20016: (4, 282),
-         20020: (-333, 524), 20021: (-490, 565), 20022: (-247, 565), 20023: (-72, 565)}
+def _page(folder, name, top, **more):
+    return Layout(name=name, folder=folder, tab=name, top=top, **({"ignore": (UNIT,)} | more))
 
 
-def _page(name, top, **more):
-    return Layout(name=name, folder=FOLDER, tab=name, top=top, **({"ignore": (UNIT,)} | more))
+# From the unit number, on which the first screen opens, to the fields of the head. Tab passes by them once filled.
+_PASS_HEAD = {20001: (-7, 40), 20002: (-885, 40), 20007: (-625, 81), 20013: (-17, 81), 20015: (-7, 242), 20016: (4, 282),
+              20020: (-333, 524), 20021: (-490, 565), 20022: (-247, 565), 20023: (-72, 565)}
+_TRUST_HEAD = {20001: (-7, 40), 20002: (-988, 40), 20003: (-728, 81), 20004: (-17, 81), 20006: (-332, 201),
+               20007: (-489, 242), 20008: (-247, 242), 20009: (-72, 242), 20017: (-7, 484), 20021: (4, 605)}
+_P, _T = "K1 1065, 1120S", "K1 1041"
 
-
-TSJ, EIN, NAME = 20001, 20002, 20007
-PASS = Kind(FOLDER, (
-    _page("K1", "General Info", beside={UNIT: _HEAD, 20032: {20031: (444, -80)}, 20033: {20031: (89, -80)}}), 
-    _page("K1-2", "Activity Info", beside={UNIT: {20007: (-7, 242), 20009: (-7, 323)}}), _page("K1-3", "Deductions"),
-    _page("K1-4", "SE Earnings"), _page("K1-5", "AMT"), _page("K1-6", "Other Info"),
-    _page("K1QBI", "QBI Info", ignore=(UNIT, 20001, 20002))), (EIN, TSJ))
+PASS = Kind(_P, (
+    _page(_P, "K1", "General Info",
+          beside={UNIT: _PASS_HEAD, 20032: {20031: (444, -80)}, 20033: {20031: (89, -80)}}),
+    _page(_P, "K1-2", "Activity Info", beside={UNIT: {20007: (-7, 242), 20009: (-7, 323)}}),
+    _page(_P, "K1-3", "Deductions"), _page(_P, "K1-4", "SE Earnings"), _page(_P, "K1-5", "AMT"),
+    _page(_P, "K1-6", "Other Info"), _page(_P, "K1QBI", "QBI Info", ignore=(UNIT, 20001, 20002))),
+    {"person": 20001, "ein": 20002, "name": 20007, "state": 20013, "entity": 20015, "final": 20016, "address": 20020,
+     "city": 20021, "address_state": 20022, "zip": 20023, "partner_type": 20031},
+    passive=(1, 20007), niit=(1, 20009), qbi_page=6,
+    qbi={"ordinary": 20009, "rental": 20010, "other_rental": 20011, "royalty": 20012, "section_1231": 20013,
+         "section_179": 20016, "w2_wages": 20019, "ubia": 20020}, sstb=20008)
 _, ACTIVITY, DEDUCT, SELF, BASIS, OTHER, QBI = range(7)
-AMOUNT_PAGES = (ACTIVITY, DEDUCT, SELF, BASIS, OTHER, QBI)
-PASSIVE_CODE, NIIT_CODE = 20007, 20009   # on K1-2
+
+TRUST = Kind(_T, (
+    _page(_T, "K1T", "General Info", beside={UNIT: _TRUST_HEAD, 20002: {  # it opens on the EIN while that is blank
+        f: (x + 988, y - 40) for f, (x, y) in _TRUST_HEAD.items() if f != 20002}}),
+    *(_page(_T, name, top, ignore=(UNIT, 20001, 20002))  # shown there again, grey: person and name
+      for name, top in (("K1T-2", "Deducts/Pref"), ("K1T-3", "Credits"), ("K1TQBI", "QBI")))),
+    {"person": 20001, "ein": 20002, "name": 20003, "state": 20004, "final": 20021, "address": 20006, "city": 20007,
+     "address_state": 20008, "zip": 20009},
+    passive=(2, 20033), niit=(0, 20017), qbi_page=3,
+    qbi={"ordinary": 20009, "rental": 20010, "other_rental": 20011, "section_1231": 20012, "section_179": 20013,
+         "w2_wages": 20016, "ubia": 20017}, sstb=20008)
+KINDS = {"K-1 1065": PASS, "K-1 1120S": PASS, "K-1 1041": TRUST}
 
 # box -> (page, field). A box that is not here refuses the whole form.
 BOXES = {
@@ -59,16 +86,20 @@ BOXES = {
         "8a": (ACTIVITY, 20033), "8b": (ACTIVITY, 20035), "8c": (ACTIVITY, 20037), "9": (ACTIVITY, 20039),
         "10a": (ACTIVITY, 20041), "11": (DEDUCT, 20011), "12a": (DEDUCT, 20013), "12h": (DEDUCT, 20025),
         "16b": (BASIS, 20042), "16c": (BASIS, 20044), "16d": (BASIS, 20050), "17b": (OTHER, 20009)},
+    "K-1 1041": {
+        "1": (0, 20028), "2a": (0, 20029), "2b": (0, 20030), "3": (0, 20031), "4a": (0, 20033), "4b": (0, 20037),
+        "4c": (0, 20039), "5": (0, 20043), "6": (0, 20045), "7": (0, 20047), "8": (0, 20049), "9a": (0, 20051),
+        "9b": (0, 20053), "9c": (0, 20055),
+        "10": (1, 20006), "11a": (1, 20008), "11b": (1, 20010), "11c": (1, 20012), "11d": (1, 20014),
+        "11e": (1, 20016), "11f": (1, 20018), "12a": (1, 20020), "13a": (1, 20042), "13b": (1, 20045),
+        "14f": (1, 20054), "14h": (1, 20057)},
 }
 # Investment income: UltraTax adds it up itself, so it is only told to the person.
-WORKED_OUT = {"K-1 1065": "20a", "K-1 1120S": "17a"}
+WORKED_OUT = {"K-1 1065": "20a", "K-1 1120S": "17a", "K-1 1041": "14e"}
 LOSSES = {"K-1 1065": {"1", "2", "3", "7", "8", "9a", "9b", "10", "11a", "14a"},
-          "K-1 1120S": {"1", "2", "3", "6", "7", "8a", "8b", "9", "10a"}}
-# The figures of the section 199A statement (code 20Z or 17V), on K1QBI.
-QBI_FIELDS = {"ordinary": 20009, "rental": 20010, "other_rental": 20011, "royalty": 20012, "section_1231": 20013,
-              "section_179": 20016, "w2_wages": 20019, "ubia": 20020}
+          "K-1 1120S": {"1", "2", "3", "6", "7", "8a", "8b", "9", "10a"}, "K-1 1041": {"12a", "14h"}}
 QBI_LOSSES = {"ordinary", "rental", "other_rental", "royalty", "section_1231"}
-ENTITY = {"K-1 1065": "1", "K-1 1120S": "2"}
+ENTITY = {"K-1 1065": "1", "K-1 1120S": "2"}  # an estate or trust has a folder of its own
 KNOWN = {"form", "year", "recipient", "ein", "name", "address", "city", "address_state", "zip", "state", "partner_type",
          "passive_code", "niit_code", "final", "amended", "boxes", "qbi", "sstb", "note", "corrected"}
 
@@ -76,7 +107,7 @@ KNOWN = {"form", "year", "recipient", "ein", "name", "address", "city", "address
 def load(data: dict, client: str) -> tuple:
     """(Form, Kind, {page: {field: Entry}}, findings). Refuses anything it cannot place."""
     kind, unknown = data.get("form"), set(data) - KNOWN
-    if kind not in BOXES or unknown:
+    if kind not in KINDS or unknown:
         raise Stop(f"nothing is agreed for: {', '.join(sorted(unknown)) or kind}")
     if data.get("corrected") or data.get("amended"):
         raise Stop("an amended K-1 replaces an earlier one: a person has to enter it")
@@ -84,15 +115,16 @@ def load(data: dict, client: str) -> tuple:
         raise Stop("the recipient has to be T, S or J")
     if str(data.get("passive_code", "")) not in ("1", "2", "3", "4") or str(data.get("niit_code", "")) not in ("1", "2"):
         raise Stop("a person has to say passive_code (1 to 4) and niit_code (1 or 2): a K-1 does not")
+    place = KINDS[kind]
     partner = str(data.get("partner_type", ""))
     if (partner in ("1", "2")) != (kind == "K-1 1065"):
-        raise Stop("partner_type is 1 (general) or 2 (limited) on a 1065, and absent on an 1120S")
+        raise Stop("partner_type is 1 (general) or 2 (limited) on a 1065, and absent otherwise")
     boxes, qbi, findings = clean_amounts(data["boxes"]), clean_amounts(data.get("qbi") or {}), []
     told = boxes.pop(WORKED_OUT[kind], None)
     if told is not None:
         findings.append(ein_check.Finding(ein_check.REVIEW, "worked-out", f"box {WORKED_OUT[kind].upper()} is not typed: "
-                                          f"compare {amount_text(told)} with what UltraTax works out on K1-6"))
-    missing = set(boxes) - set(BOXES[kind]) | set(qbi) - set(QBI_FIELDS)
+                                          f"compare {amount_text(told)} with what UltraTax works out"))
+    missing = set(boxes) - set(BOXES[kind]) | set(qbi) - set(place.qbi)
     if missing:
         raise Stop(f"no agreed field for {', '.join(sorted(missing))}, so the form is not entered at all")
     below = {b for b, c in boxes.items() if c < 0} - LOSSES[kind] | {b for b, c in qbi.items() if c < 0} - QBI_LOSSES
@@ -108,56 +140,59 @@ def load(data: dict, client: str) -> tuple:
         if text:
             pages.setdefault(page, {})[field] = Entry(field, label, sort, text)
 
-    add(0, TSJ, "T, S, J", data["recipient"])
-    add(0, EIN, "EIN", ein_check.normalize(data["ein"]), "ein")
-    add(0, NAME, "Name of entity", data["name"])
-    add(0, 20013, "State", data.get("state"))
-    add(0, 20015, "Type of entity", ENTITY[kind])
-    add(0, 20016, "Final K-1", "X" if data.get("final") else "", "tick")
-    add(0, 20020, "Address", data.get("address"))
-    add(0, 20021, "City", data.get("city"))
-    add(0, 20022, "State of the address", data.get("address_state"))
-    add(0, 20023, "Zip", data.get("zip"), "digits")
-    add(0, 20031, "Type of partner", partner)
-    if EIN not in pages[0] or NAME not in pages[0]:
+    head = place.head
+    add(0, head["person"], "T, S, J", data["recipient"])
+    add(0, head["ein"], "EIN", ein_check.normalize(data["ein"]), "ein")
+    add(0, head["name"], "Name of entity", data["name"])
+    add(0, head["state"], "State", data.get("state"))
+    if kind in ENTITY:
+        add(0, head["entity"], "Type of entity", ENTITY[kind])
+        add(0, head["partner_type"], "Type of partner", partner)
+    add(0, head["final"], "Final K-1", "X" if data.get("final") else "", "tick")
+    add(0, head["address"], "Address", data.get("address"))
+    add(0, head["city"], "City", data.get("city"))
+    add(0, head["address_state"], "State of the address", data.get("address_state"))
+    add(0, head["zip"], "Zip", data.get("zip"), "digits")
+    if not {head["ein"], head["name"]} <= set(pages[0]):
         raise Stop("the EIN or the name of the entity is missing")
-    if 20021 in pages[0] and not {20022, 20023} <= set(pages[0]):
+    if head["city"] in pages[0] and not {head["address_state"], head["zip"]} <= set(pages[0]):
         raise Stop("a city without its state and zip: UltraTax fills both in from the city, so they have to be compared")
-    add(ACTIVITY, PASSIVE_CODE, "Passive activity code", data["passive_code"])
-    add(ACTIVITY, NIIT_CODE, "Net investment income tax code", data["niit_code"])
+    add(*place.passive, "Passive activity code", data["passive_code"])
+    add(*place.niit, "Net investment income tax code", data["niit_code"])
     for box, cents in boxes.items():
         if abs(cents) >= 50:
             page, field = BOXES[kind][box]
             add(page, field, f"Box {box.upper()}", amount_text(cents), "amount")
     for name, cents in qbi.items():
         if abs(cents) >= 50:
-            add(QBI, QBI_FIELDS[name], f"QBI {name}", amount_text(cents), "amount")
+            add(place.qbi_page, place.qbi[name], f"QBI {name}", amount_text(cents), "amount")
     if data.get("sstb"):
-        add(QBI, 20008, "Specified service business", "X", "tick")
-    if "13h" in boxes or "12h" in boxes:
+        add(place.qbi_page, place.sstb, "Specified service business", "X", "tick")
+    if kind in ENTITY and ("13h" in boxes or "12h" in boxes):
         findings.append(ein_check.Finding(ein_check.REVIEW, "interest", "investment interest goes to Schedule A, not Schedule E"))
     form = Form(client=client, year=data["year"], form=kind, ein=data["ein"], recipient=data["recipient"],
                 amounts={**data["boxes"], **{f"qbi {k}": v for k, v in (data.get("qbi") or {}).items()}}, name=data["name"])
-    return form, PASS, dict(sorted(pages.items())), findings
+    return form, place, dict(sorted(pages.items())), findings
 
 
-def is_ours(head: dict, entries: dict, begun=False) -> bool:
+def is_ours(kind: Kind, head: dict, entries: dict, begun=False) -> bool:
     """Whether a unit, by its telling fields, is of the same entity and person. `begun`: T, S, J may still be blank."""
-    person = head.get(TSJ, "").strip()
-    return ein_check.normalize(head.get(EIN, "")) == entries[EIN].text and \
-        (person == entries[TSJ].text or begun and not person)
+    ein, person = (head.get(f, "").strip() for f in kind.telling)
+    return ein_check.normalize(ein) == entries[kind.telling[0]].text and \
+        (person == entries[kind.telling[1]].text or begun and not person)
 
 
-def find_unit(units: list, entries: dict) -> tuple:
+def find_unit(kind: Kind, units: list, entries: dict) -> tuple:
     """(place of the unit of this entity and person, or None, findings). `units`: the telling fields of each."""
     findings, ours = [], []
+    ein, person = kind.telling
     for place, head in enumerate(units):
-        if ein_check.normalize(head.get(EIN, "")) is None:
+        if ein_check.normalize(head.get(ein, "")) is None:
             findings.append(ein_check.Finding(ein_check.STOP, "no-ein", f"unit {place + 1} has no EIN: a person has to look"))
-        elif is_ours(head, entries):
+        elif is_ours(kind, head, entries):
             ours.append(place)
-        elif is_ours(head | {TSJ: ""}, entries, begun=True):
-            how = ein_check.REVIEW if head.get(TSJ, "").strip() else ein_check.STOP
+        elif is_ours(kind, head | {person: ""}, entries, begun=True):
+            how = ein_check.REVIEW if head.get(person, "").strip() else ein_check.STOP
             findings.append(ein_check.Finding(how, "same-entity", f"unit {place + 1} is this entity for another or no person"))
     if len(ours) > 1:
         raise Stop("several units are of this entity and person: a person has to choose")
