@@ -2,7 +2,7 @@
 
 No UltraTax in here. What is on each screen is typed and compared by screens.py. Losses are typed with a minus sign.
 Whether the activity is passive and whether it counts for the net investment income tax is not on a K-1: a person has
-to put both into the data, and the basis if it is to be entered. At-risk limits are not entered at all.
+to put both into the data, and the basis and the at-risk amount if they are to be entered.
 Some boxes are lines of a statement instead of fields: PARTS and LINES.
 """
 from dataclasses import dataclass, field, replace
@@ -78,7 +78,7 @@ PASS = Kind(_P, (
     _page(_P, "K1-3", "Deductions"), _page(_P, "K1-4", "SE Earnings"), _page(_P, "K1-5", "AMT"),
     _page(_P, "K1-6", "Other Info"), _page(_P, "K1QBI", "QBI Info", ignore=(UNIT, 20001, 20002)),
     _page(_P, "K1-7", "QBID"), _page(_P, "1116", "General Info", beside=_COUNTRY), _page(_P, "PBasis1", "Increases"),
-    _page(_P, "SBasis1", "Stock Basis")),
+    _page(_P, "SBasis1", "Stock Basis"), _page(_P, "6198", "At-Risk")),
     {"person": 20001, "ein": 20002, "name": 20007, "state": 20013, "entity": 20015, "final": 20016, "address": 20020,
      "city": 20021, "address_state": 20022, "zip": 20023, "partner_type": 20031},
     passive=(1, 20007), niit=(1, 20009), qbi_page=6,
@@ -89,7 +89,7 @@ PASS = Kind(_P, (
         "other deductions": Part(2, _sheet(20074, "Description", {"amount": "Amount"}, "Type Code"), 20072, (10, 40)),
         "credits": Part(3, _CREDITS, button="Credits"),
         "recapture": Part(5, _RECAPTURE, 20012, (0, 81))}, common=8)
-_, ACTIVITY, DEDUCT, SELF, BASIS, OTHER, QBI, REIT, FOREIGN, PARTNER, SHAREHOLDER = range(11)
+_, ACTIVITY, DEDUCT, SELF, BASIS, OTHER, QBI, REIT, FOREIGN, PARTNER, SHAREHOLDER, AT_RISK = range(12)
 
 TRUST = Kind(_T, (
     _page(_T, "K1T", "General Info", beside={UNIT: _TRUST_HEAD, 20002: {  # it opens on the EIN while that is blank
@@ -205,6 +205,10 @@ BASIS_AMOUNT = {
                      "nonrecourse_begin": 20026, "qualified_begin": 20028, "recourse_begin": 20030}),
     "K-1 1120S": (10, {"beginning": 20020, "beginning_amt": 20023, "contributions": 20026})}
 ACQUIRED = {"original": 20009, "purchased": 20010, "inherited": 20011, "gift": 20012}
+# Screen 6198, from a person. AMT does not follow from the regular amounts there: blank counts as nothing at risk.
+RISK_CODE = 20007  # 1 adjusted basis (simplified), 2 investment in the activity, 3 line 19b of last year's form (both detailed)
+RISK_AMOUNT = {"beginning": 20009, "beginning_amt": 20010, "increase": 20021, "increase_amt": 20022,
+               "decrease": 20025, "decrease_amt": 20026}  # the changes are those since the end of last year
 # Investment income: UltraTax adds it up itself, so it is only told to the person.
 WORKED_OUT = {"K-1 1065": "20a", "K-1 1120S": "17a", "K-1 1041": "14e"}
 LOSSES = {"K-1 1065": {"1", "2", "3", "7", "8", "9a", "9b", "10", "11a", "14a"},
@@ -220,7 +224,7 @@ QBI_LOSSES = {"ordinary", "rental", "other_rental", "royalty", "section_1231"}
 ENTITY = {"K-1 1065": "1", "K-1 1120S": "2"}  # an estate or trust has a folder of its own
 KNOWN = {"form", "year", "recipient", "ein", "name", "address", "city", "address_state", "zip", "state", "partner_type",
          "passive_code", "niit_code", "final", "amended", "boxes", "qbi", "sstb", "note", "corrected", "person",
-         "details", "person_handles", "foreign", "basis"}
+         "details", "person_handles", "foreign", "basis", "at_risk"}
 
 
 def load(data: dict, client: str) -> tuple:
@@ -303,14 +307,17 @@ def load(data: dict, client: str) -> tuple:
             add(place.qbi_page, place.qbi[name], f"QBI {name}", amount_text(cents), "amount")
     if reit >= 50:
         add(*place.reit, "Section 199A REIT dividends", amount_text(reit), "amount")
-    for page, field_, label, text, sort in _foreign(kind, foreign_tax, data) + _basis(kind, data):
+    for page, field_, label, text, sort in _foreign(kind, foreign_tax, data) + _basis(kind, data) + _at_risk(kind, data):
         add(page, field_, label, text, sort)
     if foreign_tax:
         findings.append(ein_check.Finding(ein_check.REVIEW, "foreign", "UltraTax writes the description of the foreign income after "
                                           "its category: a person has to look at it, and whether a Form 1116 is needed"))
     if data.get("basis"):
         findings.append(ein_check.Finding(ein_check.REVIEW, "basis", "UltraTax will limit losses by this basis: a person has to "
-                                          "check it against last year's worksheet; at-risk is not entered"))
+                                          "check it against last year's worksheet" + ("" if data.get("at_risk") else "; at-risk is not entered")))
+    if data.get("at_risk"):
+        findings.append(ein_check.Finding(ein_check.REVIEW, "at-risk", "UltraTax will limit losses by this amount at risk: a person "
+                                          "has to check it. Losses carried over from last year are not typed"))
     if kind in ENTITY and GIFTS & set(boxes):
         findings.append(ein_check.Finding(ein_check.REVIEW, "gift", "gifts of property: a person has to look whether a Form 8283 is needed"))
     if data.get("sstb"):
@@ -319,7 +326,8 @@ def load(data: dict, client: str) -> tuple:
         findings.append(ein_check.Finding(ein_check.REVIEW, "interest", "investment interest goes to Schedule A, not Schedule E"))
     form = Form(client=client, year=data["year"], form=kind, ein=data["ein"], recipient=data["recipient"],
                 amounts={**data["boxes"], **{f"qbi {k}": v for k, v in (data.get("qbi") or {}).items()},
-                         **{f"basis {k}": v for k, v in (data.get("basis") or {}).items() if k != "acquired"}}, name=data["name"])
+                         **{f"basis {k}": v for k, v in (data.get("basis") or {}).items() if k != "acquired"},
+                         **{f"at-risk {k}": v for k, v in (data.get("at_risk") or {}).items() if k != "code"}}, name=data["name"])
     return form, place, dict(sorted(pages.items())), lines, findings
 
 
@@ -368,6 +376,22 @@ def _basis(kind: str, data: dict) -> list:
     if acquired:
         ticks.append((page, ACQUIRED[acquired], f"Basis: {acquired}", "X", "tick"))
     return ticks + [(page, fields[k], f"Basis: {k}", amount_text(c), "amount") for k, c in amounts.items() if abs(c) >= 50]
+
+
+def _at_risk(kind: str, data: dict) -> list:
+    """(page, field, label, text, sort) of the screen 6198."""
+    given = dict(data.get("at_risk") or {})
+    if not given:
+        return []
+    code, amounts = str(given.pop("code", "")), clean_amounts(given)
+    if kind not in ENTITY or code not in ("1", "2", "3") or not {"beginning", "beginning_amt"} <= set(given) or set(given) - set(RISK_AMOUNT):
+        raise Stop(f"at_risk is for a 1065 or 1120S and needs code (1 to 3), beginning and beginning_amt (0 if none), and may have {', '.join(RISK_AMOUNT)}")
+    if any(c < 0 for c in amounts.values()):
+        raise Stop("at_risk: no amount there is negative")
+    if code == "1" and len(given) > 2:
+        raise Stop("at_risk: increases and decreases belong to the detailed computation, code 2 or 3")
+    return [(AT_RISK, RISK_CODE, "At risk: code", code, "text")] + [
+        (AT_RISK, RISK_AMOUNT[k], f"At risk: {k}", amount_text(c), "amount") for k, c in amounts.items() if c >= 50]
 
 
 def _left_to_person(kind: str, names: list, filled: set) -> list:

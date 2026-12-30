@@ -33,6 +33,7 @@ def fields_of(kind):
         for page, fields in k1.BASIS_AMOUNT.values():
             found[page] |= {k1.CALCULATE, *fields.values()}
         found[k1.SHAREHOLDER] |= set(k1.ACQUIRED.values())
+        found[k1.AT_RISK] |= {k1.RISK_CODE, *k1.RISK_AMOUNT.values()}
     for page, field in (kind.passive, kind.niit, kind.reit, (kind.qbi_page, kind.sstb), *((kind.qbi_page, f) for f in kind.qbi.values())):
         found[page].add(field)
     return {i: sorted(f) for i, f in found.items()}
@@ -395,3 +396,36 @@ def test_a_loan_repaid_has_its_field_and_is_told():
     data = json.loads((Path(__file__).parents[1] / "samples" / "k1-1120s-fake-6.json").read_text("utf-8"))
     pages, findings = k1.load(data, "TEST01")[2], k1.load(data, "TEST01")[4]
     assert pages[k1.BASIS][20052].text == "450" and "loan" in {f.code for f in findings}
+
+
+def test_at_risk_has_a_screen_of_its_own(go):
+    data = json.loads(Path("samples/k1-1065-fake-7.json").read_text(encoding="utf-8"))
+    screen = FakeScreen(kind=k1.KINDS[data["form"]])
+    assert "is finished" in go(screen, "type", data)
+    assert {f for p, f in screen.typed if p == k1.AT_RISK} == {20007, 20009, 20010, 20021, 20022, 20025, 20026}
+
+
+@pytest.mark.parametrize("base, risk", (
+    (T, {"code": 1, "beginning": 5, "beginning_amt": 5}), (P, {"code": 4, "beginning": 5, "beginning_amt": 5}),
+    (P, {"code": 1, "beginning": 5}), (P, {"code": 1, "beginning": 5, "beginning_amt": 5, "increase": 1}),
+    (S, {"code": 2, "beginning": -5, "beginning_amt": 5}), (S, {"code": 2, "beginning": 5, "beginning_amt": 5, "loans": 1})))
+def test_an_unclear_amount_at_risk_refuses_the_form(base, risk):
+    with pytest.raises(Stop, match="at_risk"):
+        k1.load(changed(base, at_risk=risk), "TEST01")
+
+
+@pytest.mark.parametrize("opens_at, clicks", ((1, 1), (2, 2), (3, 2)))
+def test_a_missed_click_on_add_unit_is_seen(monkeypatch, opens_at, clicks):
+    clock, pressed = [0], []
+    monkeypatch.setattr(script.time, "time", lambda: clock[0])
+    monkeypatch.setattr(script.time, "sleep", lambda s: clock.__setitem__(0, clock[0] + s))
+    monkeypatch.setattr(script.Screen.__mro__[1], "add_unit", lambda self: pressed.append(1))
+    screen = object.__new__(script.Screen)
+    screen.kind = k1.PASS
+    screen.focus = lambda: Focus(20002, "" if len(pressed) >= opens_at else "07-1231234")
+    if opens_at > 2:
+        with pytest.raises(Stop, match="no unit was added"):
+            screen.add_unit()
+    else:
+        screen.add_unit()
+    assert len(pressed) == clicks

@@ -54,6 +54,22 @@ class Screen(enter_form.Screen):
             time.sleep(0.5)
         return []
 
+    def add_unit(self) -> None:
+        """Add a unit. UltraTax sometimes misses the click, and the last unit then stays open; a new one opens on its
+        blank EIN. The tree does not tell: it lists a unit only once something was typed."""
+        for _ in range(2):
+            super().add_unit()
+            until = time.time() + 8  # a second click on a blank new unit adds nothing
+            while time.time() < until:
+                if self._is_new():
+                    return
+                time.sleep(0.5)
+        raise Stop("no unit was added: nothing was typed")
+
+    def _is_new(self) -> bool:
+        now = self.focus()
+        return now.field == self.kind.head["ein"] and not now.value.strip()
+
     def open_unit_named(self, name: str) -> None:
         """Open the unit from the tree, on its first screen."""
         self.show(0)

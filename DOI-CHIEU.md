@@ -1,6 +1,6 @@
 # Bảng đối chiếu trên Form View
 
-Soạn 2026-12-30. Cộng từ các form giả đã nhập vào client thử (48 form, trừ SSA-1099 của S đã xóa). Đây là số **do các form giả đóng góp**, tính từ dữ liệu
+Soạn 2026-12-30. Cộng từ các form giả đã nhập vào client thử (49 form, trừ SSA-1099 của S đã xóa). Đây là số **do các form giả đóng góp**, tính từ dữ liệu
 nhập, chưa ai so với tờ khai. Client còn dữ liệu năm trước (Business, Rent & Royalty, IRA...), nên tổng của một dòng có
 thể lớn hơn. Khi lệch, so theo từng payer ở phần "Gồm".
 
@@ -20,7 +20,7 @@ Tên dòng theo mẫu 2025; mẫu 2026 có thể đổi số dòng, nên tìm th
 | [ ] | Schedule C, statutory employee | **55,000** | TEST EMPLOYER ONE: form giả đánh dấu Statutory employee, nên thường không vào dòng wages. Nếu wages là 387,500 (đã xóa unit 3) thì UltraTax đã đưa cả số này vào đó |
 | [ ] | 1040, thuế khấu trừ từ W-2 (25a) | **40,900** | 2,900 + 7,100 + 6,000 + 5,200 + 9,100 + 2,900 + 4,100 + 3,600 |
 | [ ] | 1040, thuế khấu trừ từ 1099 (25b) | **4,121** | INT 207 + 60; DIV 348; 1099-G 520 + 315 + 90; consolidated 181; SSA của T 2,400. Nếu tính cả SSA của S: 5,421 |
-| [ ] | Schedule B, interest (2b) | **8,592** | TRIAL PREMIUM TRUST 1,075 - 60 bond premium (**nếu tổng là 8,712 thì UltraTax đã cộng 60 thay vì trừ: báo lại**); TRIAL BOND BANK 855 (gồm 215 trái phiếu chính phủ); TRIAL BROKERAGE TWO 255 (gồm 160); Ngân hàng có sẵn 1,234; SAMPLE SAVINGS BANK 842; DEMO CREDIT UNION 1,508; SAMPLE BROKERAGE ONE 310 + 75 + 128; TRIAL BROKERAGE SIX 85; K-1 1065 210 + 35 + 90 + 110 + 210; K-1 1120S 95 + 60 + 35 + 130 + 310 + 40; K-1 1041 420 + 90 + 310 + 140 |
+| [ ] | Schedule B, interest (2b) | **8,647** | TRIAL PREMIUM TRUST 1,075 - 60 bond premium (**nếu tổng là 8,767 thì UltraTax đã cộng 60 thay vì trừ: báo lại**); TRIAL BOND BANK 855 (gồm 215 trái phiếu chính phủ); TRIAL BROKERAGE TWO 255 (gồm 160); Ngân hàng có sẵn 1,234; SAMPLE SAVINGS BANK 842; DEMO CREDIT UNION 1,508; SAMPLE BROKERAGE ONE 310 + 75 + 128; TRIAL BROKERAGE SIX 85; K-1 1065 210 + 35 + 90 + 110 + 210 + 55; K-1 1120S 95 + 60 + 35 + 130 + 310 + 40; K-1 1041 420 + 90 + 310 + 140 |
 | [ ] | Schedule B, ordinary dividends (3b) | **13,400** | TRIAL WORLD FUND 1,450; TRIAL BROKERAGE TWO 780; TRIAL BROKERAGE FIVE 460; SAMPLE INDEX FUND 2,500; DEMO EQUITY FUND 980; SAMPLE BROKERAGE ONE 1,500 + 640 + 910; K-1 1065 400 + 260 + 640; K-1 1120S 160 + 220; K-1 1041 1,300 + 260 + 420 + 520 |
 | [ ] | 1040, qualified dividends (3a) | **10,140** | 1,100; 640; 300; 1,800 + 980; 900 + 500 + 700; 300 + 180; 120 + 150; 1,100 + 200 + 300; K-1 TRIAL WORLD PARTNERS 480, TRUST 390 |
 | [ ] | 1040, tax-exempt interest (2a) | **1,360** | TRIAL BOND BANK 500 (530 - 30 premium); TRIAL WORLD FUND 260; TRIAL BROKERAGE TWO 210 + 145; K-1 TRIAL CREDIT PARTNERS 95, CORP 70, TRUST 80 |
@@ -51,7 +51,7 @@ FUND C và TRIAL TOKEN phải nằm ở nhóm noncovered; các giao dịch còn 
 
 ## C. Schedule E, trang 2
 
-Thu nhập đã trừ section 179. Basis chỉ nhập cho hai entity TRIAL WORLD, at-risk chưa nhập, nên UltraTax có thể cảnh báo.
+Thu nhập đã trừ section 179. Basis chỉ nhập cho hai entity TRIAL WORLD, at-risk chỉ nhập cho TRIAL RISK PARTNERS, nên UltraTax có thể cảnh báo.
 
 | Xong | Entity | Số phải thấy | Gồm |
 |---|---|---|---|
@@ -67,7 +67,8 @@ Thu nhập đã trừ section 179. Basis chỉ nhập cho hai entity TRIAL WORLD
 | [ ] | TRIAL WORLD PARTNERS | **5,200** | Có nhập basis: đầu năm 18,000, góp thêm 2,500, nhận phân phối 1,500 |
 | [ ] | TRIAL WORLD CORP | **-900** | Lỗ được trừ hết, vì basis đầu năm 9,000 lớn hơn nhiều |
 | [ ] | TRIAL LOAN CORP | **3,300** | Có 450 trả nợ vay cổ đông (box 16E), chưa nhập basis của khoản vay: xem UltraTax có báo gì không |
-| [ ] | Tổng partnership và S corp | **116,315** | |
+| [ ] | TRIAL RISK PARTNERS | **-2,600** | Có nhập at-risk: đầu năm 5,000, tăng 700, giảm 300, nên lỗ được trừ hết. Xem Form 6198 có hiện đúng các số này không |
+| [ ] | Tổng partnership và S corp | **113,715** | |
 | [ ] | SAMPLE TRUST SIX | **7,830** | 5,200 + 2,600 + 340 - 310 (depreciation) |
 | [ ] | DEMO ESTATE TWO | **0** | Chỉ có interest, dividend và các mã box 11 |
 | [ ] | TRIAL FAMILY TRUST | **0** | Chỉ có interest, dividend, lãi dài hạn và AMT |

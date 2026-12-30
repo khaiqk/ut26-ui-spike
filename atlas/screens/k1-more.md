@@ -90,7 +90,21 @@ Foreign taxes (box 21, 16F; 14B of a 1041) go to the screen 1116 of the same uni
 | date paid or accrued | 49 |
 | taxes in US dollars on dividends, rents and royalties, interest, other | 57, 58, 59, 62 |
 
-Basis, from a person, under `basis`. At-risk (6198) is not entered.
+Amount at risk, from a person, under `at_risk` (screen 6198, right of SBasis3). Blank AMT fields count as nothing at risk there,
+so `beginning_amt` has to be given. Not typed: the changes at the effective date (13 to 20), guaranteed payments (29), the
+state columns, and the section Carryover (42 to 90) with last year's suspended losses.
+
+| Screen 6198 | Field |
+|---|---|
+| code: 1 adjusted basis (simplified), 2 investment in the activity, 3 last year's line 19b (2 and 3 detailed) | 7 |
+| beginning amount, the same for AMT | 9, 10 |
+| since the effective date or the end of last year: increase, AMT; decrease, AMT | 21, 22; 25, 26 |
+
+Investment credits (15E, 15P to 15U, 20H and the matches on an 1120S) are left to a person: the screen 3468 asks for about 50
+facts about each facility, such as the dates of construction and service, its power, address and coordinates. A K-1 gives
+them in a statement, if at all. Name such a box under `person_handles`.
+
+Basis, from a person, under `basis`.
 
 | Screen | What | Field |
 |---|---|---|
@@ -123,3 +137,5 @@ and long-term, 11ZZ, 13N, 13V, 13ZZ other, 15D, 15J, 15M, 18A, 20I, 20M recomput
   answered more than a second late.
 - Box 16E of an 1120S is the field 52 of K1-5, "Repayment of loans from shareholders" (vendor: enter-a-shareholder-loan-repayment-amount).
   It is only there on an 1120S. Typed and read back on 2026-12-31. Whether it is a gain depends on the basis of the loan: a person.
+- Add Unit is sometimes missed, and the last unit then stays open. A new unit opens on its blank EIN; the tree lists it only once
+  something was typed, and a blank one is dropped when it is left.
