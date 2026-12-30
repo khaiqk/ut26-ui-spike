@@ -33,12 +33,16 @@ class FakeScreen:
 
     def __init__(self, *units, breaks=None):
         self.table, self.at, self.page, self.field, self.breaks, self.typed = list(units), 0, 0, k1.UNIT, breaks, []
+        self.list_open, self.late = False, None
 
     values = property(lambda self: self.table[self.at][self.page])
 
     def units(self):
         self.page = 0
         return [str(i) for i in range(len(self.table))], [{f: u[0][f] for f in k1.PASS.telling} for u in self.table]
+
+    def come_back(self, name):
+        return [str(i) for i, u in enumerate(self.table) if u[0][k1.NAME].casefold() == name.casefold()]
 
     def open_unit_named(self, name):
         self.at, self.page = int(name), 0
@@ -52,21 +56,29 @@ class FakeScreen:
         self.page, self.field = page, k1.UNIT
 
     def go_to_top(self):
+        self.list_open = False
         self.field = k1.UNIT
 
     def focus(self):
         return Focus(self.field, str(self.at + 1) if self.field == k1.UNIT else self.values[self.field], self.field == k1.UNIT)
 
     def forward(self):
+        if self.late == (self.page, self.field):  # this Tab is answered too late, once
+            self.late = None
+            return self.focus()
         later = [f for f in FIELDS[self.page] if f > self.field and (self.page or f != k1.TSJ and not self.values[f])]
         self.field = later[0] if later else self.field
         return self.focus()
 
     def places(self, offsets):
-        return offsets
+        assert offsets == k1.PASS.pages[self.page].beside[self.field]
+        return {f: (self.page, f) for f in offsets}
 
     def click_field(self, point, field):
-        assert point == k1.PASS.pages[self.page].beside[self.field][field]
+        assert point == (self.page, field)
+        if self.list_open:  # the click only closes the list of the field typed into
+            self.list_open = False
+            return self.focus()
         self.field = field
         return self.focus()
 
@@ -75,6 +87,7 @@ class FakeScreen:
         if self.breaks == (self.page, field):
             raise Stop("the keyboard left")
         self.typed.append((self.page, field))
+        self.list_open = field == k1.TSJ and self.page == 0
         self.values[field] = f"{int(text):,}" if self.page and text.lstrip("-").isdigit() else text
         return self.values[field]
 
@@ -147,6 +160,13 @@ def test_resume_goes_on_in_the_same_unit(go, breaks):
     assert len(screen.table) == 2 and len(screen.typed) == len(set(screen.typed))
 
 
+def test_a_late_answer_to_tab_does_not_end_the_reading(go):
+    screen = FakeScreen(unit(**OTHER))
+    screen.late = (k1.ACTIVITY, 20017)
+    assert "is finished" in go(screen, "type")
+    assert len(screen.typed) == len(set(screen.typed))
+
+
 def test_verify_finds_a_changed_figure(go):
     screen = FakeScreen(breaks=(k1.QBI, 20020))
     with pytest.raises(Stop):
@@ -159,7 +179,7 @@ def test_verify_finds_a_changed_figure(go):
 @pytest.mark.parametrize("data", (
     changed(boxes={"1": 5, "15A": 10}), changed(boxes={"5": -5}), changed(qbi={"other": 1}), changed(amended=True),
     changed(passive_code=None), changed(niit_code=None), changed(partner_type=None), changed(S, partner_type=1),
-    changed(recipient="X"), changed(name=""), changed(capital=5), changed(form="K-1 1041")))
+    changed(recipient="X"), changed(name=""), changed(zip=""), changed(capital=5), changed(form="K-1 1041")))
 def test_what_cannot_be_placed_refuses_the_whole_form(data):
     with pytest.raises(Stop):
         k1.load(data, "TEST01")

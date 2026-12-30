@@ -39,3 +39,7 @@ Everything else on these screens is mapped in the readings only and refuses the 
 - Tried on 2026-12-30 with a made-up 1065: 22 fields typed in one run, the unit left and opened again, all 31 fields
   read back. A loss is typed with a minus sign. The interest and dividend fields take an amount without their statement.
 - Fields that were typed are still stopped at by Tab on K1-2 and later; on K1 the head is passed by once filled.
+- Tried the same day with a made-up 1120S in a new unit: all fields read back after leaving the unit, with stops at T, S, J,
+  at the zip and once while reading back, then `resume` and `verify`. After typing into T, S, J its list stays open, and the
+  next click only closes that list. State and zip of the address are filled in from the city. A Tab is now and then
+  answered more than a second late.

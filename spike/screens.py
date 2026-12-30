@@ -9,6 +9,7 @@ from spike.interest import Stop
 from spike.w2 import Entry, Focus, matches  # noqa: F401  (Focus and Entry are part of what callers use)
 
 MAX_TABS = 130
+STILL = 320  # a click this far below the top of the screen, or less, does not make UltraTax scroll
 
 
 @dataclass(frozen=True)
@@ -30,21 +31,35 @@ def visit(screen, layout: Layout, wanted, handle) -> set:
     """Walk through the screen from its top with Tab and call handle(focus) on every field, then click the ones
     of `wanted` that Tab passed by. handle returns True when it moved on by itself. Returns what was not reached."""
     left = set(wanted)
-    screen.go_to_top()
-    focus, buttons = screen.focus(), 0
-    for _ in range(MAX_TABS):
-        moved = False
-        if focus.field:
-            left.discard(focus.field)
-            moved = handle(focus)
-        last, focus = focus.field, screen.focus() if moved else screen.forward()
-        buttons = 0 if focus.field else buttons + 1
-        if focus.field and focus.field == last or buttons > 8:  # the last stop can be a button
+    clicked = {f for beside in layout.beside.values() for f in beside}
+    for _ in range(2):  # UltraTax can answer a Tab so late that the walk seems to be at its end: then once more
+        screen.go_to_top()
+        focus, buttons = screen.focus(), 0
+        for _ in range(MAX_TABS):
+            moved = False
+            if focus.field:
+                left.discard(focus.field)
+                moved = handle(focus)
+            last, focus = focus.field, screen.focus() if moved else screen.forward()
+            buttons = 0 if focus.field else buttons + 1
+            if focus.field and focus.field == last or buttons > 8:  # the last stop can be a button
+                break
+        if not left - clicked:
             break
     for anchor, beside in layout.beside.items():
-        for target in [f for f in beside if f in left]:
+        points = None  # where the fields are, while the screen stays where it was
+        for target in sorted((f for f in beside if f in left), key=lambda f: beside[f][1]):
+            if points:
+                focus = screen.click_field(points[target], target)
+                if focus.field != target:
+                    raise Stop(f"a click for field {target} reached {focus.field}")
+                left.discard(target)
+                if handle(focus) or beside[target][1] > STILL or screen.focus() != focus:
+                    points = None
+                continue
             screen.go_to_top()
             focus = screen.focus()
+            at_top = focus.field == anchor
             for _ in range(MAX_TABS):
                 if focus.field == anchor:
                     break
@@ -53,11 +68,14 @@ def visit(screen, layout: Layout, wanted, handle) -> set:
                     break
             if focus.field != anchor:
                 break  # another anchor may do
-            focus = screen.click_field(screen.places({target: beside[target]})[target], target)
+            found = screen.places(beside)
+            focus = screen.click_field(found[target], target)
             if focus.field != target:
                 raise Stop(f"a click for field {target} reached {focus.field}")
             left.discard(target)
-            handle(focus)
+            # After typing, a list may hang open, and the next click would only close it: start from the top again.
+            if not handle(focus) and at_top and beside[target][1] <= STILL and screen.focus() == focus:
+                points = found
     return left
 
 

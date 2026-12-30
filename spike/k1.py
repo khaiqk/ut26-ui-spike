@@ -121,6 +121,8 @@ def load(data: dict, client: str) -> tuple:
     add(0, 20031, "Type of partner", partner)
     if EIN not in pages[0] or NAME not in pages[0]:
         raise Stop("the EIN or the name of the entity is missing")
+    if 20021 in pages[0] and not {20022, 20023} <= set(pages[0]):
+        raise Stop("a city without its state and zip: UltraTax fills both in from the city, so they have to be compared")
     add(ACTIVITY, PASSIVE_CODE, "Passive activity code", data["passive_code"])
     add(ACTIVITY, NIIT_CODE, "Net investment income tax code", data["niit_code"])
     for box, cents in boxes.items():

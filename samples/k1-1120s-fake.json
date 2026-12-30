@@ -8,6 +8,7 @@
  "address": "500 SAMPLE STREET",
  "city": "RALEIGH",
  "address_state": "NC",
+ "zip": "27601",
  "state": "NC",
  "passive_code": 3,
  "niit_code": 2,

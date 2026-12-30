@@ -114,19 +114,22 @@ class Screen(enter_form.Screen):
     def head(self) -> dict:
         """field -> value of the few fields that tell units apart: read by clicks, which is faster than Tab."""
         self.go_to_top()
-        values = {}
+        now, values = self.focus(), {}
+        ways = self.layout.beside.get(now.field, {})
+        if any(f not in ways or ways[f][1] > screens.STILL for f in self.kind.telling):
+            raise Stop(f"the screen opened on field {now.field}, from which a unit cannot be told")
+        points = self.places(ways)
         for field in self.kind.telling:
-            self.go_to_top()
-            now = self.focus()
-            if now.field != field:
-                way = self.layout.beside.get(now.field, {}).get(field)
-                if way is None:
-                    raise Stop(f"the screen opened on field {now.field}, from which {field} cannot be found")
-                now = self.click_field(self.places({field: way})[field], field)
+            now = self.click_field(points[field], field)
             if now.field != field:
                 raise Stop(f"a click for field {field} reached {now.field}")
             values[field] = now.value.strip()
         return values
+
+    def come_back(self, name: str) -> list:
+        """Leave the folder and return. The units of this name, as the tree shows them."""
+        self.open_folder()
+        return [n for n in self.unit_names() if re.sub(r"^\d+ *", "", n).casefold() == name.casefold()]
 
     def units(self) -> tuple:
         """(names in the tree, telling fields of each)."""
@@ -172,9 +175,9 @@ def run(args, data, screen, ledger, report=print) -> int:
     place, found = k1.find_unit(heads, pages[0])
     report(f"{len(names)} unit(s) in UltraTax. " + ("To add: a new one" if place is None else f"To fill in: unit {place + 1}"))
     enter_w2._show(found, report)
+    readings = {}
     if place is not None:
         screen.open_unit_named(names[place])
-        readings = {}
         for page in sorted({0, *k1.AMOUNT_PAGES}):
             screen.show(page)
             readings[page] = screens.read(screen, kind.pages[page], pages.get(page, {}))
@@ -189,20 +192,19 @@ def run(args, data, screen, ledger, report=print) -> int:
     if place is None:
         screen.show(0)
         screen.add_unit()
-    return _enter(screen, ledger, entry, kind, pages, report)
+    return _enter(screen, ledger, entry, kind, pages, report, readings)
 
 
-def _enter(screen, ledger, entry, kind, pages, report) -> int:
+def _enter(screen, ledger, entry, kind, pages, report, readings=None) -> int:
     try:
         for page, entries in pages.items():
             screen.show(page)
-            values = screens.read(screen, kind.pages[page], entries)
+            values = (readings or {}).get(page) or screens.read(screen, kind.pages[page], entries)
             screens.enter(screen, kind.pages[page], entries, values, report)
         report("Leaving the unit and coming back:")
-        names, heads = screen.units()
-        ours = [n for n, h in zip(names, heads) if k1.is_ours(h, pages[0])]
+        ours = screen.come_back(pages[0][k1.NAME].text)  # its EIN and person are read back below
         if len(ours) != 1:
-            raise Stop(f"{len(ours)} units are of this entity and person, expected one")
+            raise Stop(f"{len(ours)} units have the name of this entity, expected one: verify looks at every unit")
         screen.open_unit_named(ours[0])
         _finish(screen, ledger, entry, kind, pages, report)
     except BaseException:
