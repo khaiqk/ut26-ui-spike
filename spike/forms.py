@@ -8,7 +8,9 @@ from spike.w2 import TEXT, Entry
 # An SSA-1099 shows no EIN of its payer. The ledger wants nine digits, so these stand for the SSA.
 SSA = "00-0000000"
 SSA_1099 = Layout(name="SSA-1099", folder="Retirement", tab="SSA-1099", top="SSA1099",
-                  beside={20002: {20000: (-4, -43)}}, type_over=(20006,))
+                  # Tab passes box 5 by once UltraTax has worked it out.
+                  beside={20002: {20000: (-4, -43)}, 20005: {20006: (646, 0)}, 20007: {20006: (813, -80)}},
+                  type_over=(20006,))
 SSA_BOXES = {"3": 20004, "4": 20005, "5": 20006, "medicare": 20007, "part_d": 20008, "6": 20010, "state_tax": 20020}
 
 

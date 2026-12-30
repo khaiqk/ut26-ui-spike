@@ -2,7 +2,7 @@
 
     python enter_form.py plan   --client "..." --form F                     read the screen, show what would be typed
     python enter_form.py type   --client "..." --form F --approved-by XY    type, leave, come back, read back
-    python enter_form.py resume --client "..." --form F --approved-by XY    go on after a stop, on the same screen
+    python enter_form.py resume --client "..." --form F --approved-by XY    go on after a stop
     python enter_form.py verify --client "..." --form F                     read it again and finish the entry
     python enter_form.py abandon --client "..." --form F                    a person removed what was typed
 
@@ -62,6 +62,7 @@ def run(args, data, screen, ledger, report=print) -> int:
             if not args.approved_by.strip():
                 raise Stop("a person has to look at the screen first: --approved-by")
             screen.accept_overrule(entries)
+            screen.open()
             screens.enter(screen, layout, entries, _begun(layout, entries, screens.read(screen, layout, entries)), report)
         _finish(screen, ledger, entry, layout, entries, report)
         return 0
