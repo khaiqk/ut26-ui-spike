@@ -127,7 +127,7 @@ nên không có gì báo lỗi về sau.
 
 ### 1099-R — `"form": "1099-R"` — [mẫu](portal_examples/1099r.json)
 
-Script đã viết nhưng **chưa gõ thử trên UltraTax**. Người nhận là T hoặc S.
+Đã gõ thử một form giả trên UltraTax. **Chưa gõ thử:** box 3, 6, 10, 11, `2b_not_determined`, `ira_sep_simple`, `12_fatca`, mã kèm `D`/`L`. Người nhận là T hoặc S.
 
 | Trường | Định dạng |
 |---|---|

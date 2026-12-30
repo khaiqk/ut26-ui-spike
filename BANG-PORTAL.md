@@ -129,28 +129,28 @@ script không cho bỏ qua. Số trong bảng tổng hợp chỉ đếm box; cá
 
 | Box | Kết quả | Lý do hoặc ghi chú | Đã gõ thử |
 |---|---|---|---|
-| 1 | có chỗ nhập |  | chưa |
-| 2a | có chỗ nhập | lớn hơn box tổng của nó: script hỏi lại | chưa |
+| 1 | có chỗ nhập |  | có |
+| 2a | có chỗ nhập | lớn hơn box tổng của nó: script hỏi lại | có |
 | 3 | có chỗ nhập |  | chưa |
-| 4 | có chỗ nhập |  | chưa |
-| 5 | có chỗ nhập | UltraTax không điều chỉnh gì theo box 5 | chưa |
+| 4 | có chỗ nhập |  | có |
+| 5 | có chỗ nhập | UltraTax không điều chỉnh gì theo box 5 | có |
 | 6 | có chỗ nhập |  | chưa |
-| 8 | có chỗ nhập |  | chưa |
-| 9b | có chỗ nhập |  | chưa |
+| 8 | có chỗ nhập |  | có |
+| 9b | có chỗ nhập |  | có |
 | 10 | có chỗ nhập |  | chưa |
-| 7 | có chỗ nhập |  | chưa |
-| 8_percent | có chỗ nhập |  | chưa |
-| 9a | có chỗ nhập |  | chưa |
+| 7 | có chỗ nhập |  | có |
+| 8_percent | có chỗ nhập |  | có |
+| 9a | có chỗ nhập |  | có |
 | 11 | có chỗ nhập |  | chưa |
-| 13 | có chỗ nhập |  | chưa |
+| 13 | có chỗ nhập |  | có |
 | 2b_not_determined | có chỗ nhập |  | chưa |
-| 2b_total_distribution | có chỗ nhập |  | chưa |
+| 2b_total_distribution | có chỗ nhập |  | có |
 | ira_sep_simple | có chỗ nhập | IRA: người xem có basis (Form 8606) không | chưa |
 | 12_fatca | có chỗ nhập |  | chưa |
-| state 1 | có chỗ nhập | tiền thuế và State ID có chỗ; box 16 không gõ, chỉ báo; ô State ở đầu màn hình để trống: người chọn bang | chưa |
-| state 2 | có chỗ nhập | tiền thuế và State ID có chỗ; box 16 không gõ, chỉ báo; ô State ở đầu màn hình để trống: người chọn bang | chưa |
-| local 1 | có chỗ nhập | tiền thuế và tên địa phương có chỗ; box 19 không gõ, chỉ báo | chưa |
-| local 2 | có chỗ nhập | tiền thuế và tên địa phương có chỗ; box 19 không gõ, chỉ báo | chưa |
+| state 1 | có chỗ nhập | tiền thuế và State ID có chỗ; box 16 không gõ, chỉ báo; ô State ở đầu màn hình để trống: người chọn bang | có |
+| state 2 | có chỗ nhập | tiền thuế và State ID có chỗ; box 16 không gõ, chỉ báo; ô State ở đầu màn hình để trống: người chọn bang | có |
+| local 1 | có chỗ nhập | tiền thuế và tên địa phương có chỗ; box 19 không gõ, chỉ báo | có |
+| local 2 | có chỗ nhập | tiền thuế và tên địa phương có chỗ; box 19 không gõ, chỉ báo | có |
 | tsj | cần người | T hay S | |
 | recipient_name | cần người | file không có tên người nhận để so với client | |
 | payer (tên, địa chỉ), account_number | có chỗ nhập |  | |

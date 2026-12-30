@@ -1,4 +1,4 @@
-"""Enter one form that is an input screen of plain fields on a test client. So far: SSA-1099.
+"""Enter one form that is an input screen of plain fields on a test client. So far: SSA-1099, 1099-R.
 
     python enter_form.py plan   --client "..." --form F                     read the screen, show what would be typed
     python enter_form.py type   --client "..." --form F --approved-by XY    type, leave, come back, read back
