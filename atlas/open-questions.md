@@ -77,6 +77,7 @@
     Until this is known, the scripts are for the test client only.
 22. **For the tax preparer, not decided here:** B&D has one foreign country (code 20008, name 20009) for all payers together. How are
     two 1099s with foreign tax from two different countries entered? Diagnostics names B&D, Broker and 1116 as places for a
-    country. Until this is answered the scripts type no country on B&D and only report it. See `screens/bd-boxes.md`.
+    country. Until this is answered
+    the scripts type the country a person gives, and stop when B&D already names another one. See `screens/bd-boxes.md`.
 23. After Form View has been open, the scripts stop with "the input area was not found": UltraTax seems to keep the form as a second
-    window inside. Closing and opening the client should clear it; not tried yet.
+    window inside. Closing and opening the client clears it (seen 2026-12-31).

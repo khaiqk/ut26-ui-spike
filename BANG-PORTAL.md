@@ -332,7 +332,7 @@ script không cho bỏ qua. Số trong bảng tổng hợp chỉ đếm box; cá
 | 10 | có chỗ nhập |  | có |
 | 12 | có chỗ nhập |  | có |
 | 11A | có chỗ nhập |  | có |
-| 11B | cần người | ba ô: i, ii là **lỗ**, iii có lẽ là lãi. Số dương ở i, ii bị từ chối; lần gõ 2026-12-31 đã ngược dấu |  |
+| 11B | cần người | ba ô: i, ii là **lỗ**, iii có lẽ là lãi. Số dương ở i, ii bị từ chối; lần gõ 2026-12-31 đã ngược dấu. Người dùng trả lời: coi số dương là lãi, tức là ô iii; chưa gõ thử |  |
 | 13A | có chỗ nhập |  | có |
 | 13B | có chỗ nhập |  | có |
 | 14A | có chỗ nhập |  | có |
@@ -371,7 +371,7 @@ script không cho bỏ qua. Số trong bảng tổng hợp chỉ đếm box; cá
 | 9 | có chỗ nhập |  | có |
 | 11 | có chỗ nhập |  | có |
 | 10A | có chỗ nhập |  | có |
-| 10B | cần người | ba ô: i, ii là **lỗ**, iii có lẽ là lãi. Số dương ở i, ii bị từ chối; lần gõ 2026-12-31 đã ngược dấu |  |
+| 10B | cần người | ba ô: i, ii là **lỗ**, iii có lẽ là lãi. Số dương ở i, ii bị từ chối; lần gõ 2026-12-31 đã ngược dấu. Người dùng trả lời: coi số dương là lãi, tức là ô iii; chưa gõ thử |  |
 | 12A | có chỗ nhập |  | có |
 | 12B | có chỗ nhập |  | có |
 | 13A | bị từ chối | UltraTax không có chỗ: credit điện hạt nhân (Form 7213) theo IRS bản 2025; danh sách credit của K-1 và bảy màn hình Cr-Bus đều không có. Người xử lý. Hướng dẫn của hãng còn ghi A, B là nhà ở thu nhập thấp, có lẽ theo mẫu cũ |  |

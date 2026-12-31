@@ -1,6 +1,6 @@
 # Bảng đối chiếu trên Form View
 
-Soạn 2026-12-30. Các phần A đến E cộng từ 52 form giả (trừ hai SSA-1099 đã xóa) và **chưa gồm tám file của portal gõ ngày 2026-12-31**; phần của chúng nằm ở mục F, phải cộng thêm khi so. Đây là số **do các form giả đóng góp**, tính từ dữ liệu
+Soạn 2026-12-30. Các phần A đến E cộng từ 52 form giả (trừ hai SSA-1099 đã xóa) và **chưa gồm các form gõ ngày 2026-12-31**: tám file của portal ở mục F, 12 form gõ bằng `enter_portal.py` ở mục G. Đây là số **do các form giả đóng góp**, tính từ dữ liệu
 nhập, chưa ai so với tờ khai. Client còn dữ liệu năm trước (Business, Rent & Royalty, IRA...), nên tổng của một dòng có
 thể lớn hơn. Khi lệch, so theo từng payer ở phần "Gồm".
 
@@ -153,6 +153,81 @@ Xem trên Form View ngày 2026-12-31, chỉ đọc. Dòng đã đánh dấu là 
 | Early withdrawal penalty | 4,052 | 4,037 | Bảng quên 15 ở box 13AB của TRIAL ENERGY PARTNERS |
 | Sch D dòng 12 | 16,261 | 16,326 | 65 ở ô 28% (box 10S) chỉ vào bảng 28%, không vào tổng dài hạn |
 | Schedule 1 dòng 4 | -1,120 | 1,120 | **Lỗi nhập:** box 11B / 10B i và ii là ô lỗ. Script đã sửa, client thử chưa sửa |
-| Schedule E dòng 32 | 138,760 | khoảng 138,716 | Lệch khoảng 44, chưa rõ vì sao |
+| Schedule E dòng 32 | 138,760 | khoảng 138,716 | Lệch 44, xem mục G |
 
 Thuế khấu trừ tiểu bang: tổng 54,526, đúng bằng NC + VA + CO. Chưa xem: từng entity trên Schedule E, QBI, Schedule A, Form 1116, 6251, tờ khai NC và VA.
+
+## G. Sau khi gõ 12 form bằng `enter_portal.py` (2026-12-31, buổi chiều)
+
+12 form: TWOSTATE TEST BANK, FUND, BROKER và chín form NORTHPOINT TEST. Cột "Phải thấy" là số UltraTax hiện ở lần xem trước, cộng phần của
+12 form này. Chỉ đọc, sau khi đóng và mở lại client; ba K-1 mới đọc lại đều khớp.
+
+| Dòng | Phải thấy | UltraTax hiện | |
+|---|---|---|---|
+| Wages 1z | 396,654 | 396,654 | khớp: W-2 385,000; allocated tips 4,766; dependent care 6,888 |
+| Tax-exempt interest 2a | 51,248 | 51,248 | khớp |
+| Interest 2b | 35,161 | 35,161 | khớp |
+| Qualified / ordinary dividends 3a, 3b | 42,676 / 45,226 | 42,676 / 45,226 | khớp |
+| IRA 4a / 4b | 8,334 / 8,556 | 8,334 / 8,556 | khớp |
+| Pensions 5a / 5b | 12,000 / 11,000 | 12,000 / 11,000 | khớp |
+| Social security 6a / 6b | 556 / 473 | 556 / 473 | khớp |
+| Khấu trừ W-2 (25a) | 44,234 | 44,234 | khớp |
+| Khấu trừ 1099 (25b) | 72,539 | 72,539 | khớp |
+| Khấu trừ khác (25c) | 5,145 | 5,145 | khớp: 90 + 230 + 660 và 4,165 của Form 8959 |
+| Estimated tax (26) | 6,600 | 6,600 | khớp: box 13A của hai K-1 1041 |
+| Unemployment | 8,572 | 8,572 | khớp |
+| Schedule 1 dòng 8t / 8z | 5,612 / 29,541 | 5,612 / 29,541 | khớp |
+| Early withdrawal penalty | 8,052 | 8,052 | khớp |
+| Schedule F | 11,376 | 11,376 | khớp |
+| 8949 ngắn hạn / dài hạn | 11,130 / 32,166 | 11,130 / 32,166 | khớp |
+| Sch D, K-1 ngắn hạn / dài hạn | 23,616 / 28,927 | 23,616 / 28,927 | khớp |
+| Form 4797, section 1231 | 30,878 | 30,878 | khớp |
+| Capital gain distributions | 9,918 | 9,918 | khớp |
+| Capital gain, tổng (7a) | 139,395 | 139,395 | khớp |
+| Schedule E dòng 37, estate và trust | 25,306 | 25,306 | khớp |
+| Social security khấu trừ dư | 17,821 | 17,821 | khớp |
+| Schedule SE dòng 2 | 41,800 | 41,800 | khớp: 28,000 + 2 x 6,900, tức là đã trừ 2,000 section 179 |
+| Form 6251, private activity bond | 26,843 | 26,843 | khớp |
+| Thuế khấu trừ tiểu bang / địa phương | 128,656 / 39,217 | 128,656 / 39,217 | khớp; dòng state thứ hai của cùng payer và thuế bang của từng sale đều được cộng |
+| Schedule E dòng 32 | 163,717 | 163,761 | **lệch 44** |
+| Schedule 1 dòng 4 | 1,120 | -1,120 | **ngược dấu**, từ các K-1 gõ trước khi sửa script |
+| Schedule A dòng 5a | 167,873 | 148,474 | **lệch 19,399, chưa rõ vì sao** |
+
+Nguyên nhân có thể (chưa kiểm chứng):
+- **44:** đúng bằng box 17L "prior years" của TRIAL CREDIT CORP. Có lẽ UltraTax đưa phần recapture section 179 này vào thu nhập trên Schedule E; bảng tính của tôi không có nó. Hai K-1 mới góp đúng 25,001, nên không làm lệch thêm.
+- **5a:** cột phải thấy là tổng thuế bang và địa phương đã khấu trừ. Có thể UltraTax không tính một phần thuế địa phương, hoặc trừ phần hoàn thuế. Dòng 5e bị giới hạn ở 10,100 nên không đổi số thuế lần này.
+
+Chưa xem: từng entity trên Schedule E, Form 1116 chi tiết, 8960, 8995-A chi tiết, 3800, tờ khai NC và VA. Foreign tax credit hiện 13,933 (có giới hạn trên Form 1116), QBI 20,934; chưa so.
+
+## H. Diagnostics còn lại, tab Critical (2026-12-31, 15:45)
+
+53 dòng; lần trước (10:27) 49. **Mới: 4. Đã hết: 0.** UltraTax chỉ đưa ra khoảng 250 ký tự đầu của dòng dài. "..." là chỗ bị cắt.
+
+| | Nguyên văn |
+|---|---|
+| **mới** (thêm một dòng giống hệt) | Dividend income schedule, total capital gains are less than the sum of 1099-DIV Sec. 1250, Sec. 1202 & 28% Cap Gain |
+| **mới** | Screen 1099R, NORTHPOINT TEST PENSION, Box 1 Gross distribution is less than Box 2a Taxable amount.  Review data entry. |
+| **mới** | Federal withholding on Screen 1099R, NORTHPOINT TEST PENSION, is greater than the gross distribution.  Review data entry. |
+| **mới** | Screen Broker, unit 9, dividend and distributions schedule, total capital gains are less than the sum of 1099-DIV Sec. 1250, Sec. 1202 & 28% Cap Gain |
+| còn | For Form 1116, Foreign Tax Credit, enter the foreign country code and name (or indicate the income is from a mutual fund or other regulated investment company (RIC)) on the related Screen B&D, Screen Broker or Screen 1116 (unless the taxpayer qualifies for and... |
+| còn | Dividend income schedule, total capital gains are less than the sum of 1099-DIV Sec. 1250, Sec. 1202 & 28% Cap Gain |
+| còn | Taxable interest and ordinary dividends exceed $1,500; foreign account and foreign trust questions must be answered on Screen B&D. |
+| còn | Form 2441, Child and Dependent Care Expenses information not complete, dependent care benefits from W-2 reported as wages on Form 1040, line 1. |
+| còn | Screen 1099R, BOT TEST PAYER NAME, Box 1 Gross distribution is less than Box 2a Taxable amount.  Review data entry. |
+| còn | Federal withholding on Screen 1099R, BOT TEST PAYER NAME, is greater than the gross distribution.  Review data entry. |
+| còn | On Schedule E, Supplemental Income and Loss, specify if any payments were made in the current year for the Schedule E activities that would require Form(s) 1099 to be filed. |
+| còn | Enter agricultural activity code  for Schedule F, Profit or Loss From Farming, unit 1 |
+| còn | On Screen F, unit #1, specify if any payments were made in the current year for the Schedule F, Profit or Loss From Farming activity that would require Form(s) 1099 to be filed. |
+| còn | Third Party Designee information is missing or invalid on Screen Contact or on Setup > Office Configuration > Preparers tab. Refer to the Third Party Designee section of IRS Form 1040, U.S. Individual Income Tax Return instructions for reporting requirements. |
+| còn | Screen Broker, unit 7, dividend and distributions schedule, total capital gains are less than the sum of 1099-DIV Sec. 1250, Sec. 1202 & 28% Cap Gain |
+| còn | For activity SAMPLE SCORP FIVE (K1, unit 5) - Schedule E, line 28(e) requires Form 7203, Shareholder's basis computation to be attached. Amounts have not been entered on Screens SBasis1 or SBasis2 for K1.   To automatically calculate basis worksheet and track ... |
+| còn | For activity PRACTICE HOLDINGS SEVEN (K1, unit 8) - Schedule E, line 28(e) requires Form 7203, Shareholder's basis computation to be attached. Amounts have not been entered on Screens SBasis1 or SBasis2 for K1.   To automatically calculate basis worksheet and ... |
+| còn | For activity TRIAL FARMS INC (K1, unit 10) - Schedule E, line 28(e) requires Form 7203, Shareholder's basis computation to be attached. Amounts have not been entered on Screens SBasis1 or SBasis2 for K1.   To automatically calculate basis worksheet and track c... |
+| còn | IRS Security Summit  guidelines require annual verification by the taxpayer of bank information used on the tax return. On Screen Bank, select the applicable verification method used on field "Taxpayer verified all bank information by:" |
+| còn | Postal code is required entry on Screen K1 unit 17 |
+| còn | Postal code is required entry on Screen K1 unit 18 |
+| còn | Enter a preparer's PTIN for paid preparer signature block on return; See File > Client Properties to select a preparer. |
+| còn (31 dòng) | Rental, unit ... "Rental activity rises to level of Section 162 trade or business" question not answered. (dữ liệu có sẵn, bỏ tên bất động sản) |
+
+Cả bốn dòng mới do số giả trong file portal. Cảnh báo nước của Form 1116 vẫn còn dù B&D và hai Broker mới đã có `FR`; có thể do các unit Broker giả cũ có thuế nước ngoài mà không có nước (suy đoán).
+Tab Forms Approval có một dòng: "Proforma only release". Tab FYI có 155 dòng, lưu trong `sessions/`, ngoài git. Đáng chú ý: UltraTax coi toàn bộ capital gain distributions của các dòng có thuế nước ngoài là thu nhập nước ngoài khi cột đó để trống. Một tab nữa nằm khuất, chưa đọc.

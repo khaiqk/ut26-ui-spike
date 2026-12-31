@@ -178,7 +178,10 @@ nên không có gì báo lỗi về sau.
 - **Địa chỉ của entity (nên có, không chặn form):** `payer_address`, `payer_city`, `payer_state`, `payer_zip`. Phải đủ cả bốn thì mới được
   gõ; thiếu phần nào thì cả địa chỉ không được gõ và script báo lại.
 - **Cần chọn loại (`box_kinds`):**
-  - `11b`: `i`, `ii`, `iii`
+  - `11b`: `i`, `ii`, `iii`. Gửi **số có dấu** và **lãi hay lỗ**, lấy từ bảng kê kèm K-1:
+    - lãi, số dương: `iii` (suy ra từ cột của Form 4684 dòng 34, chưa gõ thử);
+    - lỗ, số âm: `i` nếu tài sản dùng cho trade, business, rental hoặc royalty; `ii` nếu là tài sản tạo thu nhập khác.
+    Script từ chối số dương ở `i` và `ii`, vì UltraTax coi hai ô đó là lỗ.
   - `17b`: `section 1231`, `section 1250`, `ordinary`, `short-term`, `long-term`, `28%`
 - **20A** không gõ: UltraTax tự tính, người so lại.
 - **Bị từ chối:** 4c, 6c, 15A, 15B và các mã chưa có chỗ nhập.
