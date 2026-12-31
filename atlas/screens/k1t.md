@@ -44,3 +44,7 @@ the other letters of 13, grantor trusts, state amounts. Box 14E is only reported
 - The vendor's page sends 14H to the screen ACA Tax ("Other modifications to investment income"), while the script types it
   on K1T-2, field 57, where UltraTax prints 14H. A person should look at the Form 8960 of such a return.
 - 14B goes to the screen 1116 of the same unit, see `k1-more.md`. Typed and read back in one run on 2026-12-30.
+- Address and city typed on 2026-12-31: UltraTax filled in state and zip from the city. No dialog.
+- Diagnostics, Critical: "Entity name and postal code are required entries on Screen K1T unit 6", on K1 "Postal code is required entry".
+  It stayed after address and zip were there. The three units that have it are the three whose field State at the top (K1T 4, K1 13)
+  is blank; 18 others have a state, two of them without any address. So it is most likely about that state code. Not confirmed by typing.

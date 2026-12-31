@@ -163,8 +163,10 @@ class Screen:
         is no menu. Raises Stop when that number, or the unit that was open, is not the one expected."""
         from pywinauto import mouse
 
-        menu = self._unit_menu()
+        menu = self._unit_menu() or self._unit_menu()  # now and then it does not come; a single unit has none
         if menu is None:
+            if count is not None:  # with fewer units than there are, a duplicate would go unnoticed
+                raise Stop("the menu of units did not come: not every unit was read")
             return None
         found, open_now = w2.unit_places(windows.menu_items(menu))
         if count == found and ticked and open_now == ticked - 1:

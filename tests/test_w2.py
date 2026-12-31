@@ -737,3 +737,29 @@ def test_a_unit_whose_click_was_missed_is_read_again():
         assert [u["unit"] for u in screen.units()] == [0, 1, 2, 3]
     finally:
         enter_form.screens.read = real
+
+
+def menu_screen(monkeypatch, *menus):
+    import enter_w2
+
+    screen, answers = enter_w2.Screen("x.exe", "TEST01", 2026), iter(menus)
+    monkeypatch.setattr(screen, "_unit_menu", lambda: next(answers))
+    monkeypatch.setattr(enter_w2.windows, "menu_items", lambda menu: menu)
+    monkeypatch.setattr(enter_w2.windows, "menu_point", lambda menu, place: (10, 10 * place))
+    monkeypatch.setattr(enter_w2.windows, "click", lambda point: None)
+    monkeypatch.setattr(enter_w2.w2, "unit_places", lambda menu: menu)
+    monkeypatch.setattr(enter_w2.time, "sleep", lambda seconds: None)
+    return screen
+
+
+def test_a_unit_menu_that_comes_late_is_asked_for_again(monkeypatch):
+    assert menu_screen(monkeypatch, None, (7, 0)).open_unit(0) == 7
+
+
+def test_a_single_unit_has_no_menu(monkeypatch):
+    assert menu_screen(monkeypatch, None, None).open_unit(0) is None
+
+
+def test_units_are_never_cut_short_by_a_missing_menu(monkeypatch):
+    with pytest.raises(Stop, match="not every unit"):
+        menu_screen(monkeypatch, None, None).open_unit(3, 7, 2)

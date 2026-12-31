@@ -49,8 +49,10 @@ From Thomson Reuters' own tables, read on 2026-12-30, and tried the same day wit
 - All were blank, none is read-only, and Tab stops on each. Neither pair has an S button, so there is **one country for all payers
   of B&D**, and one for each unit of Broker. Two 1099s from different countries do not both fit on B&D.
 - Diagnostics asks for the country **or** the RIC mark, on B&D, Broker or 1116. A person says which of the two it is.
-- **Guesses, not seen here:** that the code is two letters, and that UltraTax then fills in the name. Both are so on the screen
-  1116 of a K-1 (CA, Canada). The list of codes was not opened. A 1099 gives a name like FRANCE, not the code.
+- Typed on Broker on 2026-12-31: `FR`. UltraTax filled in "France", Tab passed the name by, the RIC box turned grey, and no dialog
+  came. Both were there after the client was closed and opened again. One of two equal lines about Form 1116 in Diagnostics went
+  away; the other is probably B&D's, where the country is still blank.
+- Not tried: the same on B&D. The list of codes was not opened. A 1099 gives a name like FRANCE, not the code.
 
 ## Record of Nondividend & Liquidating Distributions
 

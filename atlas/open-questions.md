@@ -73,3 +73,6 @@
     then the scripts wait longer after such a click, before they ask Windows for the controls again, and write what they do
     (no values) to `sessions/trace.log`. Whether that helps is not known. Another crash (16:30, `wintax.dll`)
     came without a script. Until this is known, the scripts are for the test client only.
+22. **For the tax preparer, not decided here:** B&D has one foreign country (code 20008, name 20009) for all payers together. How are
+    two 1099s with foreign tax from two different countries entered? Diagnostics names B&D, Broker and 1116 as places for a
+    country. Until this is answered the scripts type no country on B&D and only report it. See `screens/bd-boxes.md`.

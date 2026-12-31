@@ -76,7 +76,7 @@ Box 16 và 19 không gõ được vì ô màu xám, với cả bang CO.
 
 | Cảnh báo | Ý nghĩa |
 |---|---|
-| "Postal code is required entry on Screen K1 unit 17", "... unit 18", và "Entity name and postal code are required entries on Screen K1T unit 6" | **Ba file K-1 không có địa chỉ của partnership, corporation, estate hoặc trust.** Portal phải gửi thêm |
+| "Postal code is required entry on Screen K1 unit 17", "... unit 18", và "Entity name and postal code are required entries on Screen K1T unit 6" | **Có lẽ là ô `State` ở đầu màn hình K1 và K1T, không phải zip** (xem dưới). Ba K-1 của portal để trống ô này |
 | "Screen Broker, unit 7, dividend and distributions schedule, total capital gains are less than the sum of 1099-DIV Sec. 1250, Sec. 1202 & 28% Cap Gain" | Đúng với số giả: 2b + 2c + 2d lớn hơn 2a |
 | "For Form 1116, Foreign Tax Credit, enter the foreign country code and name..." | Script chưa gõ quốc gia cho INT, DIV, consolidated |
 | "Taxable interest and ordinary dividends exceed $1,500; foreign account and foreign trust questions must be answered on Screen B&D." | Người trả lời, không thuộc form nào |
@@ -84,7 +84,20 @@ Box 16 và 19 không gõ được vì ô màu xám, với cả bang CO.
 ### Địa chỉ entity của K-1, từ sau lần gõ này
 
 Bộ chuyển đổi giờ đòi địa chỉ entity: thiếu phần nào thì báo phần đó và form bị chặn. File 1041 dùng địa chỉ fiduciary trong `info`;
-file 1065 và 1120S không có địa chỉ nên bị chặn. Ba K-1 đã gõ ở trên **chưa có địa chỉ** trên UltraTax. Phần này chưa gõ thử.
+file 1065 và 1120S không có địa chỉ nên bị chặn.
+
+**Đã gõ thử với K-1 1041 (2026-12-31):** gõ Address và City; UltraTax tự điền CO và 80202, đúng như file. Không có hộp thoại, không ô nào
+khác đổi, và còn nguyên sau khi đóng rồi mở lại client.
+
+**Cảnh báo về "postal code" vẫn còn sau khi đã có địa chỉ và zip.** Trong client thử, ba K-1 bị cảnh báo là đúng ba K-1 để trống ô `State`
+ở đầu màn hình. 18 K-1 giả kia đều có ô này và không bị, kể cả hai K-1 không có địa chỉ. Hướng dẫn của hãng cho màn hình 1099R
+cũng gọi mã trong ô State là "state postal code". Vì vậy cảnh báo gần như chắc chắn nói về ô `State`, nhưng chưa thử điền để xác nhận.
+K-1 thuộc bang nào là việc của người làm thuế; script nhận `state` nhưng bộ chuyển đổi chưa hỏi.
+
+### Mã nước trên Broker (2026-12-31)
+
+Gõ `FR` vào unit của file consolidated: UltraTax tự điền "France", Tab bỏ qua ô tên, ô RIC thành xám, không có hộp thoại. Còn nguyên sau khi
+mở lại client. Một trong hai cảnh báo Form 1116 giống nhau đã hết; cái còn lại có lẽ là của B&D, vì ô nước ở đó vẫn trống.
 
 ## Tổng hợp
 
@@ -336,7 +349,7 @@ script không cho bỏ qua. Số trong bảng tổng hợp chỉ đếm box; cá
 | 20B | có chỗ nhập |  | có |
 | tsj | cần người | T, S hay J | |
 | payer_name | bị từ chối | tên bị cắt, còn dấu "(" mà script không gõ | |
-| địa chỉ entity | cần người | file không có; UltraTax bắt buộc mã bưu chính | |
+| địa chỉ entity | cần người | file không có; script dừng khi thiếu | |
 | passive_code, niit_code, partner_type | cần người | file không có | |
 
 ### k1_1120s_full.json
@@ -370,7 +383,7 @@ script không cho bỏ qua. Số trong bảng tổng hợp chỉ đếm box; cá
 | 17B | có chỗ nhập |  | có |
 | tsj | cần người | T, S hay J | |
 | payer_name | bị từ chối | tên bị cắt, còn dấu "(" mà script không gõ | |
-| địa chỉ entity | cần người | file không có; UltraTax bắt buộc mã bưu chính | |
+| địa chỉ entity | cần người | file không có; script dừng khi thiếu | |
 | passive_code, niit_code | cần người | K-1 không ghi | |
 
 ### k1_1041_full.json
