@@ -60,7 +60,7 @@ Chỉ hiện khi điều kiện đúng. Câu trả lời ghi vào file answers.
 |---|---|---|
 | Mọi form chưa có `tsj` | Của taxpayer, spouse hay cả hai? | `"recipient": "T"` |
 | Chứng từ không đọc được tên | Tên người nhận | `"person_name": "..."` |
-| 1099-INT có box 6, 1099-DIV có box 7 | Nước nào (mã và tên), hay là từ quỹ (RIC)? UltraTax báo thiếu nếu không có. Màn hình B&D chỉ có một nước cho mọi payer; Broker một nước cho mỗi tài khoản. Script chưa gõ, chỉ nhắc người | Chưa có chỗ gửi |
+| 1099-INT có box 6, 1099-DIV có box 7 | Nước nào (mã và tên), hay là từ quỹ (RIC)? UltraTax báo thiếu nếu không có. Màn hình B&D chỉ có một nước cho mọi payer; Broker một nước cho mỗi tài khoản. Màn hình đang ghi nước khác thì script dừng | `"country_code": "FR"` (hai chữ cái) |
 | 1099-INT có box 6 | Bao nhiêu tiền lãi là từ nước ngoài? | `"foreign_income": "all"` hoặc `{"interest": 150}` |
 | 1099-DIV có box 7 | Bao nhiêu cổ tức là từ nước ngoài? | `"foreign_income": "all"` hoặc `{"ordinary": 120, "qualified": 120, "capital_gain": 0}` |
 | Consolidated có thuế nước ngoài | Như trên, tách INT và DIV | `"foreign_income": {"int": "all", "div": {"ordinary": 120}}` |
@@ -107,16 +107,14 @@ nên không có gì báo lỗi về sau.
 
 ### 1099-INT — `"form": "1099-INT"` — [mẫu](portal_examples/1099int.json)
 
-- **Nhập được:** box 1–6, 8–13 và một dòng bang (`state`, `state_id`, `withholding`).
+- **Nhập được:** box 1–6, 8–13 và nhiều dòng bang (`state`, `state_id`, `withholding`); mỗi bang thêm thành một dòng riêng cùng payer.
 - **Chỉ báo, không gõ:** box 7 (tên nước), box 14 (CUSIP), `fatca`.
 - **Điều kiện:** box 13 không được lớn hơn box 8.
-- **Bị từ chối:** từ hai dòng bang trở lên.
 
 ### 1099-DIV — `"form": "1099-DIV"` — [mẫu](portal_examples/1099div.json)
 
-- **Nhập được:** box 1a, 1b, 2a–2d, 3–7, 9, 10, 12, 13 và một dòng bang.
+- **Nhập được:** box 1a, 1b, 2a–2d, 3–7, 9, 10, 12, 13 và nhiều dòng bang, như 1099-INT.
 - **Chỉ báo, không gõ:** 2e, 2f, box 8 (tên nước), box 11 (FATCA).
-- **Bị từ chối:** từ hai dòng bang trở lên.
 
 ### 1099-G — `"form": "1099-G"` — [mẫu](portal_examples/1099g.json)
 
@@ -164,7 +162,9 @@ nên không có gì báo lỗi về sau.
 | `term` | Có | `"1"` ngắn hạn, `"2"` dài hạn; phải khớp với ngày |
 | `wash_sale`, `fed_wh` | Khi có | Số tiền |
 
-**Chưa nhập được, bị từ chối:** `market_discount` và `state_wh` của sales, `states` của từng phần, và dòng không có mã 8949.
+**Câu trả lời cho sales** (trong file answers): `"sales": {"1": {"date_acquired": "02/02/2026", "date_sold": "06/01/2026"}}` theo số thứ tự dòng, có thể thêm `box_8949` và `term`; chỉ bổ sung chỗ trống, không đổi số trong file. Có `state_wh` thì cần `"sales_state": "CO"`.
+
+**Không gõ được:** `market_discount`. Ghi `"person_handles": ["market_discount"]` để nhập phần còn lại và để người xử lý box này; không ghi thì cả form bị từ chối. Dòng sale không có mã 8949, kể cả trong câu trả lời, cũng bị từ chối.
 **Chưa chốt:** portal gửi tổng theo nhóm hay từng giao dịch. Hiện hãy gửi từng giao dịch.
 
 ### K-1 1065 — `"form": "K-1 1065"` — [mẫu](portal_examples/k1_1065.json)

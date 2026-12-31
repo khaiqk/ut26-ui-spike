@@ -192,6 +192,17 @@ goes into a JSON file for `--answers`. `portal.py boxes FILE` shows box by box w
 UltraTax. The table for the ten test forms is in `BANG-PORTAL.md`. A 1099-R is typed by `enter_form.py`;
 three forms with made-up data were typed in UltraTax, and `atlas/screens/1099r.md` lists the boxes not tried yet.
 
+`enter_portal.py` does it all in one go: it converts the file and starts the script made for the form.
+
+```
+.venv\Scripts\python enter_portal.py check FILE.json --answers ANSWERS.json
+.venv\Scripts\python enter_portal.py type  FILE.json --answers ANSWERS.json --client "..." --approved-by XY
+```
+
+`check` does not touch UltraTax. `resume` goes on after a stop, once a person has looked at the unit. On 2026-12-31 nine
+full made-up forms, one of each kind but the SSA-1099, were entered this way and read back equal. UltraTax crashed once,
+during the 1065 K-1, which was then resumed.
+
 ## Whose form is it?
 
 Before `plan` and `type` open anything, all five scripts read General > 1040 and compare the recipient with the form data:
