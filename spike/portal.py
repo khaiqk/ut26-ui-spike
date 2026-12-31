@@ -284,6 +284,7 @@ def _sale(number: int, sale: dict, made: Converted, state=None, by_hand=()) -> d
 
 
 def _k1(kind: str, portal: dict, answers: dict, made: Converted) -> None:
+    by_hand = {str(b).strip().lower() for b in answers.get("person_handles") or ()}  # the script says that they are not typed
     boxes = {b: _number(v) for b, v in portal["boxes"].items() if v is not None}
     for box, text in (portal.get("codes") or {}).items():
         for letter, amount in _codes(box, text):
@@ -293,12 +294,11 @@ def _k1(kind: str, portal: dict, answers: dict, made: Converted) -> None:
                 raise Stop(f"box {name} twice")
             boxes[name] = amount
             kinds = [k for k in (*k1.BOXES[kind], *k1.LINES[kind]) if k.startswith(name + " ")]
-            if kinds and name not in k1.BOXES[kind]:
+            if kinds and name not in k1.BOXES[kind] and name not in by_hand:
                 made.missing.append(Gap(f"box {name}", f"which kind: {', '.join(k[len(name) + 1:] for k in kinds)}"))
     for box in [b for b in boxes if b in NOT_NEEDED.get(kind, {})]:
         made.left_out.append(Gap(f"box {box}", f"not typed: {NOT_NEEDED[kind][box]}"))
         del boxes[box]
-    by_hand = {str(b).strip().lower() for b in answers.get("person_handles") or ()}  # the script says that they are not typed
     boxes = {b: v for b, v in boxes.items() if b not in by_hand}
     made.data |= {"ein": portal["payer_tin"], "name": portal["payer_name"], "boxes": boxes}
     if portal.get("final_k1"):

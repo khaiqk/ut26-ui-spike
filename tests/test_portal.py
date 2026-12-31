@@ -97,6 +97,8 @@ def test_the_codes_of_a_k1_become_boxes():
 def test_a_code_with_several_fields_needs_its_kind():
     form = {**K1, "codes": {"17": "B 720.00"}}
     assert boxes_of(portal.convert(form, K1_WHO).missing) == ["box 17b"]
+    left = portal.convert(form, {**K1_WHO, "person_handles": ["17B"]})
+    assert not left.missing and "17b" not in left.data["boxes"] and left.data["person_handles"] == ["17B"]
     made = portal.convert(form, {**K1_WHO, "box_kinds": {"17b": "17b ordinary"}})
     assert not made.missing and made.data["boxes"]["17b ordinary"] == "720.00"
 
