@@ -66,8 +66,7 @@
 17. Which codes do 8949 Box, 1099B Errors, Type, Force and Form take in the sales statement?
 18. Answered: qualified tips and overtime are two statements on OtherAdj, see `screens/otheradj.md`.
 19. Which codes does W-2 box 14 take, and which text on the paper form belongs to which?
-20. Does Schedule B subtract an interest line with Type Code 6 (bond premium)? The total on B&D adds it. `explore.py` refused the
-    button Form View ("clicking a CheckBox sets a value"), so a person has to look. See `screens/bd-boxes.md`.
+20. Answered on 2026-12-31: Schedule B does subtract an interest line with Type Code 6 (bond premium). Form View opens with View > Form.
 21. Why does UltraTax crash? Three times on 2026-12-30 (11:34, 19:58, 23:06) in `mfc140.dll` at the same offset `0x0029ea0e`,
     each time while a script was moving between screens or units; the last time from K1-5 to 1116, right after typing. Since
     then the scripts wait longer after such a click, before they ask Windows for the controls again, and write what they do
@@ -76,3 +75,5 @@
 22. **For the tax preparer, not decided here:** B&D has one foreign country (code 20008, name 20009) for all payers together. How are
     two 1099s with foreign tax from two different countries entered? Diagnostics names B&D, Broker and 1116 as places for a
     country. Until this is answered the scripts type no country on B&D and only report it. See `screens/bd-boxes.md`.
+23. After Form View has been open, the scripts stop with "the input area was not found": UltraTax seems to keep the form as a second
+    window inside. Closing and opening the client should clear it; not tried yet.

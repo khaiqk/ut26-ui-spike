@@ -429,3 +429,13 @@ def test_a_missed_click_on_add_unit_is_seen(monkeypatch, opens_at, clicks):
     else:
         screen.add_unit()
     assert len(pressed) == clicks
+
+
+@pytest.mark.parametrize("kind, box", [("K-1 1065", "11B i"), ("K-1 1065", "11B ii"), ("K-1 1120S", "10B i"), ("K-1 1120S", "10B ii")])
+def test_a_casualty_loss_is_typed_without_its_sign_and_a_gain_is_refused(kind, box):
+    data = {"form": kind, "year": 2026, "recipient": "T", "ein": "07-0000001", "name": "SAMPLE", "state": "NC",
+            "passive_code": 3, "niit_code": 2, "boxes": {box: -120}} | ({"partner_type": 1} if kind == "K-1 1065" else {})
+    page, field = k1.BOXES[kind][box.lower()]
+    assert k1.load(data, "c")[2][page][field].text == "120"
+    with pytest.raises(Stop, match="is a gain"):
+        k1.load(data | {"boxes": {box: 120}}, "c")

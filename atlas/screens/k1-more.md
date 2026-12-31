@@ -139,3 +139,14 @@ and long-term, 11ZZ, 13N, 13V, 13ZZ other, 15D, 15J, 15M, 18A, 20I, 20M recomput
   It is only there on an 1120S. Typed and read back on 2026-12-31. Whether it is a gain depends on the basis of the loan: a person.
 - Add Unit is sometimes missed, and the last unit then stays open. A new unit opens on its blank EIN; the tree lists it only once
   something was typed, and a blank one is dropped when it is left.
+
+Looked for on 2026-12-31, nothing typed:
+
+- **4c**: no field. K1-2 has 4a and 4b only; the box is their total.
+- **6c**, dividend equivalents: no field on K1-2. IRS instructions (2025): not reported on Form 1040.
+- **15A, 15B (1065) and 13A, 13B (1120S)**: the nuclear power credits of Form 7213 by the IRS instructions for 2025. The list of Credit Form on
+  K1-4 runs from 5884 to 8994 without 7213, and none of the screens Cr-Bus to Cr-Bus7 has it. The vendor's page for the 1120S still calls
+  A to D the low-income housing credit; the screen itself prints 15C or 15D there.
+- **11B / 10B i and ii are losses** (columns (b)(i) and (b)(ii) of line 34 of Form 4684). Seen on the form: 1,120 typed as positive came out as
+  -1,120, and -90 in ii as a gain of 90. The script now types a K-1's loss without its sign and refuses a gain. iii is a guess: column (c), gains.
+- 10S or 11S **28%** goes to the 28% worksheet only. Schedule D line 12 did not add it, so it has to be in the long-term amount as well.

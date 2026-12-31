@@ -213,7 +213,7 @@ script không cho bỏ qua. Số trong bảng tổng hợp chỉ đếm box; cá
 | 9 | cần người | thuộc farm nào |  |
 | 3 | bị từ chối | box 3 ghi 2026; màn hình Refunds chỉ nhận hoàn thuế của năm 2025 |  |
 | 8 | bị từ chối | box 3 ghi 2026; màn hình Refunds chỉ nhận hoàn thuế của năm 2025 |  |
-| state 1 | bị từ chối | bảng 1099-G không có cột State ID; ngoài ra phải biết thuế bang khấu trừ từ khoản nào |  |
+| state 1 | bị từ chối | hai bảng của 1099-G không có cột State ID, hướng dẫn của hãng cũng không nhắc; ngoài ra phải biết thuế bang khấu trừ từ khoản nào |  |
 | tsj | cần người | T hay S | |
 | recipient_name | cần người | file không có tên người nhận để so với client | |
 
@@ -283,8 +283,8 @@ script không cho bỏ qua. Số trong bảng tổng hợp chỉ đếm box; cá
 | 1099-DIV 13 | có chỗ nhập | lớn hơn box tổng của nó: script hỏi lại | có |
 | 1099-DIV 8 | không gõ, chỉ báo | tên quốc gia không gõ: màn hình chỉ có một ô chung |  |
 | 1099-DIV 11 | không gõ, chỉ báo | dấu FATCA không gõ |  |
-| 1099-DIV state 1 | bị từ chối | script chưa nhận thuế bang trên consolidated |  |
-| 1099-DIV state 2 | bị từ chối | script chưa nhận thuế bang trên consolidated |  |
+| 1099-DIV state 1 | bị từ chối | có cột State, State W/H, State ID No. trên màn hình; script chưa nhận |  |
+| 1099-DIV state 2 | bị từ chối | có cột State, State W/H, State ID No. trên màn hình; script chưa nhận |  |
 | 1099-INT 1 | có chỗ nhập |  | có |
 | 1099-INT 2 | có chỗ nhập |  | có |
 | 1099-INT 3 | có chỗ nhập |  | có |
@@ -300,13 +300,13 @@ script không cho bỏ qua. Số trong bảng tổng hợp chỉ đếm box; cá
 | 1099-INT 7 | không gõ, chỉ báo | tên quốc gia không gõ: màn hình chỉ có một ô chung |  |
 | 1099-INT 14 | không gõ, chỉ báo | số CUSIP không gõ |  |
 | 1099-INT fatca | không gõ, chỉ báo | dấu FATCA không gõ |  |
-| 1099-INT state 1 | bị từ chối | script chưa nhận thuế bang trên consolidated |  |
-| 1099-INT state 2 | bị từ chối | script chưa nhận thuế bang trên consolidated |  |
-| sale 1 | bị từ chối | script chưa có chỗ cho market discount; script chưa có chỗ cho thuế bang của sale; thiếu ngày mua, ngày bán hoặc xác nhận đây là tổng nhóm |  |
-| sale 2 | bị từ chối | script chưa có chỗ cho market discount; script chưa có chỗ cho thuế bang của sale; thiếu ngày mua, ngày bán hoặc xác nhận đây là tổng nhóm |  |
-| sale 3 | bị từ chối | script chưa có chỗ cho market discount; script chưa có chỗ cho thuế bang của sale; thiếu ngày mua, ngày bán hoặc xác nhận đây là tổng nhóm |  |
-| sale 4 | bị từ chối | script chưa có chỗ cho market discount; script chưa có chỗ cho thuế bang của sale; thiếu ngày mua, ngày bán hoặc xác nhận đây là tổng nhóm |  |
-| sale 5 | bị từ chối | script chưa có chỗ cho market discount; script chưa có chỗ cho thuế bang của sale; thiếu ngày mua, ngày bán hoặc xác nhận đây là tổng nhóm; thiếu mã 8949; thiếu kỳ hạn |  |
+| 1099-INT state 1 | bị từ chối | có cột State, State W/H, State ID No. trên màn hình; script chưa nhận |  |
+| 1099-INT state 2 | bị từ chối | có cột State, State W/H, State ID No. trên màn hình; script chưa nhận |  |
+| sale 1 | bị từ chối | market discount: Adj to G/L với Adj Code D (theo hãng; dấu và phần tiền lãi chưa rõ); thuế bang: có cột State W/H và State, không có State ID; script chưa nhận cả hai; thiếu ngày mua, ngày bán hoặc xác nhận đây là tổng nhóm |  |
+| sale 2 | bị từ chối | market discount: Adj to G/L với Adj Code D (theo hãng; dấu và phần tiền lãi chưa rõ); thuế bang: có cột State W/H và State, không có State ID; script chưa nhận cả hai; thiếu ngày mua, ngày bán hoặc xác nhận đây là tổng nhóm |  |
+| sale 3 | bị từ chối | market discount: Adj to G/L với Adj Code D (theo hãng; dấu và phần tiền lãi chưa rõ); thuế bang: có cột State W/H và State, không có State ID; script chưa nhận cả hai; thiếu ngày mua, ngày bán hoặc xác nhận đây là tổng nhóm |  |
+| sale 4 | bị từ chối | market discount: Adj to G/L với Adj Code D (theo hãng; dấu và phần tiền lãi chưa rõ); thuế bang: có cột State W/H và State, không có State ID; script chưa nhận cả hai; thiếu ngày mua, ngày bán hoặc xác nhận đây là tổng nhóm |  |
+| sale 5 | bị từ chối | market discount: Adj to G/L với Adj Code D (theo hãng; dấu và phần tiền lãi chưa rõ); thuế bang: có cột State W/H và State, không có State ID; script chưa nhận cả hai; thiếu ngày mua, ngày bán hoặc xác nhận đây là tổng nhóm; thiếu mã 8949; thiếu kỳ hạn |  |
 | tsj | cần người | T, S hay J | |
 | recipient_name | cần người | file không có tên người nhận để so với client | |
 
@@ -319,11 +319,11 @@ script không cho bỏ qua. Số trong bảng tổng hợp chỉ đếm box; cá
 | 3 | có chỗ nhập |  | có |
 | 4a | có chỗ nhập |  | có |
 | 4b | có chỗ nhập |  | có |
-| 4c | bị từ chối | chưa xác định được ô |  |
+| 4c | không gõ, chỉ báo | tổng của 4a và 4b; K1-2 chỉ có hai ô 4a, 4b |  |
 | 5 | có chỗ nhập |  | có |
 | 6a | có chỗ nhập |  | có |
 | 6b | có chỗ nhập |  | có |
-| 6c | bị từ chối | chưa xác định được ô |  |
+| 6c | không gõ, chỉ báo | K1-2 không có ô; IRS: không báo cáo trên Form 1040 |  |
 | 7 | có chỗ nhập |  | có |
 | 8 | có chỗ nhập |  | có |
 | 9a | có chỗ nhập |  | có |
@@ -332,13 +332,13 @@ script không cho bỏ qua. Số trong bảng tổng hợp chỉ đếm box; cá
 | 10 | có chỗ nhập |  | có |
 | 12 | có chỗ nhập |  | có |
 | 11A | có chỗ nhập |  | có |
-| 11B | cần người | UltraTax tách ba ô: i, ii, iii |  |
+| 11B | cần người | ba ô: i, ii là **lỗ**, iii có lẽ là lãi. Số dương ở i, ii bị từ chối; lần gõ 2026-12-31 đã ngược dấu |  |
 | 13A | có chỗ nhập |  | có |
 | 13B | có chỗ nhập |  | có |
 | 14A | có chỗ nhập |  | có |
 | 14B | có chỗ nhập |  | có |
-| 15A | bị từ chối | chưa xác định được ô |  |
-| 15B | bị từ chối | chưa xác định được ô |  |
+| 15A | bị từ chối | UltraTax không có chỗ: credit điện hạt nhân (Form 7213) theo IRS bản 2025; danh sách credit của K-1 và bảy màn hình Cr-Bus đều không có. Người xử lý |  |
+| 15B | bị từ chối | UltraTax không có chỗ: credit điện hạt nhân (Form 7213) theo IRS bản 2025; danh sách credit của K-1 và bảy màn hình Cr-Bus đều không có. Người xử lý |  |
 | 17A | có chỗ nhập |  | có |
 | 17B | cần người | UltraTax tách sáu ô: section 1231, section 1250, ordinary, short-term, long-term, 28% |  |
 | 18A | có chỗ nhập | người xem phần private activity bond và phần của bang | có |
@@ -371,11 +371,11 @@ script không cho bỏ qua. Số trong bảng tổng hợp chỉ đếm box; cá
 | 9 | có chỗ nhập |  | có |
 | 11 | có chỗ nhập |  | có |
 | 10A | có chỗ nhập |  | có |
-| 10B | cần người | UltraTax tách ba ô: i, ii, iii |  |
+| 10B | cần người | ba ô: i, ii là **lỗ**, iii có lẽ là lãi. Số dương ở i, ii bị từ chối; lần gõ 2026-12-31 đã ngược dấu |  |
 | 12A | có chỗ nhập |  | có |
 | 12B | có chỗ nhập |  | có |
-| 13A | bị từ chối | chưa xác định được ô |  |
-| 13B | bị từ chối | chưa xác định được ô |  |
+| 13A | bị từ chối | UltraTax không có chỗ: credit điện hạt nhân (Form 7213) theo IRS bản 2025; danh sách credit của K-1 và bảy màn hình Cr-Bus đều không có. Người xử lý. Hướng dẫn của hãng còn ghi A, B là nhà ở thu nhập thấp, có lẽ theo mẫu cũ |  |
+| 13B | bị từ chối | UltraTax không có chỗ: credit điện hạt nhân (Form 7213) theo IRS bản 2025; danh sách credit của K-1 và bảy màn hình Cr-Bus đều không có. Người xử lý. Hướng dẫn của hãng còn ghi A, B là nhà ở thu nhập thấp, có lẽ theo mẫu cũ |  |
 | 15A | có chỗ nhập |  | có |
 | 15B | cần người | UltraTax tách sáu ô: section 1231, section 1250, ordinary, short-term, long-term, 28% |  |
 | 16A | có chỗ nhập | người xem phần private activity bond và phần của bang | có |

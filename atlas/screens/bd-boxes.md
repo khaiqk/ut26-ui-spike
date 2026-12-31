@@ -26,8 +26,8 @@ From Thomson Reuters' own tables, read on 2026-12-30, and tried the same day wit
 
 - From the [help](https://www.thomsonreuters.com/en-us/help/ultratax-cs/1040/interest-and-dividends/nominee-oid-abp-interest-adjustments.html): a second line,
   the code, the adjustment as a positive amount; UltraTax "calculates a subtotal for each code and reports it on Schedule B".
-- **Open: does the return subtract it?** The total beside Interest income on B&D adds the line like any other (5,574 with it on
-  2026-12-30). Only Schedule B can tell, and Form View is refused to `explore.py`.
+- **The return subtracts it**: seen on Schedule B on 2026-12-31. The total beside Interest income on B&D adds the line like any other (5,574 with it on
+  2026-12-30).
 - US Ob keeps the whole box 3. The help does not say whether box 12 lowers it. Reported for a person.
 - The line is typed code first: after a stop, a line with the payer alone would look like the one for the interest.
 
@@ -63,3 +63,8 @@ Do Not Proforma. On Info the keyboard starts on the first S button; the third on
 
 - In-State Muni: how much tax-exempt income is from the client's own state. Left blank and reported.
 - DIV 2e and 2f: not needed for US individuals, says the table. Left out and reported.
+
+## Two states on one form
+
+The vendor's table for the 1099-INT says N/A for the second state; for the 1099-DIV it does not name it. For income divided among states it
+wants more lines of the same payer, S in F S for a line that only the state sees. How State W/H is taken from such a line is not said. Not tried.

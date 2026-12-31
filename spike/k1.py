@@ -211,6 +211,7 @@ RISK_AMOUNT = {"beginning": 20009, "beginning_amt": 20010, "increase": 20021, "i
                "decrease": 20025, "decrease_amt": 20026}  # the changes are those since the end of last year
 # Investment income: UltraTax adds it up itself, so it is only told to the person.
 WORKED_OUT = {"K-1 1065": "20a", "K-1 1120S": "17a", "K-1 1041": "14e"}
+CASUALTY_LOSSES = {"11b i", "11b ii", "10b i", "10b ii"}
 LOSSES = {"K-1 1065": {"1", "2", "3", "7", "8", "9a", "9b", "10", "11a", "14a"},
           "K-1 1120S": {"1", "2", "3", "6", "7", "8a", "8b", "9", "10a"}, "K-1 1041": {"12a", "14h"}}
 LOSSES["K-1 1065"] |= {b for b in BOXES["K-1 1065"] if b.startswith("17")}
@@ -255,6 +256,13 @@ def load(data: dict, client: str) -> tuple:
     if boxes.get("16e"):
         findings.append(ein_check.Finding(ein_check.REVIEW, "loan", "box 16E, a loan repaid: a person has to work out whether "
                                           "it is a gain, from the basis of the loan"))
+    # Line 34 of Form 4684, columns (b)(i) and (b)(ii): UltraTax takes these two fields as losses, so a K-1's loss, a
+    # negative amount, is typed without its sign. Seen on the form: 120 typed there came out as a loss of 120.
+    for box in CASUALTY_LOSSES & set(boxes):
+        if boxes[box] > 0:
+            raise Stop(f"box {box.upper()} is a gain, and this field takes losses only: a person has to look at the statement "
+                       "of the K-1, a gain belongs in column (c) of Form 4684")
+        boxes[box] = -boxes[box]
     foreign_tax = boxes.pop(FOREIGN_BOX[kind][0], 0)
     lines, boxes, told = _lines(kind, boxes, data)
     findings += told

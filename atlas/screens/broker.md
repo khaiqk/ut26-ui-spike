@@ -58,3 +58,7 @@ screenshots.
 - The date cells take two digits for the year and drop what comes after.
 - Esc in a cell leaves the statement and asks "Save changes to statement?". No drops only what was typed since it was opened.
 - UltraTax fills in the payer's name from an EIN it knows, and Tab passes the name by. It is then compared, not typed.
+- **State tax** (looked up 2026-12-31): the statements of interest and dividends have State, State W/H and State ID No., the one of sales State
+  and State W/H but no State ID. Not typed yet on Broker.
+- **Market discount** (1099-B box 1f) has no column. The vendor puts it in Adj to G/L with Adj Code D; the sign, and whether UltraTax adds it to the
+  interest, are not said. IRS: it lowers the gain and is reported as interest as well.
