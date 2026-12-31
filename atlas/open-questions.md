@@ -71,7 +71,10 @@
     each time while a script was moving between screens or units; the last time from K1-5 to 1116, right after typing. Since
     then the scripts wait longer after such a click, before they ask Windows for the controls again, and write what they do
     (no values) to `sessions/trace.log`. Whether that helps is not known. Another crash (16:30, `wintax.dll`)
-    came without a script. Until this is known, the scripts are for the test client only.
+    came without a script. A fifth, 2026-12-31 13:58:00, was of another kind: in `utw26.exe` itself (exception `0xc0000409`,
+    offset `0x00009a86`), while a script pressed Tab on K1-2, after box 11A and at field 20024. The client had been open for
+    about an hour and a half, with nine forms typed before it. Whether the long session matters is not known.
+    Until this is known, the scripts are for the test client only.
 22. **For the tax preparer, not decided here:** B&D has one foreign country (code 20008, name 20009) for all payers together. How are
     two 1099s with foreign tax from two different countries entered? Diagnostics names B&D, Broker and 1116 as places for a
     country. Until this is answered the scripts type no country on B&D and only report it. See `screens/bd-boxes.md`.
