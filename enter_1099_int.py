@@ -42,7 +42,11 @@ class Screen:
         if not windows.desktop_ready():
             raise Stop("Windows does not draw this desktop: is Remote Desktop minimized?")
         pids = windows.process_ids(self._process)
-        found = windows.top_windows(pids) if pids else []
+        for _ in range(40):  # a statement just opened can count as a window of its own for some seconds
+            found = windows.top_windows(pids) if pids else []
+            if len(found) < 2:
+                break
+            time.sleep(0.5)
         if len(found) != 1:
             raise Stop(f"UltraTax shows {len(found)} windows instead of one: a message, or it is not running")
         main = found[0]

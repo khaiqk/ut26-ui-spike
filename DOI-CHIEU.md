@@ -1,6 +1,6 @@
 # Bảng đối chiếu trên Form View
 
-Soạn 2026-12-30. Cộng từ các form giả đã nhập vào client thử (52 form, trừ hai SSA-1099 giả đã xóa). Đây là số **do các form giả đóng góp**, tính từ dữ liệu
+Soạn 2026-12-30. Các phần A đến E cộng từ 52 form giả (trừ hai SSA-1099 đã xóa) và **chưa gồm tám file của portal gõ ngày 2026-12-31**; phần của chúng nằm ở mục F, phải cộng thêm khi so. Đây là số **do các form giả đóng góp**, tính từ dữ liệu
 nhập, chưa ai so với tờ khai. Client còn dữ liệu năm trước (Business, Rent & Royalty, IRA...), nên tổng của một dòng có
 thể lớn hơn. Khi lệch, so theo từng payer ở phần "Gồm".
 
@@ -116,6 +116,31 @@ Thu nhập đã trừ section 179. Basis chỉ nhập cho hai entity TRIAL WORLD
 | [ ] | NC | 264,500 | **11,653**: 1099-R 450 + 200; W-2 10,790; 1099-INT 33; 1099-G 180 |
 | [ ] | CO | | **7,778**: 1099-R 3,667 + 4,111. Client chưa có tờ khai CO, nên có thể không hiện ở đâu |
 | [ ] | VA | 123,000 | **6,095**: 1099-R 120; W-2 5,850; 1099-G 95 + 30 |
+
+## F. Tám file của portal, cộng thêm vào các dòng trên
+
+Tính từ số đã gõ, chưa ai so với tờ khai. Số trong file cố ý không hợp lý (qualified lớn hơn ordinary...), nên UltraTax có thể tự giới hạn.
+
+| Xong | Dòng | Cộng thêm | Gồm |
+|---|---|---|---|
+| [ ] | W-2 box 1 | 1,556 | Đánh dấu Statutory employee: có thể vào Schedule C thay vì wages |
+| [ ] | Thuế khấu trừ từ W-2 | 1,667 | |
+| [ ] | Thuế khấu trừ từ 1099 | 31,777 | INT 2,333; DIV 2,889; 1099-G 1,333; consolidated 2,333 + 2,889 + 20,000 của sales |
+| [ ] | Interest | 12,556 | INT 6,889 - 6,111 premium; consolidated như vậy; K-1 6,222 + 2,778 + 2,000 |
+| [ ] | Tax-exempt interest | 24,944 | INT 1,344; DIV 3,778; consolidated 1,344 + 3,778; K-1 7,300 + 4,000 + 3,400 |
+| [ ] | Ordinary dividends | 15,111 | DIV 1,889; consolidated 1,889; K-1 6,333 + 2,889 + 2,111 |
+| [ ] | Qualified dividends | 15,666 | DIV 2,000; consolidated 2,000; K-1 6,444 + 3,000 + 2,222 |
+| [ ] | Early withdrawal penalty | 4,000 | INT 2,000; consolidated 2,000 |
+| [ ] | Capital gain distributions | 4,222 | DIV 2,111; consolidated 2,111 |
+| [ ] | 8949, ngắn hạn / dài hạn | 5,000 / 13,333 | A 2,111 và B 2,889; D 3,666, E 4,445 và "other" 5,222 |
+| [ ] | Unemployment | 111 | |
+| [ ] | Other income: RTAA / grants | 1,556 / 1,667 | |
+| [ ] | Schedule F, farm TRIAL ACRES | 4,333 | 1,889 + 2,444 market gain |
+| [ ] | State refund, trade or business | 778 | |
+| [ ] | CO, thuế khấu trừ | 29,000 | W-2 4,444 + 5,222; INT 7,667; DIV 8,778; 1099-G 2,889 |
+
+Ba K-1 nên so theo tên entity: BOT TEST PARTNERSHIP NAME, BOT TEST CORPORATION NAME, BOT TEST NAME OF ESTATE OR TRUST. Số từng box
+nằm trong file gốc.
 
 ## Kết quả
 

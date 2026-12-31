@@ -171,6 +171,8 @@ nên không có gì báo lỗi về sau.
 `boxes` chứa các box chỉ có một số; `codes` chứa các box có mã, dạng `"13": "A 300.00; B 90.00"`. Mã đi kèm bảng kê
 (`STMT`) phải được thay bằng số thật.
 
+- **Địa chỉ của entity:** UltraTax báo Critical nếu thiếu mã bưu chính, với cả ba loại K-1. Ba file thử không có, và bộ chuyển đổi chưa
+  nhận trường này cho K-1; hiện người phải điền trên màn hình.
 - **Cần chọn loại (`box_kinds`):**
   - `11b`: `i`, `ii`, `iii`
   - `17b`: `section 1231`, `section 1250`, `ordinary`, `short-term`, `long-term`, `28%`
@@ -205,10 +207,12 @@ Với mọi K-1, chạy `portal.py boxes FILE` để xem từng mã trong một 
 3. Gửi ngày mua và ngày bán của từng giao dịch.
 4. Thêm các câu hỏi ở mục 3 và ghi câu trả lời vào file answers.
 5. Chạy `portal.py convert` ngay khi nhận form, để hỏi lại người dùng khi còn thiếu.
-6. Dùng mã và số hợp lý trong dữ liệu thử: W-2 box 12 với mã thật, INT box 13 không lớn hơn box 8, 1099-G box 3 là 2025.
+6. Gửi địa chỉ và mã bưu chính của entity trên K-1 (tên trường sẽ chốt khi bộ chuyển đổi nhận được).
+7. Dùng mã và số hợp lý trong dữ liệu thử: W-2 box 12 với mã thật, INT box 13 không lớn hơn box 8, 1099-G box 3 là 2025.
 
 ## 6. Giới hạn hiện tại
 
 - Bảng kết quả với 10 file thử của portal nằm trong [BANG-PORTAL.md](BANG-PORTAL.md).
-- Mới có file 1099-R và SSA-1099 của portal được gõ vào UltraTax, sau khi người bổ sung SSN đúng, tên người nhận và T/S/J. Chưa ai đối chiếu số trên tờ khai.
+- Cả mười file đã được gõ vào UltraTax trên client thử, sau khi người bổ sung và thay các chỗ ghi trong BANG-PORTAL.md. Chưa ai đối chiếu số trên tờ khai.
+- K-1: UltraTax tự điền tên entity theo EIN đã có trong client. Nếu tên đó khác tên trên K-1 thì script dừng để người xem, nên mỗi payer trong dữ liệu thử cần một EIN riêng.
 - Chỉ dùng với client thử và dữ liệu giả cho đến khi hai việc trên xong.

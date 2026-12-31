@@ -93,4 +93,6 @@ Một form **đạt** khi đủ cả sáu điều:
 | K-1 1120S | 6 (form cuối có box 16E) | 4 |
 | K-1 1041 | 5 (form cuối có thuế nước ngoài) | 3 |
 
+Ngoài các form trên, cả mười file của portal đã được gõ ngày 2026-12-31: xem [BANG-PORTAL.md](BANG-PORTAL.md).
+
 Chưa form nào được người đối chiếu trên Form View. Người nhận là S mới thử với SSA-1099, trên client Single.
