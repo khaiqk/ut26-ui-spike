@@ -16,7 +16,7 @@ from spike.person import Person, Return
 from spike.w2 import Focus
 
 FORM = json.loads(Path("samples/1099-consolidated-fake.json").read_text(encoding="utf-8"))
-ORDER = [20000, 20001, 20002, 20003, 20008, 20009, 20010, 20011, 20012, 20021, 20022, 20029]
+ORDER = [20000, 20001, 20002, 20003, 20008, 20009, 20010, 20011, 20012, 20018, 20021, 20022, 20029]
 
 
 def blank_unit():
@@ -82,6 +82,8 @@ class FakeScreen:
     def open_part(self, part):
         assert self.part is None
         self.part, self.active = part, 0
+        if part.endswith(" state"):
+            self.unit[part] = self.unit[part.split()[0]]
         if part == "int premium":  # another line of the same statement
             self.unit[part] = self.unit["int"]
 
@@ -99,7 +101,7 @@ class FakeScreen:
 
     def add_row(self):
         columns = broker.SHEETS[self.part].needed | ({broker.TERM, broker.GAIN, "8949 Box", "Type", "Quantity Sold", "Desc",
-            "Stock/Other Symbol", "Date Acq'd", "Date Sold", "Adj Code", broker.FORCE} if self.part == "sales" else set())
+            "Stock/Other Symbol", "Date Acq'd", "Date Sold", "Adj Code", "State", broker.FORCE} if self.part == "sales" else set())
         self.unit[self.part].append({c: Cell(c, "1", "", (0, 0, 9, 9), False) for c in columns})
 
     def type_into(self, cell, text):
@@ -291,3 +293,17 @@ def test_the_record_of_an_earlier_year_stays(go, year, stops):
     else:
         go(screen, "type", changed(div={"3": 150}))
         assert [r["Nondividend Distribution"].value for r in screen.unit["distributions"]] == ["9", "150"]
+
+
+def test_state_tax_and_the_country_of_a_consolidated_form(go):
+    lines = [{"state": "CO", "state_id": "CO-1", "tax": "40"}, {"state": "NC", "state_id": "NC-1", "tax": "30"}]
+    data = changed(int_states=lines, div_states=lines[:1], country_code="FR",
+                   sales=[{**FORM["sales"][0], "state": "CO", "state_tax": "12.60"}])
+    screen = FakeScreen()
+    assert "is finished" in go(screen, "type", data)
+    assert [(r["State"].value, r["State W/H"].value, bool(r["Interest Income"].value)) for r in screen.unit["int"]] == [
+        ("CO", "40", True), ("NC", "30", False)]
+    assert screen.unit["div"][0]["State W/H"].value == "40" and screen.unit["fields"][broker.COUNTRY] == "FR"
+    assert (screen.unit["sales"][0]["State"].value, screen.unit["sales"][0]["State W/H"].value) == ("CO", "13")
+    with pytest.raises(Stop, match="needs its state"):
+        broker.load(changed(sales=[{**FORM["sales"][0], "state_tax": "12"}]), "TEST01")

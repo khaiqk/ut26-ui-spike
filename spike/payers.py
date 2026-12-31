@@ -31,6 +31,8 @@ class Sheet:
     line: str = ""         # the code of every line of this kind, where the statement mixes kinds
     copies: tuple = ()     # (column, the column of the same row whose amount UltraTax puts there)
     fills: str = ""        # the description that UltraTax puts over any other when that code is typed
+    state_tax: str = ""    # the column of the state tax, where a payer can have lines of their own for more states
+    state_line: bool = False  # whether this is such a line, which holds the state tax and no other amount
 
     @property
     def needed(self) -> frozenset:
@@ -47,7 +49,7 @@ SHEETS = {
     # less box 13 and includes box 9. Box 10 is added to Interest Income; 11 and 12 go to the sheet "premium".
     "1099-INT": Sheet(20000, {"1": "Interest Income", "2": "Early W/D Penalty", "4": "Fed W/H", "5": "Inv Exp",
                               "17": "State W/H", "3": "US Ob ($ or %)", "8": "Tax Exempt", "9": "AMT Int Income (PAB)"},
-                      ("In-State Muni ($ or %)", "In-State Source %"), code="Type Code"),
+                      ("In-State Muni ($ or %)", "In-State Source %"), code="Type Code", state_tax="State W/H"),
     # A second line of the same payer with Type Code 6 and a positive amount, as the help asks. Not seen
     # yet: that Schedule B subtracts it. The total on B&D adds it.
     "premium": Sheet(20000, {"11 and 12": "Interest Income"},
@@ -59,7 +61,7 @@ SHEETS = {
                               "2b": "Sec. 1250", "2c": "Sec. 1202", "2d": "28% Cap Gain", "4": "Fed W/H",
                               "5": "Sec. 199A Div", "6": "Inv Exp", "16": "State W/H",
                               "12": "Tax Exempt Amount", "13": "AMT Exempt Div (PAB)"},
-                      ("US Ob ($ or %)", "In-St Muni ($ or %)", "In-St Src %")),
+                      ("US Ob ($ or %)", "In-St Muni ($ or %)", "In-St Src %"), state_tax="State W/H"),
     # A record only: UltraTax carries nothing from here to the return.
     "distributions": Sheet(0, {"3": "Nondividend Distribution", "9": "Cash Liquidation Distribution",
                                "10": "Noncash Liquidation Distribution"}, (), "Info", state_id="", state="",
@@ -81,11 +83,14 @@ SHEETS = {
     "farm": Sheet(20036, {"7": "Total Agriculture Payments", "9": "Market Gain"}, ("Taxable Amount",), "F", "Description",
                   "", "", "", copies=("Taxable Amount", "Total Agriculture Payments")),
 }
+# The second state of a 1099-INT or 1099-DIV: one more line of the same payer.
+SHEETS |= {f"{form} state": replace(SHEETS[form], state_line=True) for form in ("1099-INT", "1099-DIV")}
+STATE_BOX = {"1099-INT": "17", "1099-DIV": "16", "1099-G": "11"}
 FORMS = ("1099-INT", "1099-DIV", "1099-G")
 KNOWN_G = {"tax_year", "trade_or_business", "farm", "withheld_from"}  # box 3, box 8, the description of the unit in the
 # folder Farm, and the box of the payment that box 4 and the state tax were withheld from
 KNOWN = {"cusip", "fatca", "form", "year", "recipient", "ein", "payer", "account", "boxes", "state", "state_id", "corrected", "note",
-         "person", "foreign_income", "foreign_country"}
+         "person", "foreign_income", "foreign_country", "country_code", "more_states"}
 # Form -> (box of the foreign tax, {what `foreign_income` may name: its column}). These columns are hidden at first.
 FOREIGN_PARTS = {"1099-INT": ("6", {"interest": "Foreign Amt (If different)"}),
                  "1099-DIV": ("7", {"ordinary": "Foreign Ord Div", "qualified": "Foreign Qual Div",
@@ -163,6 +168,8 @@ def load(data: dict, client: str, sheet=None) -> tuple:
         raise Stop(f"nothing is agreed for: {', '.join(sorted(unknown))}")
     if data.get("corrected"):
         raise Stop("a corrected form replaces an earlier one: a person has to enter it")
+    if data.get("country_code") and (data["form"] not in FOREIGN_PARTS or not re.fullmatch("[A-Z]{2}", str(data["country_code"]))):
+        raise Stop("country_code: the two letters of the country, on a 1099-INT or 1099-DIV")
     amounts = clean_amounts(state_boxes(data["boxes"]) if data["form"] == "1099-G" else data["boxes"])
     if data["form"] == "1099-DIV":
         amounts = {b: c for b, c in amounts.items() if b not in NOT_FOR_INDIVIDUALS}
@@ -174,7 +181,9 @@ def load(data: dict, client: str, sheet=None) -> tuple:
         raise Stop(f"box {', '.join(lost)} has no agreed column yet, so the form is not entered at all")
     if amounts and min(amounts.values()) < 0:
         raise Stop("a negative amount: a person has to look at this form")
-    state_tax = {"1099-INT": "17", "1099-DIV": "16", "1099-G": "11"}[data["form"]]
+    state_tax = STATE_BOX[data["form"]]
+    if sheet.state_tax and set(amounts) == {state_tax}:
+        raise Stop("state tax without any income: a person has to look at this form")
     if (state_tax in amounts or sheet.screen == "Refunds") and not data.get("state"):
         raise Stop("state tax without a state")
     if data.get("state_id") and not sheet.state_id:
@@ -245,7 +254,42 @@ def without_distributions(data: dict) -> tuple:
         sheet.columns[b]: amount_text(c) for b, c in apart.items() if c >= 50}
 
 
+def state_lines(data: dict) -> list:
+    """column -> text of one more line of the payer for every state after the first."""
+    sheet, found = SHEETS[f"{data['form']} state"], []
+    for line in data.get("more_states") or ():
+        if set(line) - {"state", "state_id", "tax"} or not re.fullmatch("[A-Z]{2}", str(line.get("state"))):
+            raise Stop("another state needs its two letters, its state ID and its tax, and nothing else")
+        cents = clean_amounts({"x": line.get("tax") or 0}).get("x", 0)
+        if cents < 0:
+            raise Stop("a negative amount: a person has to look at this form")
+        if cents < 50:
+            continue  # check_boxes tells of it
+        # The amount first: a line that a stop left with the payer alone could not be told from one for the income.
+        texts = {sheet.state_tax: amount_text(cents), sheet.payer: data["payer"].strip(), sheet.person: data["recipient"],
+                 sheet.state: line["state"], sheet.state_id: (line.get("state_id") or "").strip()}
+        texts = {c: t for c, t in texts.items() if t}
+        if any(not TEXT.fullmatch(t) for t in texts.values()):
+            raise Stop("a state line holds a character that is not typed")
+        if texts in found:
+            raise Stop("two state lines that are the same: a person has to look at this form")
+        found.append(texts)
+    return found
+
+
 def parts(data: dict, client: str) -> tuple:
+    """As _parts(), and a line for every state after the first."""
+    form, rows = _parts(data, client)
+    if data.get("more_states"):
+        if data["form"] not in ("1099-INT", "1099-DIV"):
+            raise Stop("several states: only a 1099-INT or 1099-DIV has lines for them")
+        rows += [(SHEETS[f"{data['form']} state"], texts) for texts in state_lines(data)]
+        form = replace(form, amounts={**form.amounts, **{f"{STATE_BOX[data['form']]} state {n}": line.get("tax") or 0
+                                                         for n, line in enumerate(data["more_states"], 2)}})
+    return form, rows
+
+
+def _parts(data: dict, client: str) -> tuple:
     """(Form of the whole document, [(Sheet, column -> text)]): one row to type, or two for a 1099-INT with bond
     premium, and for a 1099-DIV with nondividend or liquidating distributions, which have a record of their own."""
     if data.get("form") == "1099-G":
@@ -300,12 +344,14 @@ def check_boxes(data: dict) -> list:
         if cents.get("12"):
             ask("us-premium", "box 12 is subtracted on the federal return only: a person has to say whether the state "
                 "subtracts box 3 before or after it")
+    if any(clean_amounts({"x": line.get("tax") or 0}).get("x", 0) < 50 for line in data.get("more_states") or ()):
+        ask("state-without-tax", "a second state without state tax is not typed")
     # They change no figure on the return, and the statement has no agreed column for them.
     for key, name in (("cusip", "the CUSIP number of a bond (1099-INT box 14)"), ("fatca", "the FATCA mark (1099-DIV box 11)")):
         if data.get(key):
             ask(key, f"{name} is not typed")
-    if data.get("foreign_country"):
-        ask("country", f"the country {data['foreign_country']!r} is not typed: the screen has one field for all payers together")
+    if data.get("foreign_country") and not data.get("country_code"):
+        ask("country", f"the country {data['foreign_country']!r} is not typed without its country_code of two letters: Form 1116 needs it")
     kinds = [sheet for sheet, _ in government(data)] if data["form"] == "1099-G" else []
     if SHEETS["refund"] in kinds:
         ask("type-code", "the Type Code of the refund is left blank: a person has to decide whether it needs one")
@@ -337,7 +383,13 @@ def amounts_of(row: dict, sheet: Sheet) -> dict:
 
 def of_other_kind(row: dict, sheet: Sheet) -> bool:
     """Whether the row is a line for bond premium while the sheet is about the interest itself, or the reverse."""
-    if not sheet.code or not row[sheet.payer].value:
+    if not row[sheet.payer].value:
+        return False
+    if sheet.state_tax:
+        filled = [c for c in (*sheet.columns.values(), *sheet.others) if c in row and row[c].value]
+        if (filled == [sheet.state_tax]) != sheet.state_line:
+            return True
+    if not sheet.code:
         return False
     if sheet.line:  # a line without a code may be of any kind, so it counts
         return row[sheet.code].value.split()[:1] not in ([], [sheet.line])
@@ -407,6 +459,21 @@ def find_begun(form: Form, sheet: Sheet, rows: list, texts: dict) -> int:
     if len(found) != 1:
         raise Stop(f"{len(found)} rows look like the one that was begun, expected one")
     return found[0]
+
+
+def resume_at(form: Form, sheet: Sheet, rows: list, texts: dict, others: list) -> int:
+    """The row where a stopped entry goes on. `others`: the texts of this form's other lines of the same kind, which
+    are not taken for a half-typed one when they are complete."""
+    def whole(row, other):
+        try:
+            check_row(row, sheet, other)
+        except Stop:
+            return False
+        return True
+    left = [i for i, row in enumerate(rows) if not any(whole(row, other) for other in others)]
+    some = [rows[i] for i in left]
+    place = (find_begun if names_payer(form, sheet, some) else find_place)(form, sheet, some, texts)
+    return left[place] if place < len(left) else len(rows)
 
 
 def matches(column: str, text: str, shown: str) -> bool:

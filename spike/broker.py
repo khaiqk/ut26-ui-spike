@@ -15,19 +15,22 @@ from spike.interest import Stop, amount_text
 from spike.screens import Layout, compare
 from spike.w2 import TEXT, Entry
 
-TSJ, EIN, NAME, ACCOUNT, MARGIN = 20004, 20000, 20001, 20002, 20029
+TSJ, EIN, NAME, ACCOUNT, MARGIN, COUNTRY = 20004, 20000, 20001, 20002, 20029, 20018
 LAYOUT = Layout(name="Broker", folder="Income", tab="Broker", top="General Info",
                 # Tab passes by what is filled, and UltraTax fills in the name of a payer whose EIN it knows. The
                 # first field below the head, 20008, is reached in any case.
                 beside={ACCOUNT: {TSJ: (758, -39), NAME: (0, -40)}, NAME: {TSJ: (758, 0)}, EIN: {NAME: (261, 41)},
                         20008: {EIN: (-1029, -242), NAME: (-768, -201), ACCOUNT: (-768, -161), TSJ: (-10, -200)}},
-                ignore=(20003, 20010, 20011, 20012, 20013, 20014, 20015, 20021, 20022))  # unit number and totals
-TOTALS = LAYOUT.ignore[1:]
+                ignore=(20003, 20010, 20011, 20012, 20013, 20014, 20015, 20021, 20022,
+                        20019))  # unit number, totals, and the name of the country, which UltraTax fills in
+TOTALS = LAYOUT.ignore[1:-1]
 SHEETS = {
     "int": replace(payers.SHEETS["1099-INT"], field=20010, screen="Broker", person=""),
     "div": replace(payers.SHEETS["1099-DIV"], field=20011, screen="Broker", person=""),
     "sales": payers.Sheet(20021, {"1d": "Sales Price", "1e": "Cost/ Basis", "1g": "Adj to G/L", "4": "Fed W/H",
                                   "16": "State W/H"}, ("AMT Cost If Diff", "AMT Adj G/L If Diff"), "Broker", "Desc", "", ""),
+    "int state": replace(payers.SHEETS["1099-INT state"], field=20010, screen="Broker", person=""),
+    "div state": replace(payers.SHEETS["1099-DIV state"], field=20011, screen="Broker", person=""),
 }
 # With the columns for foreign income, which are hidden at first.
 SHEETS |= {f"{part} foreign": replace(sheet, field=SHEETS[part].field, screen="Broker", person="") for part, sheet in
@@ -38,16 +41,17 @@ SHEETS["distributions"] = replace(payers.SHEETS["distributions"], screen="Broker
 # Tab passes by the field of a statement once it shows a total: (anchor, way from its middle), at 125% scaling.
 BESIDE = {"int": (20009, (-100, 201)), "div": (20009, (-1081, 322)), "sales": (20024, (-112, -201))}
 BESIDE |= {f"{part} foreign": BESIDE[part] for part in ("int", "div")} | {"int premium": BESIDE["int"]}
+BESIDE |= {f"{part} state": BESIDE[part] for part in ("int", "div")}
 TERM, GAIN, FORCE = "1=S,2=L 3=28%", "Gain -Loss", "Force"
 LENGTH = {"S": "1", "L": "2"}
 VARIOUS = "Various"
 # (digital asset, basis reported to the IRS)
 BASIS = {(False, True): "A/D", (False, False): "B/E", (True, True): "G/J", (True, False): "H/K"}
 SALE = {"desc", "symbol", "quantity", "acquired", "sold", "proceeds", "cost", "adjustment", "code", "covered", "term",
-        "withheld", "digital"}
+        "withheld", "digital", "state", "state_tax"}
 TOTAL = {"term", "proceeds", "cost", "count"}
 KNOWN = {"form", "year", "recipient", "ein", "payer", "account", "int", "div", "sales", "totals", "margin_interest", "note",
-         "corrected", "person", "foreign_income", "foreign_country", "fatca"}
+         "corrected", "person", "foreign_income", "foreign_country", "country_code", "fatca", "int_states", "div_states"}
 
 
 def load(data: dict, client: str) -> tuple:
@@ -67,6 +71,12 @@ def load(data: dict, client: str) -> tuple:
             if not isinstance(said, dict) or set(said) - {p for p in ("int", "div") if data.get(p)}:
                 raise Stop("foreign_income has to say for int and div apart how much is foreign")
             one |= {k: v for k, v in (("foreign_income", said.get(part)), ("foreign_country", data.get("foreign_country"))) if v}
+            states = [dict(line) for line in data.get(f"{part}_states") or ()]
+            if states:  # the first one stands on the line of the income, every other on a line of its own
+                first = states.pop(0)
+                tax = {payers.STATE_BOX[kind]: first["tax"]} if first.get("tax") else {}
+                one |= {k: first[k] for k in ("state", "state_id") if first.get(k)} | {"boxes": {**data[part], **tax}}
+            more = payers.state_lines({**one, "more_states": states})
             foreign = " foreign" if payers.sheet_of(one).foreign else ""
             rest, premium = payers.without_premium(one)
             rest, record = payers.without_distributions(rest)
@@ -76,12 +86,18 @@ def load(data: dict, client: str) -> tuple:
                 parts["int premium"] = [{c: t for c, t in premium.items() if c != payers.SHEETS["premium"].person}]
             if record:
                 parts["distributions"] = [{c: t for c, t in record.items() if c != payers.SHEETS["distributions"].person}]
-            findings += payers.check_boxes(one)
-            amounts.update({f"{part} {box}": value for box, value in data[part].items()})
+            if more:
+                person = payers.SHEETS[f"{kind} state"].person
+                parts[f"{part} state"] = [{c: t for c, t in texts.items() if c != person} for texts in more]
+            findings += payers.check_boxes({**one, "more_states": states, "country_code": data.get("country_code")})
+            amounts.update({f"{part} {box}": value for box, value in one["boxes"].items()})
+            amounts.update({f"{part} state {n}": line.get("tax") or 0 for n, line in enumerate(states, 2)})
+        elif data.get(f"{part}_states"):
+            raise Stop(f"state tax without the boxes of the {kind}")
     sales, totals = data.get("sales") or [], data.get("totals") or []
     if sales or totals:
         parts["sales"] = [_sale(sale, data["year"]) for sale in sales] + _totals(totals)
-        for column in ("proceeds", "cost", "adjustment", "withheld"):
+        for column in ("proceeds", "cost", "adjustment", "withheld", "state_tax"):
             amounts[f"sales {column}"] = str(sum(clean_amounts({"x": s.get(column) or 0}).get("x", 0)
                                                  for s in sales + totals) / 100)
         findings.append(ein_check.Finding(ein_check.REVIEW, "sales", f"{len(sales)} sales, each as a row of its own"))
@@ -105,8 +121,11 @@ def load(data: dict, client: str) -> tuple:
     head = [Entry(TSJ, "T, S, J", "text", data["recipient"]), Entry(EIN, "EIN", "ein", ein_check.normalize(data["ein"]) or ""),
             Entry(NAME, "Payer's Name", "text", data["payer"].strip()),
             Entry(ACCOUNT, "Account number", "text", data.get("account", "").strip()),
+            Entry(COUNTRY, "Country", "text", data.get("country_code") or ""),
             Entry(MARGIN, "Margin interest", "amount", amount_text(margin) if margin >= 50 else "")]
     head = {e.field: e for e in head if e.text}
+    if COUNTRY in head and not re.fullmatch("[A-Z]{2}", head[COUNTRY].text):
+        raise Stop("country_code: the two letters of the country")
     if EIN not in head or NAME not in head or any(not TEXT.fullmatch(e.text) for e in head.values()):
         raise Stop("the EIN or name is missing, or holds a character that is not typed")
     return form, head, parts, findings
@@ -133,7 +152,9 @@ def _sale(sale: dict, year: int) -> dict:
     if acquired and sale["term"] != term(acquired, sold):
         raise Stop("the dates of a sale do not agree with the term the broker reported")
     cents = clean_amounts({"1d": sale["proceeds"], "1e": sale["cost"], "1g": sale.get("adjustment") or 0,
-                           "4": sale.get("withheld") or 0})
+                           "4": sale.get("withheld") or 0, "16": sale.get("state_tax") or 0})
+    if cents.get("16") and not re.fullmatch("[A-Z]{2}", str(sale.get("state"))):
+        raise Stop("the state tax of a sale needs its state, as two letters")
     if any(v < 0 for v in cents.values()):
         raise Stop("a negative amount in a sale: a person has to look at it")
     if bool(cents.get("1g")) != bool(sale.get("code")):
@@ -147,6 +168,7 @@ def _sale(sale: dict, year: int) -> dict:
     texts |= {columns[b]: amount_text(cents[b]) for b in ("1d", "1e", "1g") if cents.get(b, 0) >= 50}
     texts |= {"Adj Code": sale["code"]} if columns["1g"] in texts else {}
     texts |= {columns["4"]: amount_text(cents["4"])} if cents.get("4", 0) >= 50 else {}
+    texts |= {columns["16"]: amount_text(cents["16"]), "State": sale["state"]} if cents.get("16", 0) >= 50 else {}
     if not texts["Desc"]:
         raise Stop("a sale without a description")
     texts = {c: t for c, t in texts.items() if t}

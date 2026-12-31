@@ -39,6 +39,7 @@ FILLED = {"Income": {20000: {20003: (-307, 121), 20010: (-307, 242)}}, "F": {200
 
 
 OTHER_INCOME = 20010
+COUNTRY = 20008  # of B&D
 FARM_TSJ = 20001
 FARM_PERSON = {20002: (998, -1), 20000: (0, 43), 20001: (0, 0)}  # from the EIN or the unit number to T, S, J
 
@@ -261,6 +262,32 @@ class Screen(enter_w2.Screen):
             return
         self.close_statement(self._field)
 
+    def country(self, code: str, type_it=False) -> bool:
+        """Whether the country of B&D is `code`; with `type_it` a blank one is filled in. The screen has one country for
+        all payers, so another one there stops the form: a person has to say how two countries are entered."""
+        self.go_elsewhere()
+        self._click("TreeItem", "Income")
+        if self._wait_for_screen(other_than="A") != "B&D":
+            self._click("TabItem", "B&D")
+            time.sleep(1)
+            if self._wait_for_screen(other_than="A") != "B&D":
+                raise Stop("the screen B&D did not open")
+        now = self.focus()
+        for _ in range(25):
+            if now.field == COUNTRY:
+                break
+            now = self.forward()
+        else:
+            raise Stop("the field for the country was not reached")
+        held = now.value.strip()
+        if held and held[:2].upper() != code:
+            raise Stop(f"B&D has the country {held!r} and this form {code}: a person has to say how two countries are entered")
+        if not held and type_it:
+            held = self.type_text(COUNTRY, code, over=now.value).strip()
+            if held[:2].upper() != code:
+                raise Stop(f"the country: typed {code}, the field shows {held!r}")
+        return bool(held)
+
 
 def run(args, data, screen, ledger, report=print) -> int:
     form, parts = payers.parts(data, args.client)
@@ -271,7 +298,7 @@ def run(args, data, screen, ledger, report=print) -> int:
                 raise Stop("a person has to look at the statement first: --approved-by")
             if screen.statement_is_open():
                 screen._press_done()
-            return _enter(screen, ledger, entry, form, parts, [None] * len(parts), report)
+            return _enter(screen, ledger, entry, form, parts, [None] * len(parts), report, data.get("country_code"))
         if args.command == "abandon":
             ledger.abandon(entry)
             report("Abandoned. This was not checked in UltraTax: a person must have removed what was typed.")
@@ -288,11 +315,14 @@ def run(args, data, screen, ledger, report=print) -> int:
     for sheet, texts in parts:
         for column, text in texts.items():
             report(f"  {column}: {text}" if sheet is parts[0][0] else
-                   f"  {'second line' if sheet.premium else sheet.screen}, {column}: {text}")
+                   f"  {'second line' if sheet.premium else 'line of another state' if sheet.state_line else sheet.screen}, {column}: {text}")
     enter_w2._show(findings, report)
     if args.command == "type" and not args.approved_by.strip():
         raise Stop("a person has to approve the points above: --approved-by")
     enter_w2.check_person(args, data, screen, report)
+    if data.get("country_code"):
+        held = screen.country(data["country_code"])
+        report(f"The country {data['country_code']} is {'there already' if held else 'to be typed'}.")
     plans = [None] * len(parts)
     for number in reversed(range(len(parts))):  # the first one last, since typing begins there
         sheet, texts = parts[number]
@@ -319,10 +349,10 @@ def run(args, data, screen, ledger, report=print) -> int:
         return 0
     entry = ledger.begin(form, [], approved_by=args.approved_by)
     report(f"Entry {entry} started.")
-    return _enter(screen, ledger, entry, form, parts, plans, report)
+    return _enter(screen, ledger, entry, form, parts, plans, report, data.get("country_code"))
 
 
-def _enter(screen, ledger, entry, form, parts, plans, report) -> int:
+def _enter(screen, ledger, entry, form, parts, plans, report, country=None) -> int:
     """Type every part and read it back. Without a plan the entry is resumed: see what is there first."""
     try:
         for number, (sheet, texts) in enumerate(parts):
@@ -332,8 +362,7 @@ def _enter(screen, ledger, entry, form, parts, plans, report) -> int:
             begun = plans[number] is None
             if begun:
                 rows = screen.all_rows()
-                place = (payers.find_begun(form, sheet, rows, texts) if payers.names_payer(form, sheet, rows)
-                         else payers.find_place(form, sheet, rows, texts))
+                place = payers.resume_at(form, sheet, rows, texts, [t for s, t in parts if s == sheet and t is not texts])
             elif number:  # the part before may have added a row to the same statement
                 rows = screen.all_rows()
                 place = payers.find_place(form, sheet, rows, texts)
@@ -344,6 +373,9 @@ def _enter(screen, ledger, entry, form, parts, plans, report) -> int:
             report("Done pressed. Opening the statement again:")
             screen.reopen()
             _read_back(screen, form, sheet, texts, parts, report)
+        if country:
+            screen.country(country, type_it=True)
+            report(f"Country: {country}")
         _finished(ledger, entry, report)
     except BaseException:
         report(f"STOPPED. Entry {entry} stays open: a person has to look at the statement before anything else.")
@@ -354,7 +386,7 @@ def _enter(screen, ledger, entry, form, parts, plans, report) -> int:
 def _read_back(screen, form, sheet, texts, parts, report) -> None:
     row = payers.find_entered(form, sheet, screen.all_rows(), texts)
     screen.done()
-    report(f"Row {row + 1} holds {'the bond premium' if sheet.premium else 'the distributions' if sheet.screen == 'Info' else 'the whole form' if len(parts) == 1 else 'the income'}.")
+    report(f"Row {row + 1} holds {'the bond premium' if sheet.premium else 'the other state' if sheet.state_line else 'the distributions' if sheet.screen == 'Info' else 'the whole form' if len(parts) == 1 else 'the income'}.")
 
 
 def _finished(ledger, entry, report) -> None:

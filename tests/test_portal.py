@@ -45,11 +45,14 @@ def test_the_whole_ssn_goes_no_further():
     assert "000-00" not in json.dumps(made.data)
 
 
-def test_two_states_have_no_place_and_neither_is_taken():
-    made = portal.convert({**INT, "states": INT["states"] * 2}, WHO)
-    assert boxes_of(made.unplaced) == ["states"] and "17" not in made.data["boxes"] and "state" not in made.data
-    with pytest.raises(Stop, match="unresolved"):
-        payers.parts(made.data, "TEST01")
+def test_two_states_are_two_lines():
+    second = {"state": "CO", "state_id": "CO-1234", "withholding": 9.0}
+    made = portal.convert({**INT, "states": [*INT["states"], second]}, WHO)
+    assert not made.unplaced and made.data["boxes"]["17"] == "7.0" and made.data["state"] == "CO"
+    assert made.data["more_states"] == [{"state": "CO", "state_id": "CO-1234", "tax": "9.0"}]
+    assert len(payers.parts(made.data, "TEST01")[1]) == 2
+    grants = {**INT, "form": "1099-G", "boxes": {"6": 5}, "states": [*INT["states"], second]}
+    assert boxes_of(portal.convert(grants, WHO).unplaced) == ["states"]
 
 
 def test_foreign_tax_needs_a_person():
@@ -109,8 +112,15 @@ def test_sales_without_dates_or_with_more_than_the_script_knows():
     made = portal.convert(form, WHO)
     assert made.data["sales"][0] == {"desc": "ST", "proceeds": "10.0", "cost": "12.0", "adjustment": "2.0", "withheld": "1.0",
                                      "code": "W", "covered": True, "term": "S"}
-    assert boxes_of(made.missing) == ["sale 1 dates", "sale 2 dates"]
-    assert boxes_of(made.unplaced) == ["sale 2 market_discount", "sale 2 state_wh"]
+    assert boxes_of(made.missing) == ["sale 1 dates", "sale 2 dates", "sales_state"]
+    assert boxes_of(made.unplaced) == ["sale 2 market_discount"]
+    dates = {"date_acquired": "VARIOUS", "date_sold": "03/02/2026"}
+    made = portal.convert(form, {**WHO, "sales": {"1": dates, "2": dates}, "sales_state": "CO", "person_handles": ["market_discount"]})
+    assert not made.missing and not made.unplaced and boxes_of(made.left_out) == ["sale 2 market_discount"]
+    assert made.data["sales"][1]["state"] == "CO" and made.data["sales"][1]["state_tax"] == "4.0"
+    command.LOADERS[made.data["form"]](made.data, "TEST01")
+    with pytest.raises(Stop, match="differs from the form"):
+        portal.convert(form, {**WHO, "sales": {"1": {"term": "2"}}})
     other = {k: v for k, v in SALE.items() if k not in ("box_8949", "term")}
     assert boxes_of(portal.convert({**form, "sales": [other]}, WHO).missing) == ["sale 1 box_8949", "sale 1 term", "sale 1 dates"]
 
@@ -120,7 +130,7 @@ def test_box_by_box():
     assert {n: command.ask(s, form)[0] for n, s in command.items(form)} == {
         "1": "place", "6": "person", "7": "told", "13": "place", "state 1": "place"}
     form = {**K1, "payer_name": "CUT (PART I", "boxes": {"1": 10.0, "4c": 2.0}, "codes": {"20": "A 5.00"}}
-    assert {n: command.ask(s, form)[0] for n, s in command.items(form)} == {"1": "place", "4c": "refused", "20A": "told"}
+    assert {n: command.ask(s, form)[0] for n, s in command.items(form)} == {"1": "place", "4c": "told", "20A": "told"}
 
 
 EXAMPLES = sorted(p for p in Path("portal_examples").glob("*.json") if ".answers" not in p.name)
@@ -220,3 +230,17 @@ def test_only_a_k1_1041_takes_it_and_two_addresses_are_not_mixed():
     assert "address" not in portal.convert({**BARE_K1, "info": FIDUCIARY}, K1_WHO).data
     mixed = portal.convert({**BARE_K1, "form": "K-1 1041", "info": FIDUCIARY, "payer_city": "RALEIGH"}, K1_WHO)
     assert "city" not in mixed.data and "address" not in mixed.data and "entity address" in boxes_of(mixed.left_out)
+
+
+def test_the_single_command_types_only_a_complete_form(tmp_path, monkeypatch, capsys):
+    import enter_portal
+    monkeypatch.chdir(tmp_path)
+    file, said, calls = tmp_path / "f.json", tmp_path / "a.json", []
+    file.write_text(json.dumps(INT), encoding="utf-8")
+    said.write_text(json.dumps(WHO), encoding="utf-8")
+    start = lambda command: calls.append(command) or 0  # noqa: E731
+    assert enter_portal.main(["type", "f.json", "--client", "C"], start) == 2 and not calls
+    assert enter_portal.main(["check", "f.json", "--answers", "a.json"], start) == 0 and not calls
+    assert enter_portal.main(["type", "f.json", "--answers", "a.json", "--client", "C", "--approved-by", "XY"], start) == 0
+    assert calls[0][1:3] == ["enter_1099.py", "type"] and calls[0][-2:] == ["--approved-by", "XY"]
+    assert set(enter_portal.SCRIPTS) == set(command.LOADERS)

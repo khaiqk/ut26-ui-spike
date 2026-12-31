@@ -500,3 +500,69 @@ def test_a_person_says_which_payment_of_a_1099_g_the_tax_was_withheld_from():
             payers.government({**said, "withheld_from": wrong})
     with pytest.raises(Stop, match="which are blank"):
         payers.government({**G, "boxes": {"1": 500}, "withheld_from": "1"})
+
+
+STATES = [{**INT, "state": "NC", "state_id": "NC-1", "boxes": {"1": 1000, "2": 9, "17": 40},
+           "more_states": [{"state": "VA", "state_id": "VA-1", "tax": "30.40"}, {"state": "GA", "tax": 20}]},
+          {**DIV, "state": "NC", "state_id": "NC-1", "boxes": {"1a": 1000, "16": 40},
+           "more_states": [{"state": "VA", "state_id": "VA-1", "tax": "30.40"}, {"state": "GA", "tax": 20}]}]
+
+
+def states_of(screen):
+    income = "Interest Income" if "Interest Income" in screen.table[0] else "Ordinary Dividend"
+    return [(r["State"].value, r["State W/H"].value, r[income].value) for r in screen.table]
+
+
+@pytest.mark.parametrize("data", STATES)
+def test_every_further_state_is_a_line_of_its_own_with_nothing_but_the_tax(go, data):
+    screen = FakeScreen(form=data["form"])
+    assert "Nothing was typed" in go(screen, "plan", data) and not screen.table
+    assert "is finished" in go(screen, "type", data)
+    assert states_of(screen) == [("NC", "40", "1000"), ("VA", "30", ""), ("GA", "20", "")]
+    with pytest.raises(Stop, match="STOP above"):
+        go(screen, "type", data)
+
+
+@pytest.mark.parametrize("data", STATES)
+@pytest.mark.parametrize("stop_at", [("State", "NC"), ("State", "VA"), ("State", "GA"), ("State W/H", "20")])
+def test_a_stop_on_the_line_of_a_state_can_be_resumed(go, data, stop_at):
+    screen = FakeScreen(form=data["form"])
+    real = screen.type_into
+
+    def type_into(cell, text):
+        if (cell.column, text) == stop_at:
+            raise Stop("the keyboard left")
+        real(cell, text)
+    screen.type_into = type_into
+    with pytest.raises(Stop, match="keyboard"):
+        go(screen, "type", data)
+    screen.type_into = real
+    assert "is finished" in go(screen, "resume", data)
+    assert states_of(screen) == [("NC", "40", "1000"), ("VA", "30", ""), ("GA", "20", "")]
+
+
+@pytest.mark.parametrize("changes, reason", [
+    ({"more_states": [{"state": "Virginia", "tax": 5}]}, "two letters"), ({"more_states": [{"state": "VA", "tax": -5}]}, "negative"),
+    ({"more_states": [{"state": "VA", "tax": 5}] * 2}, "the same"), ({"boxes": {"17": 5}}, "without any income"),
+    ({"country_code": "France"}, "two letters")])
+def test_states_and_countries_that_cannot_be_placed(changes, reason):
+    with pytest.raises(Stop, match=reason):
+        payers.parts({**STATES[0], **changes}, "TEST01")
+
+
+def test_the_country_is_typed_once_and_another_one_stops_before_typing(go):
+    screen = FakeScreen()
+    screen.held, asked = "", []
+
+    def country(code, type_it=False):
+        asked.append(type_it)
+        if screen.held not in ("", code):
+            raise Stop("two countries")
+        screen.held = screen.held or (code if type_it else "")
+        return bool(screen.held)
+    screen.country = country
+    assert "is finished" in go(screen, "type", {**INT, "country_code": "FR"}) and screen.held == "FR" and asked == [False, True]
+    typed = len(screen.typed)
+    with pytest.raises(Stop, match="two countries"):
+        go(screen, "type", {**INT, "country_code": "CA", "payer": "ANOTHER BANK", "ein": "07-5556667"})
+    assert len(screen.typed) == typed

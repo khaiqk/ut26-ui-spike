@@ -37,8 +37,10 @@ KNOWN = {
                                                                       "payer_state", "payer_zip"})}
 # What a person may add to a form, under the names the scripts use, and two that are only for this conversion.
 ANSWERS = {"recipient", "foreign_income", "foreign", "passive_code", "niit_code", "partner_type", "farm", "details",
-           "person_handles", "withheld_from", "basis", "at_risk", "qualified_tips", "person_name", "box_kinds"}
+           "person_handles", "withheld_from", "basis", "at_risk", "qualified_tips", "person_name", "box_kinds", "country_code", "sales", "sales_state"}
 K1_ANSWERS = ANSWERS | {"state"}
+# Boxes with no field on the screen that are not needed on a Form 1040.
+NOT_NEEDED = {"K-1 1065": {"4c": "the total of boxes 4a and 4b, which are typed", "6c": "dividend equivalents, which a Form 1040 does not report"}}
 ADDRESS = {"address": "address", "city": "city", "state": "address_state", "zip": "zip"}
 TICKS = {"statutory": "statutory", "retirement": "retirement", "third_party_sick": "sick_pay"}
 STATE_LINE = {"state": "state", "state_id": "id", "wages": "wages", "withholding": "tax", "local_wages": "local_wages",
@@ -81,10 +83,10 @@ def convert(portal: dict, answers: dict = None) -> Converted:
         if kind == "1099-R":
             _r(portal, made)
         elif kind == "1099 Consolidated":
-            _consolidated(portal, made)
+            _consolidated(portal, made, answers)
         else:
             _simple(kind, portal, made)
-    made.data |= {k: v for k, v in answers.items() if k not in ("person_name", "box_kinds")}
+    made.data |= {k: v for k, v in answers.items() if k not in ("person_name", "box_kinds", "sales", "sales_state")}
     made.missing = [g for g in made.missing if g.box not in answers]
     if made.missing or made.unplaced:
         made.data["unresolved"] = [f"{g.box}: {g.text}" for g in made.missing + made.unplaced]
@@ -178,11 +180,23 @@ def _simple(kind: str, portal: dict, made: Converted) -> None:
             if kind not in STATE_TAX:
                 raise Stop(f"a {kind} with state tax in this shape is not known")
             boxes[STATE_TAX[kind]] = _number(line["withholding"])
+    elif states and kind in ("1099-INT", "1099-DIV"):
+        first, *more = _state_lines(states)
+        made.data |= {k: first[k] for k in ("state", "state_id") if first.get(k)} | {"more_states": more}
+        if first.get("tax"):
+            boxes[STATE_TAX[kind]] = first["tax"]
     elif states:
         made.unplaced.append(Gap("states", f"{len(states)} state lines: a row of the statement takes one"))
     if portal.get("claim_number"):
         made.left_out.append(Gap("claim_number", "the claim number has no field in the script"))
     made.data["boxes"] = boxes
+
+
+def _state_lines(lines: list) -> list:
+    for line in lines:
+        _only(line, {"state", "state_id", "withholding"}, "states")
+    return [{"tax" if k == "withholding" else k: _number(v) if k == "withholding" else v for k, v in line.items()
+             if v not in (None, "")} for line in lines]
 
 
 def _r(portal: dict, made: Converted) -> None:
@@ -202,7 +216,7 @@ def _r(portal: dict, made: Converted) -> None:
                                                      ("payer_state", "address_state"), ("payer_zip", "zip")) if portal.get(old)}
 
 
-def _consolidated(portal: dict, made: Converted) -> None:
+def _consolidated(portal: dict, made: Converted, answers: dict) -> None:
     sections, countries, foreign = portal.get("sections") or {}, set(), []
     _only(sections, set(SECTIONS), "sections")
     for kind, section in sections.items():
@@ -214,15 +228,30 @@ def _consolidated(portal: dict, made: Converted) -> None:
         if said.get("fatca"):
             made.data["fatca"] = True
         if section.get("states"):
-            made.unplaced.append(Gap(f"{kind} states", "state tax of a section has no place in the script for Broker"))
+            made.data[SECTIONS[kind] + "_states"] = _state_lines(section["states"])
     if len(countries) == 1:
         made.data["foreign_country"] = countries.pop()
     elif countries:
         made.unplaced.append(Gap("foreign_country", "two countries"))
-    made.data["sales"] = [_sale(n, sale, made) for n, sale in enumerate(portal.get("sales") or [], 1)]
+    said, sales = answers.get("sales") or {}, portal.get("sales") or []
+    if set(said) - {str(n) for n in range(1, len(sales) + 1)}:
+        raise Stop("answers about a sale that is not on the form")
+    by_hand = {str(b).strip().lower() for b in answers.pop("person_handles", None) or ()}
+    if by_hand - {"market_discount"}:
+        raise Stop("person_handles: only market_discount can be left to a person here")
+    made.data["sales"] = [_sale(n, _with_answers(n, sale, said.get(str(n)) or {}), made, answers.get("sales_state"), by_hand)
+                          for n, sale in enumerate(sales, 1)]
 
 
-def _sale(number: int, sale: dict, made: Converted) -> dict:
+def _with_answers(number: int, sale: dict, said: dict) -> dict:
+    """The sale with what a person says about it. That can add to the form, but not change it."""
+    _only(said, {*DATES, "box_8949", "term"}, f"answers for sale {number}")
+    if any(sale.get(k) not in (None, "", v) for k, v in said.items()):
+        raise Stop(f"sale {number}: an answer differs from the form")
+    return {**sale, **said}
+
+
+def _sale(number: int, sale: dict, made: Converted, state=None, by_hand=()) -> dict:
     _only(sale, SALE_KNOWN, f"sale {number}")
     where = f"sale {number}"
     row = {new: sale[old] if old == "description" else _number(sale[old]) for old, new in SALE.items() if sale.get(old) is not None}
@@ -239,9 +268,18 @@ def _sale(number: int, sale: dict, made: Converted) -> dict:
     row |= {new: str(sale[old]) for old, new in DATES.items() if sale.get(old)}
     if not {*DATES.values()} <= set(row):
         made.missing.append(Gap(f"{where} dates", "the dates of purchase and sale, or that it is a total of several sales"))
-    for key, name in (("market_discount", "accrued market discount (box 1f)"), ("state_wh", "state tax")):
-        if clean_amounts({"x": sale.get(key)}):
-            made.unplaced.append(Gap(f"{where} {key}", f"{name} has no place in the script"))
+    if clean_amounts({"x": sale.get("market_discount")}):
+        text = "accrued market discount (box 1f): a person has to work out how much of it is interest"
+        if "market_discount" in by_hand:
+            made.left_out.append(Gap(f"{where} market_discount", f"not typed, {text}"))
+        else:
+            made.unplaced.append(Gap(f"{where} market_discount", text))
+    if clean_amounts({"x": sale.get("state_wh")}):
+        row["state_tax"] = _number(sale["state_wh"])
+        if state:
+            row["state"] = state
+        else:
+            made.missing.append(Gap("sales_state", "to which state the tax of the sales went"))
     return row
 
 
@@ -257,6 +295,9 @@ def _k1(kind: str, portal: dict, answers: dict, made: Converted) -> None:
             kinds = [k for k in (*k1.BOXES[kind], *k1.LINES[kind]) if k.startswith(name + " ")]
             if kinds and name not in k1.BOXES[kind]:
                 made.missing.append(Gap(f"box {name}", f"which kind: {', '.join(k[len(name) + 1:] for k in kinds)}"))
+    for box in [b for b in boxes if b in NOT_NEEDED.get(kind, {})]:
+        made.left_out.append(Gap(f"box {box}", f"not typed: {NOT_NEEDED[kind][box]}"))
+        del boxes[box]
     by_hand = {str(b).strip().lower() for b in answers.get("person_handles") or ()}  # the script says that they are not typed
     boxes = {b: v for b, v in boxes.items() if b not in by_hand}
     made.data |= {"ein": portal["payer_tin"], "name": portal["payer_name"], "boxes": boxes}
