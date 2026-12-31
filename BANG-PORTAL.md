@@ -81,10 +81,10 @@ Box 16 và 19 không gõ được vì ô màu xám, với cả bang CO.
 | "For Form 1116, Foreign Tax Credit, enter the foreign country code and name..." | Script chưa gõ quốc gia cho INT, DIV, consolidated |
 | "Taxable interest and ordinary dividends exceed $1,500; foreign account and foreign trust questions must be answered on Screen B&D." | Người trả lời, không thuộc form nào |
 
-### Địa chỉ entity của K-1, từ sau lần gõ này
+### Địa chỉ entity và bang của K-1, từ sau lần gõ này
 
-Bộ chuyển đổi giờ đòi địa chỉ entity: thiếu phần nào thì báo phần đó và form bị chặn. File 1041 dùng địa chỉ fiduciary trong `info`;
-file 1065 và 1120S không có địa chỉ nên bị chặn.
+Bộ chuyển đổi gõ địa chỉ entity khi đủ cả bốn phần, nếu không thì chỉ báo. File 1041 dùng địa chỉ fiduciary trong `info`; file 1065 và
+1120S không có địa chỉ. Bang của K-1 (`state`) thì bắt buộc: chưa có câu trả lời thì cả ba file bị chặn.
 
 **Đã gõ thử với K-1 1041 (2026-12-31):** gõ Address và City; UltraTax tự điền CO và 80202, đúng như file. Không có hộp thoại, không ô nào
 khác đổi, và còn nguyên sau khi đóng rồi mở lại client.
@@ -92,7 +92,7 @@ khác đổi, và còn nguyên sau khi đóng rồi mở lại client.
 **Cảnh báo về "postal code" vẫn còn sau khi đã có địa chỉ và zip.** Trong client thử, ba K-1 bị cảnh báo là đúng ba K-1 để trống ô `State`
 ở đầu màn hình. 18 K-1 giả kia đều có ô này và không bị, kể cả hai K-1 không có địa chỉ. Hướng dẫn của hãng cho màn hình 1099R
 cũng gọi mã trong ô State là "state postal code". **Đã xác nhận:** gõ `CO` vào ô State của K-1 1041 thì cảnh báo của
-unit đó hết ngay; hai K-1 còn lại chưa điền nên vẫn bị báo. `CO` chỉ là giá trị để thử. K-1 thuộc bang nào là việc của người làm thuế; script nhận `state` nhưng bộ chuyển đổi chưa hỏi.
+unit đó hết ngay; hai K-1 còn lại chưa điền nên vẫn bị báo. `CO` chỉ là giá trị để thử. K-1 thuộc bang nào là việc của người làm thuế.
 
 ### Mã nước trên Broker (2026-12-31)
 
@@ -349,7 +349,8 @@ script không cho bỏ qua. Số trong bảng tổng hợp chỉ đếm box; cá
 | 20B | có chỗ nhập |  | có |
 | tsj | cần người | T, S hay J | |
 | payer_name | bị từ chối | tên bị cắt, còn dấu "(" mà script không gõ | |
-| địa chỉ entity | cần người | file không có; script dừng khi thiếu | |
+| địa chỉ entity | không gõ, chỉ báo | file không có | |
+| state (bang của K-1) | cần người | file không có; UltraTax báo Critical khi thiếu | |
 | passive_code, niit_code, partner_type | cần người | file không có | |
 
 ### k1_1120s_full.json
@@ -383,7 +384,8 @@ script không cho bỏ qua. Số trong bảng tổng hợp chỉ đếm box; cá
 | 17B | có chỗ nhập |  | có |
 | tsj | cần người | T, S hay J | |
 | payer_name | bị từ chối | tên bị cắt, còn dấu "(" mà script không gõ | |
-| địa chỉ entity | cần người | file không có; script dừng khi thiếu | |
+| địa chỉ entity | không gõ, chỉ báo | file không có | |
+| state (bang của K-1) | cần người | file không có; UltraTax báo Critical khi thiếu | |
 | passive_code, niit_code | cần người | K-1 không ghi | |
 
 ### k1_1041_full.json
@@ -415,5 +417,6 @@ script không cho bỏ qua. Số trong bảng tổng hợp chỉ đếm box; cá
 | tsj | cần người | T, S hay J | |
 | passive_code, niit_code | cần người | K-1 không ghi | |
 | final_k1 | có chỗ nhập |  | |
-| info, địa chỉ fiduciary | có chỗ nhập | dùng làm địa chỉ của entity | chưa |
+| info, địa chỉ fiduciary | có chỗ nhập | dùng làm địa chỉ của entity | có |
+| state (bang của K-1) | cần người | không lấy theo địa chỉ; UltraTax báo Critical khi thiếu | có |
 | info, tên fiduciary và địa chỉ beneficiary | không gõ, chỉ báo | client đã có địa chỉ của beneficiary | |

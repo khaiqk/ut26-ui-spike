@@ -17,7 +17,7 @@ from spike.w2 import TEXT
 LOADERS = {"W-2": w2.load, "1099-INT": payers.parts, "1099-DIV": payers.parts, "1099-G": payers.parts,
            "SSA-1099": forms.load, "1099-R": forms.load, "1099-CONSOLIDATED": broker.load, **dict.fromkeys(k1.KINDS, k1.load)}
 # Stand-ins for what a person has to say, only to ask the rules about one box at a time. They are never written to a file.
-STAND_INS = {"recipient": "T", "person_name": "X", "passive_code": "1", "niit_code": "1", "partner_type": "2"}
+STAND_INS = {"recipient": "T", "person_name": "X", "passive_code": "1", "niit_code": "1", "partner_type": "2", "state": "NC"}
 
 
 def items(form: dict) -> list:
@@ -72,8 +72,6 @@ def ask(single: dict, form: dict) -> tuple:
         single = {**single, "boxes": {**single["boxes"], "7": "1"}}  # no 1099-R goes in without a code
     if kind in k1.KINDS and not TEXT.fullmatch(single["payer_name"]):
         single = {**single, "payer_name": "X"}  # the name is asked about on its own
-    if kind in k1.KINDS:  # and so is the address
-        single = {**single, "payer_address": "X", "payer_city": "X", "payer_state": "NC", "payer_zip": "27601"}
     try:
         made = portal.convert(single, answers)
     except (Stop, ValueError) as reason:

@@ -37,8 +37,8 @@ KNOWN = {
                                                                       "payer_state", "payer_zip"})}
 # What a person may add to a form, under the names the scripts use, and two that are only for this conversion.
 ANSWERS = {"recipient", "foreign_income", "foreign", "passive_code", "niit_code", "partner_type", "farm", "details",
-           "person_handles", "withheld_from", "basis", "at_risk", "qualified_tips", "person_name", "box_kinds",
-           "address", "city", "address_state", "zip"}
+           "person_handles", "withheld_from", "basis", "at_risk", "qualified_tips", "person_name", "box_kinds"}
+K1_ANSWERS = ANSWERS | {"state"}
 ADDRESS = {"address": "address", "city": "city", "state": "address_state", "zip": "zip"}
 TICKS = {"statutory": "statutory", "retirement": "retirement", "third_party_sick": "sick_pay"}
 STATE_LINE = {"state": "state", "state_id": "id", "wages": "wages", "withholding": "tax", "local_wages": "local_wages",
@@ -57,7 +57,9 @@ def convert(portal: dict, answers: dict = None) -> Converted:
     if kind not in KNOWN:
         raise Stop(f"no script for this form yet: {kind}")
     _only(portal, KNOWN[kind], kind)
-    _only(answers, ANSWERS, "answers")
+    _only(answers, K1_ANSWERS if kind in k1.KINDS else ANSWERS, "answers")
+    if "state" in answers and not re.fullmatch("[A-Z]{2}", str(answers["state"])):
+        raise Stop("state: the two letters of the state, such as NC")
     if portal.get("corrected"):
         raise Stop("a corrected form replaces an earlier one: a person has to enter it")
     made = Converted({"form": CONSOLIDATED if kind == "1099 Consolidated" else kind, "year": portal["tax_year"]})
@@ -261,7 +263,8 @@ def _k1(kind: str, portal: dict, answers: dict, made: Converted) -> None:
     if portal.get("final_k1"):
         made.data["final"] = True
     for key, text in (("passive_code", "whether the activity is passive (1 to 4)"),
-                      ("niit_code", "whether it counts for the net investment income tax (1 or 2)")):
+                      ("niit_code", "whether it counts for the net investment income tax (1 or 2)"),
+                      ("state", "to which state this K-1 belongs, which can differ from the state of the address")):
         made.missing.append(Gap(key, text))
     if kind == "K-1 1065":
         made.missing.append(Gap("partner_type", "general (1) or limited (2) partner"))
@@ -271,15 +274,16 @@ def _k1(kind: str, portal: dict, answers: dict, made: Converted) -> None:
 
 
 def _entity_address(kind: str, portal: dict, made: Converted) -> None:
-    """UltraTax requires the address of the entity. On a K-1 1041 that is the address of the fiduciary."""
+    """The address of the entity is typed when it is complete, and else only reported: UltraTax does not ask for it.
+    On a K-1 1041 that is the address of the fiduciary."""
     info = portal.get("info") or {}
     sources = [(portal, "payer_")] + ([(info, "fiduciary_")] if kind == "K-1 1041" else [])
     given, start = next(((g, s) for g, s in sources if any(g.get(s + part) for part in ADDRESS)), sources[0])
-    for part, name in ADDRESS.items():  # never pieced together from two addresses
-        if given.get(start + part):
-            made.data[name] = str(given[start + part])
-        else:
-            made.missing.append(Gap(name, f"the {'zip code' if part == 'zip' else part} of the entity's address"))
+    lacks = [part for part in ADDRESS if not given.get(start + part)]  # never pieced together from two addresses
+    if lacks:
+        made.left_out.append(Gap("entity address", f"not typed: the form does not have its {', '.join(lacks)}"))
+    else:
+        made.data |= {name: str(given[start + part]) for part, name in ADDRESS.items()}
     for key in info:
         if key.startswith("beneficiary"):
             made.left_out.append(Gap(key, "not typed: UltraTax has the client's own address"))

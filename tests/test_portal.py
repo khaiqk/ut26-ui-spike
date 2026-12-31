@@ -18,7 +18,7 @@ K1 = {**{k: v for k, v in BASE.items() if k != "account_number"}, **ENTITY, "for
 SALE = {"proceeds": 10.0, "cost": 12.0, "wash_sale": 2.0, "fed_wh": 1.0, "category": "A", "box_8949": "A", "term": "1",
         "description": "ST"}
 WHO = {"recipient": "T", "person_name": "PAT EXAMPLE"}
-K1_WHO = {"recipient": "T", "passive_code": "1", "niit_code": "1", "partner_type": "2"}
+K1_WHO = {"recipient": "T", "passive_code": "1", "niit_code": "1", "partner_type": "2", "state": "NC"}
 
 
 def boxes_of(gaps):
@@ -88,7 +88,7 @@ def test_the_codes_of_a_k1_become_boxes():
     made = portal.convert(K1, K1_WHO)
     assert made.data["boxes"] == {"1": "10.0", "13a": "6800.00", "13b": "680.00"} and not made.missing
     k1.load(made.data, "TEST01")
-    assert boxes_of(portal.convert(K1).missing) == ["tsj", "passive_code", "niit_code", "partner_type"]
+    assert boxes_of(portal.convert(K1).missing) == ["tsj", "passive_code", "niit_code", "state", "partner_type"]
 
 
 def test_a_code_with_several_fields_needs_its_kind():
@@ -148,7 +148,7 @@ def test_a_sale_with_its_dates_is_complete():
 def test_a_k1_box_left_to_a_person_is_named_but_not_typed():
     form = {"form": "K-1 1065", "tsj": "T", "tax_year": 2026, "payer_tin": "07-1112223", "payer_name": "SAMPLE LP", **ENTITY,
             "recipient_name": "PAT EXAMPLE", "recipient_ssn": "000-00-0001", "boxes": {"1": 500, "4c": 70}}
-    said = {"passive_code": "3", "niit_code": "2", "partner_type": "2", "person_handles": ["4c"]}
+    said = {"passive_code": "3", "niit_code": "2", "partner_type": "2", "state": "NC", "person_handles": ["4c"]}
     made = portal.convert(form, said)
     assert made.data["boxes"] == {"1": "500"} and not made.missing and not made.unplaced
     assert any("4C is NOT typed" in f.message for part in k1.load(made.data, "x") if isinstance(part, list)
@@ -168,15 +168,39 @@ FIDUCIARY = {"fiduciary_name": "SAMPLE TRUST CO", "fiduciary_address": "2 SAMPLE
              "fiduciary_state": "NC", "fiduciary_zip": "27701", "beneficiary_address": "3 SAMPLE ST"}
 
 
-def test_a_k1_without_the_address_of_its_entity_is_stopped():
+def test_a_k1_without_the_address_of_its_entity_is_typed_without_one():
     made = portal.convert(BARE_K1, K1_WHO)
-    assert boxes_of(made.missing) == ["address", "city", "address_state", "zip"] and "address" not in made.data
+    assert not made.missing and "entity address" in boxes_of(made.left_out) and "address" not in made.data
+    k1.load(made.data, "TEST01")
+
+
+def test_half_an_address_is_not_typed():
+    made = portal.convert({**K1, "payer_zip": ""}, K1_WHO)
+    assert not {"address", "city", "address_state", "zip"} & set(made.data)
+    assert [g.text for g in made.left_out if g.box == "entity address"] == ["not typed: the form does not have its zip"]
+
+
+def test_a_k1_needs_its_state_and_the_address_does_not_answer_that():
+    made = portal.convert(K1, {k: v for k, v in K1_WHO.items() if k != "state"})
+    assert boxes_of(made.missing) == ["state"] and "state" not in made.data
     with pytest.raises(Stop):
         k1.load(made.data, "TEST01")
 
 
-def test_a_k1_without_the_zip_code_is_stopped():
-    assert boxes_of(portal.convert({**K1, "payer_zip": ""}, K1_WHO).missing) == ["zip"]
+def test_the_state_of_a_k1_goes_to_its_own_field():
+    head = k1.load(portal.convert(K1, {**K1_WHO, "state": "VA"}).data, "TEST01")
+    assert head[2][0][head[1].head["state"]].text == "VA" and head[2][0][head[1].head["address_state"]].text == "NC"
+
+
+@pytest.mark.parametrize("state", ["North Carolina", "nc", ""])
+def test_a_state_that_is_no_code_is_refused(state):
+    with pytest.raises(Stop, match="two letters"):
+        portal.convert(K1, {**K1_WHO, "state": state})
+
+
+def test_only_a_k1_takes_that_answer():
+    with pytest.raises(Stop):
+        portal.convert(INT, {**WHO, "state": "NC"})
 
 
 def test_the_address_of_the_entity_is_typed():
@@ -193,6 +217,6 @@ def test_a_k1_1041_takes_the_address_of_the_fiduciary():
 
 
 def test_only_a_k1_1041_takes_it_and_two_addresses_are_not_mixed():
-    assert "zip" in boxes_of(portal.convert({**BARE_K1, "info": FIDUCIARY}, K1_WHO).missing)
+    assert "address" not in portal.convert({**BARE_K1, "info": FIDUCIARY}, K1_WHO).data
     mixed = portal.convert({**BARE_K1, "form": "K-1 1041", "info": FIDUCIARY, "payer_city": "RALEIGH"}, K1_WHO)
-    assert mixed.data["city"] == "RALEIGH" and "address" not in mixed.data and "zip" in boxes_of(mixed.missing)
+    assert "city" not in mixed.data and "address" not in mixed.data and "entity address" in boxes_of(mixed.left_out)

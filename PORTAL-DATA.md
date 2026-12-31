@@ -67,6 +67,7 @@ Chỉ hiện khi điều kiện đúng. Câu trả lời ghi vào file answers.
 | 1099-G có box 4 hoặc thuế bang, và có nhiều khoản chi | Tiền được khấu trừ từ khoản nào? | `"withheld_from": "1"` (số box của khoản đó: 1, 5 hoặc 6) |
 | 1099-G có box 7 hoặc 9 | Thuộc farm nào? | `"farm": "tên farm đúng như trong UltraTax"` |
 | W-2 box 12 có mã TP | Bao nhiêu tip đủ điều kiện, nghề nào? | `"qualified_tips": [{"ttoc": "102", "amount": 2600}]` |
+| Mọi K-1 | K-1 này thuộc bang nào? | `"state": "NC"` |
 | Mọi K-1 | Hoạt động có passive không? | `"passive_code"`, xem dưới |
 | Mọi K-1 | Có tính net investment income tax không? | `"niit_code": "1"` (có) hoặc `"2"` (không) |
 | K-1 1065 | General hay limited partner? | `"partner_type": "1"` (general) hoặc `"2"` (limited) |
@@ -171,10 +172,11 @@ nên không có gì báo lỗi về sau.
 `boxes` chứa các box chỉ có một số; `codes` chứa các box có mã, dạng `"13": "A 300.00; B 90.00"`. Mã đi kèm bảng kê
 (`STMT`) phải được thay bằng số thật.
 
-- **Địa chỉ của entity (bắt buộc, cả ba loại K-1):** `payer_address`, `payer_city`, `payer_state`, `payer_zip`. Thiếu phần nào thì form bị
-  chặn.
-- **Bang của K-1:** UltraTax báo Critical ("Postal code is required entry") khi ô State ở đầu màn hình trống. Đó là bang mà K-1
-  thuộc về, có thể khác bang trong địa chỉ, nên phải hỏi người làm thuế. Bộ chuyển đổi chưa có chỗ nhận.
+- **Bang của K-1 (bắt buộc, cả ba loại K-1):** `state` trong file answers, hai chữ cái như `NC`. Đó là bang mà K-1 thuộc về, có thể khác
+  bang trong địa chỉ, nên phải hỏi người làm thuế; bộ chuyển đổi không lấy bang của địa chỉ thay vào. UltraTax báo Critical
+  ("Postal code is required entry") khi thiếu.
+- **Địa chỉ của entity (nên có, không chặn form):** `payer_address`, `payer_city`, `payer_state`, `payer_zip`. Phải đủ cả bốn thì mới được
+  gõ; thiếu phần nào thì cả địa chỉ không được gõ và script báo lại.
 - **Cần chọn loại (`box_kinds`):**
   - `11b`: `i`, `ii`, `iii`
   - `17b`: `section 1231`, `section 1250`, `ordinary`, `short-term`, `long-term`, `28%`
@@ -210,7 +212,7 @@ Với mọi K-1, chạy `portal.py boxes FILE` để xem từng mã trong một 
 3. Gửi ngày mua và ngày bán của từng giao dịch.
 4. Thêm các câu hỏi ở mục 3 và ghi câu trả lời vào file answers.
 5. Chạy `portal.py convert` ngay khi nhận form, để hỏi lại người dùng khi còn thiếu.
-6. Gửi địa chỉ và mã bưu chính của entity trên K-1: `payer_address`, `payer_city`, `payer_state`, `payer_zip`.
+6. Nếu chứng từ có, gửi địa chỉ đầy đủ của entity trên K-1: `payer_address`, `payer_city`, `payer_state`, `payer_zip`.
 7. Dùng mã và số hợp lý trong dữ liệu thử: W-2 box 12 với mã thật, INT box 13 không lớn hơn box 8, 1099-G box 3 là 2025.
 
 ## 6. Giới hạn hiện tại
