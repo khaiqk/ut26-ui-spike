@@ -44,7 +44,7 @@ class Statement(enter_1099_int.Screen):
     needed, title, typeable = w2.STATEMENT_COLUMNS, "W-2", w2.TEXT
 
 
-UNIT_FOLDERS = ("K1 1041", "K1 1065, 1120S", "Farm")
+UNIT_FOLDERS = ("Rent & Royalty", "K1 1041", "K1 1065, 1120S", "Farm")
 
 
 def trace(text: str) -> None:
@@ -333,6 +333,8 @@ class Screen:
         if len(found) != 1:
             raise Stop(f"{kind} {name!r} was found {len(found)} times")
         record = records.info_record(found[0].element_info)
+        if kind == "TreeItem":
+            self._scroll_tree_to(main, found[0])
         for _ in range(3):  # Windows can take a moment to bring UltraTax to the front
             if not statement:
                 main.set_focus()
@@ -352,6 +354,23 @@ class Screen:
         trace("  clicked")
 
     # Opening things
+
+    def _scroll_tree_to(self, main, line) -> None:
+        """Turn the mouse wheel over the tree until the line is in view: a line out of view has no size."""
+        from pywinauto import mouse
+
+        for _ in range(40):
+            if line.rectangle().width():
+                return
+            lines = main.descendants(control_type="TreeItem")
+            shown = [i for i, e in enumerate(lines) if e.rectangle().width()]
+            if not shown:
+                return
+            over = lines[shown[len(shown) // 2]].rectangle()
+            main.set_focus()
+            mouse.scroll(coords=((over.left + over.right) // 2, (over.top + over.bottom) // 2),
+                         wheel_dist=1 if lines.index(line) < shown[0] else -1)
+            time.sleep(0.3)
 
     def _tree(self) -> list:
         """(name, left edge) of every line of the tree."""
