@@ -173,7 +173,7 @@ nên không có gì báo lỗi về sau.
 
 - **Địa chỉ của entity (bắt buộc, cả ba loại K-1):** `payer_address`, `payer_city`, `payer_state`, `payer_zip`. Thiếu phần nào thì form bị
   chặn.
-- **Bang của K-1:** UltraTax báo Critical ("Postal code is required entry") có lẽ khi ô State ở đầu màn hình trống. Đó là bang mà K-1
+- **Bang của K-1:** UltraTax báo Critical ("Postal code is required entry") khi ô State ở đầu màn hình trống. Đó là bang mà K-1
   thuộc về, có thể khác bang trong địa chỉ, nên phải hỏi người làm thuế. Bộ chuyển đổi chưa có chỗ nhận.
 - **Cần chọn loại (`box_kinds`):**
   - `11b`: `i`, `ii`, `iii`

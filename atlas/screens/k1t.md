@@ -47,4 +47,5 @@ the other letters of 13, grantor trusts, state amounts. Box 14E is only reported
 - Address and city typed on 2026-12-31: UltraTax filled in state and zip from the city. No dialog.
 - Diagnostics, Critical: "Entity name and postal code are required entries on Screen K1T unit 6", on K1 "Postal code is required entry".
   It stayed after address and zip were there. The three units that have it are the three whose field State at the top (K1T 4, K1 13)
-  is blank; 18 others have a state, two of them without any address. So it is most likely about that state code. Not confirmed by typing.
+  is blank; 18 others have a state, two of them without any address. So it is about that state code, not the zip.
+  Confirmed: with CO typed into K1T 4 the line of that unit was gone from Diagnostics. No dialog, no other field changed.

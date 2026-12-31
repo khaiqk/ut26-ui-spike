@@ -76,7 +76,7 @@ Box 16 và 19 không gõ được vì ô màu xám, với cả bang CO.
 
 | Cảnh báo | Ý nghĩa |
 |---|---|
-| "Postal code is required entry on Screen K1 unit 17", "... unit 18", và "Entity name and postal code are required entries on Screen K1T unit 6" | **Có lẽ là ô `State` ở đầu màn hình K1 và K1T, không phải zip** (xem dưới). Ba K-1 của portal để trống ô này |
+| "Postal code is required entry on Screen K1 unit 17", "... unit 18", và "Entity name and postal code are required entries on Screen K1T unit 6" | **Là ô `State` ở đầu màn hình K1 và K1T, không phải zip** (xem dưới). Ba K-1 của portal để trống ô này |
 | "Screen Broker, unit 7, dividend and distributions schedule, total capital gains are less than the sum of 1099-DIV Sec. 1250, Sec. 1202 & 28% Cap Gain" | Đúng với số giả: 2b + 2c + 2d lớn hơn 2a |
 | "For Form 1116, Foreign Tax Credit, enter the foreign country code and name..." | Script chưa gõ quốc gia cho INT, DIV, consolidated |
 | "Taxable interest and ordinary dividends exceed $1,500; foreign account and foreign trust questions must be answered on Screen B&D." | Người trả lời, không thuộc form nào |
@@ -91,8 +91,8 @@ khác đổi, và còn nguyên sau khi đóng rồi mở lại client.
 
 **Cảnh báo về "postal code" vẫn còn sau khi đã có địa chỉ và zip.** Trong client thử, ba K-1 bị cảnh báo là đúng ba K-1 để trống ô `State`
 ở đầu màn hình. 18 K-1 giả kia đều có ô này và không bị, kể cả hai K-1 không có địa chỉ. Hướng dẫn của hãng cho màn hình 1099R
-cũng gọi mã trong ô State là "state postal code". Vì vậy cảnh báo gần như chắc chắn nói về ô `State`, nhưng chưa thử điền để xác nhận.
-K-1 thuộc bang nào là việc của người làm thuế; script nhận `state` nhưng bộ chuyển đổi chưa hỏi.
+cũng gọi mã trong ô State là "state postal code". **Đã xác nhận:** gõ `CO` vào ô State của K-1 1041 thì cảnh báo của
+unit đó hết ngay; hai K-1 còn lại chưa điền nên vẫn bị báo. `CO` chỉ là giá trị để thử. K-1 thuộc bang nào là việc của người làm thuế; script nhận `state` nhưng bộ chuyển đổi chưa hỏi.
 
 ### Mã nước trên Broker (2026-12-31)
 
