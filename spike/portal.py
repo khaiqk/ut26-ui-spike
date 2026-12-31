@@ -33,10 +33,13 @@ KNOWN = {
     "1099-INT": HEAD, "1099-DIV": HEAD, "1099-G": HEAD, "SSA-1099": HEAD | {"claim_number"},
     "1099-R": HEAD | {"locals", "payer_address", "payer_city", "payer_state", "payer_zip"},
     "1099 Consolidated": HEAD - {"boxes", "states"} | {"sections", "sales"},
-    **dict.fromkeys(k1.KINDS, HEAD - {"states", "account_number"} | {"codes", "info", "final_k1"})}
+    **dict.fromkeys(k1.KINDS, HEAD - {"states", "account_number"} | {"codes", "info", "final_k1", "payer_address", "payer_city",
+                                                                      "payer_state", "payer_zip"})}
 # What a person may add to a form, under the names the scripts use, and two that are only for this conversion.
 ANSWERS = {"recipient", "foreign_income", "foreign", "passive_code", "niit_code", "partner_type", "farm", "details",
-           "person_handles", "withheld_from", "basis", "at_risk", "qualified_tips", "person_name", "box_kinds"}
+           "person_handles", "withheld_from", "basis", "at_risk", "qualified_tips", "person_name", "box_kinds",
+           "address", "city", "address_state", "zip"}
+ADDRESS = {"address": "address", "city": "city", "state": "address_state", "zip": "zip"}
 TICKS = {"statutory": "statutory", "retirement": "retirement", "third_party_sick": "sick_pay"}
 STATE_LINE = {"state": "state", "state_id": "id", "wages": "wages", "withholding": "tax", "local_wages": "local_wages",
               "local_withholding": "local_tax", "locality": "locality"}
@@ -264,9 +267,24 @@ def _k1(kind: str, portal: dict, answers: dict, made: Converted) -> None:
         made.missing.append(Gap("partner_type", "general (1) or limited (2) partner"))
     if clean_amounts({"x": boxes.get(k1.FOREIGN_BOX[kind][0])}):
         made.missing.append(Gap("foreign", f"box {k1.FOREIGN_BOX[kind][0]}: country, category, date and gross foreign income"))
-    for key in portal.get("info") or {}:
-        made.left_out.append(Gap(key, "not typed: UltraTax has the client's own address" if key.startswith("beneficiary")
-                                 else "not typed: whether the address on K1T is the fiduciary's was not looked at"))
+    _entity_address(kind, portal, made)
+
+
+def _entity_address(kind: str, portal: dict, made: Converted) -> None:
+    """UltraTax requires the address of the entity. On a K-1 1041 that is the address of the fiduciary."""
+    info = portal.get("info") or {}
+    sources = [(portal, "payer_")] + ([(info, "fiduciary_")] if kind == "K-1 1041" else [])
+    given, start = next(((g, s) for g, s in sources if any(g.get(s + part) for part in ADDRESS)), sources[0])
+    for part, name in ADDRESS.items():  # never pieced together from two addresses
+        if given.get(start + part):
+            made.data[name] = str(given[start + part])
+        else:
+            made.missing.append(Gap(name, f"the {'zip code' if part == 'zip' else part} of the entity's address"))
+    for key in info:
+        if key.startswith("beneficiary"):
+            made.left_out.append(Gap(key, "not typed: UltraTax has the client's own address"))
+        elif not (start == "fiduciary_" and key.removeprefix(start) in ADDRESS):
+            made.left_out.append(Gap(key, "not typed"))
 
 
 def _codes(box: str, text: str) -> list:

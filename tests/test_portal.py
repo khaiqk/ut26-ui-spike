@@ -12,7 +12,8 @@ BASE = {"tsj": None, "corrected": False, "payer_name": "TEST PAYER", "payer_tin"
         "recipient_ssn": "000-00-0001", "tax_year": 2026}
 INT = {**BASE, "form": "1099-INT", "boxes": {"1": 100.5, "7": "FRANCE", "14": "TEST 30", "fatca": True},
        "states": [{"state": "CO", "state_id": "CO-1234", "withholding": 7.0}]}
-K1 = {**{k: v for k, v in BASE.items() if k != "account_number"}, "form": "K-1 1065", "recipient_name": "PAT EXAMPLE",
+ENTITY = {"payer_address": "1 SAMPLE ST", "payer_city": "RALEIGH", "payer_state": "NC", "payer_zip": "27601"}
+K1 = {**{k: v for k, v in BASE.items() if k != "account_number"}, **ENTITY, "form": "K-1 1065", "recipient_name": "PAT EXAMPLE",
       "boxes": {"1": 10.0}, "codes": {"13": "A 6800.00; B 680.00"}}
 SALE = {"proceeds": 10.0, "cost": 12.0, "wash_sale": 2.0, "fed_wh": 1.0, "category": "A", "box_8949": "A", "term": "1",
         "description": "ST"}
@@ -145,7 +146,7 @@ def test_a_sale_with_its_dates_is_complete():
 
 
 def test_a_k1_box_left_to_a_person_is_named_but_not_typed():
-    form = {"form": "K-1 1065", "tsj": "T", "tax_year": 2026, "payer_tin": "07-1112223", "payer_name": "SAMPLE LP",
+    form = {"form": "K-1 1065", "tsj": "T", "tax_year": 2026, "payer_tin": "07-1112223", "payer_name": "SAMPLE LP", **ENTITY,
             "recipient_name": "PAT EXAMPLE", "recipient_ssn": "000-00-0001", "boxes": {"1": 500, "4c": 70}}
     said = {"passive_code": "3", "niit_code": "2", "partner_type": "2", "person_handles": ["4c"]}
     made = portal.convert(form, said)
@@ -160,3 +161,38 @@ def test_the_state_id_of_a_1099_g_is_only_told():
             "states": [{"state": "NC", "state_id": "1", "withholding": 20}]}
     made = portal.convert(form)
     assert "state_id" not in made.data and "state_id" in [g.box for g in made.left_out] and form["states"][0]["state_id"] == "1"
+
+
+BARE_K1 = {k: v for k, v in K1.items() if k not in ENTITY}
+FIDUCIARY = {"fiduciary_name": "SAMPLE TRUST CO", "fiduciary_address": "2 SAMPLE ST", "fiduciary_city": "DURHAM",
+             "fiduciary_state": "NC", "fiduciary_zip": "27701", "beneficiary_address": "3 SAMPLE ST"}
+
+
+def test_a_k1_without_the_address_of_its_entity_is_stopped():
+    made = portal.convert(BARE_K1, K1_WHO)
+    assert boxes_of(made.missing) == ["address", "city", "address_state", "zip"] and "address" not in made.data
+    with pytest.raises(Stop):
+        k1.load(made.data, "TEST01")
+
+
+def test_a_k1_without_the_zip_code_is_stopped():
+    assert boxes_of(portal.convert({**K1, "payer_zip": ""}, K1_WHO).missing) == ["zip"]
+
+
+def test_the_address_of_the_entity_is_typed():
+    made = portal.convert(K1, K1_WHO)
+    head = k1.load(made.data, "TEST01")[2][0]
+    assert not made.missing and {"1 SAMPLE ST", "RALEIGH", "NC", "27601"} <= {e.text for e in head.values()}
+
+
+def test_a_k1_1041_takes_the_address_of_the_fiduciary():
+    form = {**BARE_K1, "form": "K-1 1041", "codes": {}, "info": FIDUCIARY}
+    made = portal.convert(form, {k: v for k, v in K1_WHO.items() if k != "partner_type"})
+    assert not made.missing and made.data["address"] == "2 SAMPLE ST" and made.data["zip"] == "27701"
+    assert boxes_of(made.left_out) == ["fiduciary_name", "beneficiary_address"]
+
+
+def test_only_a_k1_1041_takes_it_and_two_addresses_are_not_mixed():
+    assert "zip" in boxes_of(portal.convert({**BARE_K1, "info": FIDUCIARY}, K1_WHO).missing)
+    mixed = portal.convert({**BARE_K1, "form": "K-1 1041", "info": FIDUCIARY, "payer_city": "RALEIGH"}, K1_WHO)
+    assert mixed.data["city"] == "RALEIGH" and "address" not in mixed.data and "zip" in boxes_of(mixed.missing)

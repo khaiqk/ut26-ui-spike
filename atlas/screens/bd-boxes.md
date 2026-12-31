@@ -38,7 +38,19 @@ From Thomson Reuters' own tables, read on 2026-12-30, and tried the same day wit
 - UltraTax marked X if Foreign by itself once a foreign tax or amount was typed.
 - With the X and no foreign amount, UltraTax takes the **whole** income as foreign. A 1099 does not say how much is, so the form data
   must hold `foreign_income`: `"all"` or the amounts. Without it the form is refused.
-- INT 7 and DIV 8, the country: one field on the screen for all payers (20008 on B&D). Not typed, reported.
+- INT 7 and DIV 8, the country: fields of the screen, not columns of the statements. Looked at on 2026-12-31 with Tab, nothing typed:
+
+| Field | B&D, section Int & Div | Broker, section Interest, Dividend |
+|---|---|---|
+| Foreign income/taxes from a mutual fund or other RIC, a small box | 20007 | 20017 |
+| Foreign country or possession, code (ComboBox) | 20008 | 20018 |
+| Foreign country or possession, name (Edit) | 20009 | 20019 |
+
+- All were blank, none is read-only, and Tab stops on each. Neither pair has an S button, so there is **one country for all payers
+  of B&D**, and one for each unit of Broker. Two 1099s from different countries do not both fit on B&D.
+- Diagnostics asks for the country **or** the RIC mark, on B&D, Broker or 1116. A person says which of the two it is.
+- **Guesses, not seen here:** that the code is two letters, and that UltraTax then fills in the name. Both are so on the screen
+  1116 of a K-1 (CA, Canada). The list of codes was not opened. A 1099 gives a name like FRANCE, not the code.
 
 ## Record of Nondividend & Liquidating Distributions
 

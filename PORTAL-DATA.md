@@ -60,7 +60,7 @@ Chỉ hiện khi điều kiện đúng. Câu trả lời ghi vào file answers.
 |---|---|---|
 | Mọi form chưa có `tsj` | Của taxpayer, spouse hay cả hai? | `"recipient": "T"` |
 | Chứng từ không đọc được tên | Tên người nhận | `"person_name": "..."` |
-| 1099-INT có box 6, 1099-DIV có box 7 | Nước nào, hay là từ quỹ (RIC)? UltraTax báo thiếu nếu không có. Script chưa gõ, chỉ nhắc người | Chưa có chỗ gửi |
+| 1099-INT có box 6, 1099-DIV có box 7 | Nước nào (mã và tên), hay là từ quỹ (RIC)? UltraTax báo thiếu nếu không có. Màn hình B&D chỉ có một nước cho mọi payer; Broker một nước cho mỗi tài khoản. Script chưa gõ, chỉ nhắc người | Chưa có chỗ gửi |
 | 1099-INT có box 6 | Bao nhiêu tiền lãi là từ nước ngoài? | `"foreign_income": "all"` hoặc `{"interest": 150}` |
 | 1099-DIV có box 7 | Bao nhiêu cổ tức là từ nước ngoài? | `"foreign_income": "all"` hoặc `{"ordinary": 120, "qualified": 120, "capital_gain": 0}` |
 | Consolidated có thuế nước ngoài | Như trên, tách INT và DIV | `"foreign_income": {"int": "all", "div": {"ordinary": 120}}` |
@@ -171,8 +171,8 @@ nên không có gì báo lỗi về sau.
 `boxes` chứa các box chỉ có một số; `codes` chứa các box có mã, dạng `"13": "A 300.00; B 90.00"`. Mã đi kèm bảng kê
 (`STMT`) phải được thay bằng số thật.
 
-- **Địa chỉ của entity:** UltraTax báo Critical nếu thiếu mã bưu chính, với cả ba loại K-1. Ba file thử không có, và bộ chuyển đổi chưa
-  nhận trường này cho K-1; hiện người phải điền trên màn hình.
+- **Địa chỉ của entity (bắt buộc, cả ba loại K-1):** `payer_address`, `payer_city`, `payer_state`, `payer_zip`. Thiếu phần nào thì form bị
+  chặn. UltraTax báo Critical nếu thiếu mã bưu chính.
 - **Cần chọn loại (`box_kinds`):**
   - `11b`: `i`, `ii`, `iii`
   - `17b`: `section 1231`, `section 1250`, `ordinary`, `short-term`, `long-term`, `28%`
@@ -196,7 +196,8 @@ Giống 1065, nhưng không có `partner_type`.
 - **Nhập được từ file mẫu của portal:** box 1–8, 10 và mã A, B của box 9, 11, 12, 13, 14.
 - **14B (thuế nước ngoài)** cần `foreign`.
 - **14E** không gõ, người so lại.
-- `final_k1` là `true` hoặc `false`. Địa chỉ trong `info` không được gõ.
+- `final_k1` là `true` hoặc `false`. Địa chỉ entity lấy từ `payer_address`...; nếu không có thì từ
+  `fiduciary_address`, `fiduciary_city`, `fiduciary_state`, `fiduciary_zip` trong `info`. Không ghép hai nguồn. Địa chỉ beneficiary không được gõ.
 
 Với mọi K-1, chạy `portal.py boxes FILE` để xem từng mã trong một file có chỗ nhập không.
 
@@ -207,7 +208,7 @@ Với mọi K-1, chạy `portal.py boxes FILE` để xem từng mã trong một 
 3. Gửi ngày mua và ngày bán của từng giao dịch.
 4. Thêm các câu hỏi ở mục 3 và ghi câu trả lời vào file answers.
 5. Chạy `portal.py convert` ngay khi nhận form, để hỏi lại người dùng khi còn thiếu.
-6. Gửi địa chỉ và mã bưu chính của entity trên K-1 (tên trường sẽ chốt khi bộ chuyển đổi nhận được).
+6. Gửi địa chỉ và mã bưu chính của entity trên K-1: `payer_address`, `payer_city`, `payer_state`, `payer_zip`.
 7. Dùng mã và số hợp lý trong dữ liệu thử: W-2 box 12 với mã thật, INT box 13 không lớn hơn box 8, 1099-G box 3 là 2025.
 
 ## 6. Giới hạn hiện tại

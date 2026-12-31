@@ -13,5 +13,12 @@
  "codes": {
   "14": "B 26.00"
  },
- "final_k1": true
+ "final_k1": true,
+ "info": {
+  "fiduciary_name": "SAMPLE TRUST COMPANY",
+  "fiduciary_address": "100 SAMPLE STREET",
+  "fiduciary_city": "RALEIGH",
+  "fiduciary_state": "NC",
+  "fiduciary_zip": "27601"
+ }
 }

@@ -70,7 +70,7 @@ Box 16 và 19 không gõ được vì ô màu xám, với cả bang CO.
 
 - Chạy `plan` lại cho cả tám file: đều bị chặn vì form đã được nhập.
 - Các box không gõ dù file có: quốc gia, FATCA, CUSIP, DIV 2e và 2f, State ID của 1099-G, thuế bang và market discount của consolidated,
-  địa chỉ trong K-1 1041, và 20A (1065), 17A (1120S) vì UltraTax tự tính.
+  địa chỉ trong K-1 1041 (lúc đó bộ chuyển đổi chưa nhận), và 20A (1065), 17A (1120S) vì UltraTax tự tính.
 
 ### Diagnostics (tab Critical) sau khi gõ cả mười file
 
@@ -80,6 +80,11 @@ Box 16 và 19 không gõ được vì ô màu xám, với cả bang CO.
 | "Screen Broker, unit 7, dividend and distributions schedule, total capital gains are less than the sum of 1099-DIV Sec. 1250, Sec. 1202 & 28% Cap Gain" | Đúng với số giả: 2b + 2c + 2d lớn hơn 2a |
 | "For Form 1116, Foreign Tax Credit, enter the foreign country code and name..." | Script chưa gõ quốc gia cho INT, DIV, consolidated |
 | "Taxable interest and ordinary dividends exceed $1,500; foreign account and foreign trust questions must be answered on Screen B&D." | Người trả lời, không thuộc form nào |
+
+### Địa chỉ entity của K-1, từ sau lần gõ này
+
+Bộ chuyển đổi giờ đòi địa chỉ entity: thiếu phần nào thì báo phần đó và form bị chặn. File 1041 dùng địa chỉ fiduciary trong `info`;
+file 1065 và 1120S không có địa chỉ nên bị chặn. Ba K-1 đã gõ ở trên **chưa có địa chỉ** trên UltraTax. Phần này chưa gõ thử.
 
 ## Tổng hợp
 
@@ -331,6 +336,7 @@ script không cho bỏ qua. Số trong bảng tổng hợp chỉ đếm box; cá
 | 20B | có chỗ nhập |  | có |
 | tsj | cần người | T, S hay J | |
 | payer_name | bị từ chối | tên bị cắt, còn dấu "(" mà script không gõ | |
+| địa chỉ entity | cần người | file không có; UltraTax bắt buộc mã bưu chính | |
 | passive_code, niit_code, partner_type | cần người | file không có | |
 
 ### k1_1120s_full.json
@@ -364,6 +370,7 @@ script không cho bỏ qua. Số trong bảng tổng hợp chỉ đếm box; cá
 | 17B | có chỗ nhập |  | có |
 | tsj | cần người | T, S hay J | |
 | payer_name | bị từ chối | tên bị cắt, còn dấu "(" mà script không gõ | |
+| địa chỉ entity | cần người | file không có; UltraTax bắt buộc mã bưu chính | |
 | passive_code, niit_code | cần người | K-1 không ghi | |
 
 ### k1_1041_full.json
@@ -395,4 +402,5 @@ script không cho bỏ qua. Số trong bảng tổng hợp chỉ đếm box; cá
 | tsj | cần người | T, S hay J | |
 | passive_code, niit_code | cần người | K-1 không ghi | |
 | final_k1 | có chỗ nhập |  | |
-| info (địa chỉ) | không gõ, chỉ báo | của beneficiary: client đã có; của fiduciary: chưa kiểm tra ô địa chỉ trên K1T là của ai | |
+| info, địa chỉ fiduciary | có chỗ nhập | dùng làm địa chỉ của entity | chưa |
+| info, tên fiduciary và địa chỉ beneficiary | không gõ, chỉ báo | client đã có địa chỉ của beneficiary | |

@@ -72,6 +72,8 @@ def ask(single: dict, form: dict) -> tuple:
         single = {**single, "boxes": {**single["boxes"], "7": "1"}}  # no 1099-R goes in without a code
     if kind in k1.KINDS and not TEXT.fullmatch(single["payer_name"]):
         single = {**single, "payer_name": "X"}  # the name is asked about on its own
+    if kind in k1.KINDS:  # and so is the address
+        single = {**single, "payer_address": "X", "payer_city": "X", "payer_state": "NC", "payer_zip": "27601"}
     try:
         made = portal.convert(single, answers)
     except (Stop, ValueError) as reason:
